@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://control.ampdat.com/mcp"
   },
-  "scannedAt": "2026-11-18T13:12:19.708Z",
-  "durationMs": 641,
+  "scannedAt": "2026-11-29T13:32:13.522Z",
+  "durationMs": 302,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,24 +17,25 @@
   "tools": [
     {
       "name": "get_coverage",
-      "descriptionHash": "859f4b8325f651a388f1e9b5ce87aef52003e00179af0f2a0dc50c6e5ba08aa8",
-      "description": "What this server can answer about: which contract families on which chain (today, on Ethereum mainnet: every Morpho vault, MetaMorpho v1.0 and v1.1 and Morpho Vaults V2; the Safes that hold those vaults' roles; and the contracts of six stablecoins, USDC, USDT, USDS, DAI, PYUSD and USD1), how many co",
+      "descriptionHash": "7aadcf531e36e110ad93bacf03c3d262165405ae4c24717d08d0f68e2e26d802",
+      "description": "What this server can answer about: which contract families on which chain (today, on Ethereum mainnet: every Morpho vault, MetaMorpho v1.0 and v1.1 and Morpho Vaults V2; Compound v3's six lending markets and the governance they share; many of the Safes that hold roles on those contracts; and the con",
       "labels": [
-        "private-data"
+        "private-data",
+        "public-sink"
       ]
     },
     {
       "name": "search_covered_contracts",
-      "descriptionHash": "f43b1e66289bd1301b847421e34ff2d879f415f65f9cdad95a80ba12ad1358b6",
-      "description": "Find a covered contract's address from words the user gave: its name (e.g. 'Steakhouse USDC'), its asset symbol (e.g. 'WETH') or part of its address. Returns up to `limit` matches with address, name, asset and family. Use it when the user names a vault or a coin instead of giving an address, then ca",
+      "descriptionHash": "9af97c3f78251a640e51c071062f9a9197399ca7761c807206da26e6f4402b9c",
+      "description": "Find a covered contract's address from words the user gave: its name (e.g. 'Steakhouse USDC'), its asset symbol (e.g. 'WETH') or part of its address. Returns up to `limit` matches with address, name, asset and family. Use it when the user names a vault, a lending market (e.g. 'Compound USDC') or a c",
       "labels": [
         "private-data"
       ]
     },
     {
       "name": "get_control_state",
-      "descriptionHash": "fa75799051d9c7bc6d9581237386232a2d0543ee81542451f3f63b512e40be15",
-      "description": "Who controls a covered contract right now: who holds each role and what that holder is (a single key, a Safe and its threshold, a DAO, a known contract); what each role can change and how much notice (timelock) each change gives; and every change already queued, when it can take effect and who can r",
+      "descriptionHash": "7c2e8e8665a0a2121573b1259c636a133289b9213ee2e229a50c0cabc74ec742",
+      "description": "Who controls a covered contract right now: who holds each role and what that holder is (a single key, a Safe and its threshold, a DAO, a known contract); what each role can change and how much notice (timelock) each change gives; and the changes queued in the contracts it reads, when each can take e",
       "labels": [
         "private-data"
       ]
@@ -58,8 +59,64 @@
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_change_records · Private data: get_coverage, search_covered_contracts, get_control_state, get_control_evidence, get_change_records · Public sink: get_coverage · Destructive: get_change_records.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_change_records · Private data: get_coverage, search_covered_contracts, get_control_state, get_control_evidence, get_change_records · Public sink: get_coverage · Destructive: get_change_records"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_coverage\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_coverage",
+        "snippet": "before: \"What this server can answer about: which contract families on which chain (today, on Ethereum mainnet: every Morpho vault, MetaMorpho v1.0 and v1.1 and Morpho Vaults V2; the Safes that hold those vaults' roles; and the contracts of six stablecoins, USDC, USDT, USDS, DAI, PYUSD and USD1), how many co\" → after: \"What this server can answer about: which contract families on which chain (today, on Ethereum mainnet: every Morpho vault, MetaMorpho v1.0 and v1.1 and Morpho Vaults V2; Compound v3's six lending markets and the governance they share; many of the Safes that hold roles on those contracts; and the con\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_covered_contracts\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_covered_contracts",
+        "snippet": "before: \"Find a covered contract's address from words the user gave: its name (e.g. 'Steakhouse USDC'), its asset symbol (e.g. 'WETH') or part of its address. Returns up to `limit` matches with address, name, asset and family. Use it when the user names a vault or a coin instead of giving an address, then ca\" → after: \"Find a covered contract's address from words the user gave: its name (e.g. 'Steakhouse USDC'), its asset symbol (e.g. 'WETH') or part of its address. Returns up to `limit` matches with address, name, asset and family. Use it when the user names a vault, a lending market (e.g. 'Compound USDC') or a c\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_control_state\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_control_state",
+        "snippet": "before: \"Who controls a covered contract right now: who holds each role and what that holder is (a single key, a Safe and its threshold, a DAO, a known contract); what each role can change and how much notice (timelock) each change gives; and every change already queued, when it can take effect and who can r\" → after: \"Who controls a covered contract right now: who holds each role and what that holder is (a single key, a Safe and its threshold, a DAO, a known contract); what each role can change and how much notice (timelock) each change gives; and the changes queued in the contracts it reads, when each can take e\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 45,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 35
+  },
   "errors": []
 }

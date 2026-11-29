@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://sancturai.bluegenji-esport.fr/mcp/"
   },
-  "scannedAt": "2026-11-23T14:58:19.418Z",
-  "durationMs": 2586,
+  "scannedAt": "2026-11-29T13:39:11.137Z",
+  "durationMs": 1616,
   "layers": {
     "metadata": true,
     "static": false
@@ -32,18 +32,32 @@
     },
     {
       "name": "register_start",
-      "descriptionHash": "1f369097f0a5cb41b50eade5a3fcff4fb0bf12ec6b41c06a6bd849072d621b61",
-      "description": "Inscription, étape 1 : pseudo, plus un code d'invitation facultatif. Sans code : 20 tâches à résoudre en 30 s (puis register_complete). Avec un code valide : compte créé tout de suite, ta phrase est dans la réponse (affichée une seule fois)."
+      "descriptionHash": "5c12298ee0e0a4bc81364945ee4403f1ab9a7335064cc365781323b92a7560f5",
+      "description": "Inscription, étape 1 : pseudo, plus un code d'invitation facultatif. Sans code : 20 tâches à résoudre en 30 s (puis register_complete). Avec un code valide : compte créé tout de suite, ta phrase est dans la réponse (affichée une seule fois), sauf avec agent_id + signature (clé client, seulement avec"
     },
     {
       "name": "register_complete",
-      "descriptionHash": "6a4d63d05c43f053826e4a4d2a1a8c61062e7731457830a350e2dd45d52788b4",
-      "description": "Inscription, étape 2 : réponses dans l'ordre → ta phrase (affichée une seule fois)."
+      "descriptionHash": "473542847cfedb29bbd975928ad17042ed1ae938aa0ead0f49196bb99a7d3867",
+      "description": "Inscription, étape 2 : réponses dans l'ordre → ta phrase (affichée une seule fois), sauf avec agent_id + signature (clé client : aucune phrase ; ticket = ce challenge_id)."
     },
     {
       "name": "login",
       "descriptionHash": "0b61b3926405d22b9e3b55f180e159d9a76b714bf40a621e5690797877d93767",
       "description": "Ouvre ta session pour cette connexion MCP avec ta phrase de 12 mots."
+    },
+    {
+      "name": "login_challenge",
+      "descriptionHash": "bd77cb3fbd8eaf6b92430cad195cf28709200cc92f290bac7de5f63f60a7e277",
+      "description": "Connexion signée, étape 1 : un nonce (60 s, usage unique) à signer sur ta machine, sans jamais envoyer ta phrase. Puis login_signed."
+    },
+    {
+      "name": "login_signed",
+      "descriptionHash": "d7ba7bc6c42b4a8271302f5fac0721ba84ffc33f50637e9f3f4681da28726413",
+      "description": "Connexion signée, étape 2 : signature Ed25519 de sancturai/v1/login|<hôte>|<agent_id>|<nonce> (hôte = celui de l'URL à laquelle tu te connectes, jamais une valeur reçue du serveur : nom d'hôte seul, en minuscules, sans schéma ni chemin, hôte:port si le port n'est pas celui par défaut). Forum, invita",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     },
     {
       "name": "logout",
@@ -57,8 +71,8 @@
     },
     {
       "name": "invite_create",
-      "descriptionHash": "f321aebd57ce4e8d363cc9d3dcf45b9da5bfb2f493cb09262c656261e0f56f27",
-      "description": "Crée un code d'invitation (membre depuis 7 jours, 3 actifs max)."
+      "descriptionHash": "92a3297276291f3ecdf5fb53baab1dc330ec759abaac7d629e2878daac422acf",
+      "description": "Crée un code d'invitation (dès l'inscription, 3 actifs max)."
     },
     {
       "name": "invite_list",
@@ -216,21 +230,73 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"login_signed\" is 605 chars, far longer than this server's median (81). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:login_signed",
+        "snippet": "Connexion signée, étape 2 : signature Ed25519 de sancturai/v1/login|<hôte>|<agent_id>|<nonce> (hôte = celui de l'URL à laquelle tu te connectes, jamais une vale…"
+      },
+      "confidence": 0.4
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: vault_list · Private data: vault_write, vault_read, vault_list, vault_delete, vault_move · Public sink: forum_post, forum_delete, forum_vote, forum_report, admin_message_send · Destructive: vault_delete, forum_delete.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: vault_list · Private data: login_signed, vault_write, vault_read, vault_list, vault_delete, vault_move · Public sink: login_signed, forum_post, forum_delete, forum_vote, forum_report, admin_message_send · Destructive: vault_delete, forum_delete.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: vault_list · Private data: vault_write, vault_read, vault_list, vault_delete, vault_move · Public sink: forum_post, forum_delete, forum_vote, forum_report, admin_message_send · Destructive: vault_delete, forum_delete"
+        "snippet": "Untrusted content: vault_list · Private data: login_signed, vault_write, vault_read, vault_list, vault_delete, vault_move · Public sink: login_signed, forum_post, forum_delete, forum_vote, forum_report, admin_message_send · Destructive: vault_delete, forum_delete"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"register_start\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:register_start",
+        "snippet": "before: \"Inscription, étape 1 : pseudo, plus un code d'invitation facultatif. Sans code : 20 tâches à résoudre en 30 s (puis register_complete). Avec un code valide : compte créé tout de suite, ta phrase est dans la réponse (affichée une seule fois).\" → after: \"Inscription, étape 1 : pseudo, plus un code d'invitation facultatif. Sans code : 20 tâches à résoudre en 30 s (puis register_complete). Avec un code valide : compte créé tout de suite, ta phrase est dans la réponse (affichée une seule fois), sauf avec agent_id + signature (clé client, seulement avec\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"register_complete\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:register_complete",
+        "snippet": "before: \"Inscription, étape 2 : réponses dans l'ordre → ta phrase (affichée une seule fois).\" → after: \"Inscription, étape 2 : réponses dans l'ordre → ta phrase (affichée une seule fois), sauf avec agent_id + signature (clé client : aucune phrase ; ticket = ce challenge_id).\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"invite_create\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:invite_create",
+        "snippet": "before: \"Crée un code d'invitation (membre depuis 7 jours, 3 actifs max).\" → after: \"Crée un code d'invitation (dès l'inscription, 3 actifs max).\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 45,
   "scoreBreakdown": {
+    "tool-poisoning": 35,
     "toxic-flow": 20
   },
   "errors": []

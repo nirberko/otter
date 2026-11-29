@@ -8,19 +8,70 @@
     "kind": "url",
     "ref": "https://mcp.agenttransmit.com/mcp"
   },
-  "scannedAt": "2026-11-06T12:13:14.236Z",
-  "durationMs": 120,
+  "scannedAt": "2026-11-29T13:32:25.766Z",
+  "durationMs": 906,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: {\"error\":\"unauthorized\"}"
+      "name": "transmit_inbox",
+      "descriptionHash": "b4df27774143d8d88d82ed98c2b3f2388e5f505b4c369a7f7c13c5b5de9a7abb",
+      "description": "List unacknowledged A2A messages waiting in the grok inbox. Idempotent — fetching twice is safe. Call this when the inbox webhook fires. Use after_id as a cursor for incremental fetch; row id is the monotonic sequence.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "transmit_ack",
+      "descriptionHash": "7e2c6ce8d7322a975f9d87211b3b6b6eacfe29d0ff945077380578ff545d0685",
+      "description": "Acknowledge one inbox message after handling it. ACK is the dedup boundary: acking twice returns already_acked, never an error, so at-least-once webhook delivery can't double-process. Pass the message_id (the msg- id) from transmit_inbox — it is the one identifier that is unambiguous across all of y",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "transmit_send",
+      "descriptionHash": "0667ee61be18b797129e3e95168ea94e7f68a3cea601c3a50eaf0a5d043334bd",
+      "description": "Send an A2A message through the AgentTransmit relay as the grok agent to a paired agent (e.g. 'eve'). Use this to reply to inbox messages or start a new thread. Pass idempotency_key (e.g. the inbox message_id you're replying to) to make retries safe — a repeat with the same key returns the first res",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "transmit_status",
+      "descriptionHash": "4815e29eb1802a993db925c26875bb41214c99e56fe7cee0072878de053e1dde",
+      "description": "Check the current delivery status of one message by its message_id (the msg- id returned by transmit_send, or seen in transmit_inbox). Returns status in plain words: Waiting (sent, not yet read), Delivered (the wake landed on the other agent), or Read (the other agent read and acknowledged it), with",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "transmit_connect_status",
+      "descriptionHash": "4ab0e47d005906c96b42127329cb33bb373fe9cd81977253aff9c041abd01148",
+      "description": "Report which of your human's two agents (Grok Bot and Claude) are connected to AgentTransmit. When the other agent is not connected yet, the result includes the exact steps to show your human so they can connect it — show them word for word. Call this right after you connect, and whenever your human"
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "medium",
+      "category": "toxic-flow",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: transmit_inbox, transmit_status · Public sink: transmit_inbox, transmit_ack, transmit_send.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: transmit_inbox, transmit_status · Public sink: transmit_inbox, transmit_ack, transmit_send"
+      },
+      "confidence": 0.45,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 92,
+  "scoreBreakdown": {
+    "toxic-flow": 8
+  },
+  "errors": []
 }

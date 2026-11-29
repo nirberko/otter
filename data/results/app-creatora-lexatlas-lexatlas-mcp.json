@@ -8,19 +8,98 @@
     "kind": "url",
     "ref": "https://api.lexatlas.creatora.app/mcp"
   },
-  "scannedAt": "2026-11-03T12:01:09.071Z",
-  "durationMs": 586,
+  "scannedAt": "2026-11-29T13:31:00.373Z",
+  "durationMs": 2136,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: {\n  \"error\": \"ключ не передан или недействителен\",\n  \"error_code\": \"unauthorized\",\n  \"http_status\": 401,\n  \"hint\": \"X-API-Key: lxa_… (или Authorization: Bearer); список ручек — /docs, коды ошибок — /v1/errors\"\n}"
+      "name": "lexatlas_verify",
+      "descriptionHash": "08f477c7aa2e94fa74602c8cf3346ad6fddc65f76cf5786de1161ffbfa2194ff",
+      "description": "Check one legal citation against the LexAtlas corpus. Call it before quoting or relying on a specific article. Returns: whether the article exists, its status (in force or repealed) together with the date the corpus last checked the official source, provenance (official source and URL), an amendment",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "lexatlas_get",
+      "descriptionHash": "bdc5cba8f7dbcfb536923f29a843a98fd5c1793889fdec1428c2c6ac423fb552",
+      "description": "Full text of one article with its act, status, the date the corpus last checked the source, and provenance. Call it when you need the exact wording to quote. as_of=YYYY-MM-DD returns the wording in force on that date, reconstructed from the amendments with the amending law named (Russian codes). The"
+    },
+    {
+      "name": "lexatlas_history",
+      "descriptionHash": "9b8b9e640199a6437c9cbbf8a256ff7b31e63931039bfeaebb315bbc2cd94b81",
+      "description": "Amendment history of one article: when it changed and by which law. Call it to answer 'has this norm changed since a date' or to explain why the wording differs between two dates. cite = jur:code:article_no."
+    },
+    {
+      "name": "lexatlas_search",
+      "descriptionHash": "64371a51fe62b12d0214146853624475def31ec151787a74cee1cee5774d4b03",
+      "description": "Find norms by meaning or by keywords across jurisdictions and languages (full-text plus semantic search). Call it when you have a legal question but no exact citation, then pass the returned cite ids to lexatlas_verify or lexatlas_get. query needs at least 2 characters including a letter or digit. j"
+    },
+    {
+      "name": "lexatlas_changes",
+      "descriptionHash": "f540344d24939b925369b32d7edeadd20630298fd0ffb2c7823465801fd3480e",
+      "description": "New and amended acts since a date, with dates. Call it to answer 'what changed in this jurisdiction since a date'. since = YYYY-MM-DD; optional jur (csv) and limit."
+    },
+    {
+      "name": "lexatlas_citecheck",
+      "descriptionHash": "976f7da2016427901be567078ef2c627599e1edc7ecf0ad6d4de3f8b543df101",
+      "description": "Check every legal citation in a text in one call. Call it on a draft (contract, memo, AI answer) before it is used: it finds citations that are not in the corpus and citations to norms that are no longer in force, and gives the date the corpus last checked each source. text = the document; default_j",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "lexatlas_pipeline",
+      "descriptionHash": "ebb29b2f13eb07be7f7d3f3184df4f7ea420262467fd6574b4c58ef289fb1a8b",
+      "description": "Bills and laws by legislative stage (introduced, readings, signed, published, in force) across CIS jurisdictions. Call it for questions about pending legislation. Optional jur (csv), stage (csv), since (YYYY-MM-DD), linked_only, limit."
+    },
+    {
+      "name": "lexatlas_calendar",
+      "descriptionHash": "0181924c1c6fad9a0c94d3a4f4184fe058b98f9568d9e690c0e95b775940e973",
+      "description": "Upcoming dates on which adopted norms enter into force. Call it for 'what takes effect in the next months'. Optional jur and months."
+    },
+    {
+      "name": "lexatlas_related",
+      "descriptionHash": "3635e287bf348d1929a54e5e2bc14223f02831efdd08fa653267845d40fca71a",
+      "description": "Norms linked to one article through the citation graph, with the meaning of each link (refers_to, except, amends, repeals, applies_by_analogy, implements, ratifies, conflicts_with, lex_specialis, supranational_basis) and the kind of target. Call it to find exceptions, special rules and amending acts"
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"lexatlas_citecheck\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:lexatlas_citecheck",
+        "snippet": "Check every legal citation in a text in one call. Call it on a draft (contract, memo, AI answer) before it is used: it finds citations that are not in the corpu…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: lexatlas_verify · Private data: lexatlas_citecheck · Public sink: lexatlas_citecheck.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: lexatlas_verify · Private data: lexatlas_citecheck · Public sink: lexatlas_citecheck"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
 }

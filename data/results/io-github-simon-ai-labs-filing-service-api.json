@@ -8,19 +8,115 @@
     "kind": "url",
     "ref": "https://filing-service-api.simon-ai-enterprise.de/mcp"
   },
-  "scannedAt": "2026-11-27T14:14:27.339Z",
-  "durationMs": 395,
+  "scannedAt": "2026-11-29T13:45:24.182Z",
+  "durationMs": 1157,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: {\"type\":\"urn:filing-service:problem:api-key-rejected\",\"title\":\"API key rejected\",\"status\":401,\"detail\":\"Send exactly one valid API key in the X-API-Key header. Keys are created in the SIMON AI LABS customer portal.\",\"instance\":\"/mcp\",\"traceId\":\"00-554da87512057afc9ee130cb0f04c930-660899608818ddbf-01\"}"
+      "name": "list_filing_routes",
+      "descriptionHash": "c31e67d0037a2e2e3e501f10c7c77cf16eba45335c6985a1aa5bc32952721a1f",
+      "description": "Lists every Datenart Stand this service files that the calling API key may use, with its route, its operations (validate, preview, decode, filings) and the OpenAPI document that describes its request bodies. Without an API key it lists all of them; every other tool needs a key.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_filing_contract",
+      "descriptionHash": "068f7db8f6256ded8544f0b43f95578368f5dcfc22b04aec98082b1ac478365f",
+      "description": "Returns the OpenAPI document of one Datenart Stand, which defines the request bodies of its routes. Use the openApiDocument value of list_filing_routes.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "describe_filing_field",
+      "descriptionHash": "9b419b73f00d6df60c6d76363f53306dd69b3428b2d32bae076423d179ffea72",
+      "description": "Explains a field of one Datenart Stand from the delivered ERiC Jahresdokumentation: form line, label, the section of the form it sits in, Kennzahl, format, length, whether it is required, and the plausibility rules about it. Use it when a validate_filing finding names a field (Kz81, 11.81, or its Fe",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "describe_filing_rule",
+      "descriptionHash": "ebe028de2f3818d845301a2cbb814cab33ea63a7c02280002cb102159e29ee0d",
+      "description": "Explains an ERiC plausibility rule of one Datenart Stand from the delivered Jahresdokumentation: whether it is an error or a hint, what it checks, its condition, its message and the fields it checks. Use it when a validate_filing finding names a rule or a Fehlercode. Nothing is checked or transmitte",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "search_filing_fields",
+      "descriptionHash": "e0b27e9f9d3c9ebbae48c259af80a84fb239bc121e7744f9798dcf39d0ff4c20",
+      "description": "Finds fields in the delivered ERiC Jahresdokumentationen of every Datenart the calling API key may use, by element name, Kennzahl, path or a word of the label, without knowing the Stand. Returns route, path, label, form line, section and Kennzahl of each match, best first; describe_filing_field has ",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "validate_filing",
+      "descriptionHash": "05c67229f6fc85ba9fdd9868cd06941dc174e9fd51796e024adb1b03d865e9af",
+      "description": "Checks filing data against the ELSTER schema and the ERiC plausibility rules. Nothing is printed and nothing is transmitted. Same body and answer as POST {route}/validate.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "preview_filing",
+      "descriptionHash": "23dfb791d6468553e9171069a1c7432698f05bcba5ff317d2976014615b060b3",
+      "description": "Checks filing data and renders the ERiC PDF (Base64). Nothing is transmitted. Same body and answer as POST {route}/preview.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "decode_filing_document",
+      "descriptionHash": "bb8a291d2f92cd127bda0896a2aef72c4d6a7805c6c9699e045e7dc6b0ce655e",
+      "description": "Reads a document ELSTER provided (Bereitstellung, Protokolle) on a route that offers decode. Nothing is transmitted. Same body and answer as POST {route}/decode.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "simulate_filing",
+      "descriptionHash": "e76b0e8b6378f118829d38c35a45725c66608b3f599da4d3b4c5810de5b62e86",
+      "description": "Transmits a filing to ELSTER marked as a test case (Testmerker): encrypted, signed with the supplied certificate and sent for real, then discarded by ELSTER. Same body and answer as POST {route}/filings with simulation=true; the tool sets simulation. Read status and body. A 499, 500 or 502 after the",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "submit_filing",
+      "descriptionHash": "b3da7a197a45704a87ea9b6328af64ab02d9c5db5f5f8af7ef7ce5de26e058ef",
+      "description": "Transmits a legally binding filing to ELSTER as an Echtfall, under the tax number in the data and signed with the supplied certificate. ELSTER keeps it. Refused with 409 while submission is switched off. Same body and answer as POST {route}/filings with simulation=false; the tool sets simulation. Re",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: describe_filing_rule, simulate_filing, submit_filing · Private data: list_filing_routes, get_filing_contract, search_filing_fields, decode_filing_document · Public sink: validate_filing, preview_filing, decode_filing_document, simulate_filing, submit_filing · Destructive: describe_filing_field.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: describe_filing_rule, simulate_filing, submit_filing · Private data: list_filing_routes, get_filing_contract, search_filing_fields, decode_filing_document · Public sink: validate_filing, preview_filing, decode_filing_document, simulate_filing, submit_filing · Destructive: describe_filing_field"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
 }

@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mongodb.usefulapi.io/mcp"
+  },
+  "scannedAt": "2026-11-29T13:47:50.680Z",
+  "durationMs": 118,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "mongodb_list_projects",
+      "descriptionHash": "8eb57870ec63d7522b8e8450d80766cb60d939aeb5494abf23a3e86a3e0c1d17",
+      "description": "List the Atlas projects (groups) the service account can see, with id, name and cluster count. Good first call to find a project id. Atlas API: GET /api/atlas/v2/groups."
+    },
+    {
+      "name": "mongodb_get_project",
+      "descriptionHash": "56d8ff359fb682d8b6ab78c3517a7270caad6394fc71b14ac4c635aa64154b09",
+      "description": "Get one Atlas project: name, organization id, creation date and region settings. Atlas API: GET /api/atlas/v2/groups/{groupId}."
+    },
+    {
+      "name": "mongodb_list_clusters",
+      "descriptionHash": "78e9a47ff38cbc945cea50d3c09583b6c147de8f2d052d70406dd526a0c34d34",
+      "description": "List the clusters in one Atlas project with state, MongoDB version, cluster type and region. Atlas API: GET /api/atlas/v2/groups/{groupId}/clusters."
+    },
+    {
+      "name": "mongodb_get_cluster",
+      "descriptionHash": "d5b146044c4a893a7324bee777931fd61fa6d4946b77f68b2458d40792787a2d",
+      "description": "Get one cluster: state, MongoDB version, instance size, replication and connection strings' host names (no passwords). Atlas API: GET /api/atlas/v2/groups/{groupId}/clusters/{clusterName}.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "mongodb_list_database_users",
+      "descriptionHash": "143d2318d650468c7912b502b159e4417f082d9e11456b68bb14d359967b3bc1",
+      "description": "List the database users of one project: usernames, auth database and roles. Passwords are never returned. Atlas API: GET /api/atlas/v2/groups/{groupId}/databaseUsers.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "mongodb_list_ip_access_entries",
+      "descriptionHash": "0f0653a3c988def7950b5a8486032d463890aba6661b40e7adf2fcc8154ec839",
+      "description": "List the IP access list entries of one project: allowed IP addresses and CIDR blocks, with comments and expiry. Atlas API: GET /api/atlas/v2/groups/{groupId}/accessList.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "mongodb_list_alerts",
+      "descriptionHash": "6ef547c07ec9024ed19a1994442a7be9f0490b514ebdca43799c4a4843d9188d",
+      "description": "List the alerts of one project: event type, status (OPEN, TRACKING, CLOSED, ...), creation and resolution times. Atlas API: GET /api/atlas/v2/groups/{groupId}/alerts."
+    },
+    {
+      "name": "mongodb_add_ip_access_entry",
+      "descriptionHash": "87e57afca76fc0a7232363f71963cb5bf4338f948942e94b1ca271d87d7ca6f2",
+      "description": "Add one IP address or CIDR block to a project's IP access list, which lets that network reach the project's clusters. Give exactly one of ip_address or cidr_block. This widens network access: confirm the address first. Atlas API: POST /api/atlas/v2/groups/{groupId}/accessList.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"mongodb_get_cluster\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:mongodb_get_cluster",
+        "snippet": "Get one cluster: state, MongoDB version, instance size, replication and connection strings' host names (no passwords). Atlas API: GET /api/atlas/v2/groups/{grou…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"mongodb_list_database_users\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:mongodb_list_database_users",
+        "snippet": "List the database users of one project: usernames, auth database and roles. Passwords are never returned. Atlas API: GET /api/atlas/v2/groups/{groupId}/database…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"prompt:review_database_users_and_their_roles\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:prompt:review_database_users_and_their_roles",
+        "snippet": "List the database users of a project with their auth database and roles. Passwords are never returned."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: mongodb_list_ip_access_entries, mongodb_add_ip_access_entry · Private data: mongodb_get_cluster, mongodb_list_database_users · Public sink: mongodb_add_ip_access_entry.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: mongodb_list_ip_access_entries, mongodb_add_ip_access_entry · Private data: mongodb_get_cluster, mongodb_list_database_users · Public sink: mongodb_add_ip_access_entry"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 45,
+  "scoreBreakdown": {
+    "tool-poisoning": 35,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

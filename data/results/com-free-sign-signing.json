@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://free-sign.com/mcp"
   },
-  "scannedAt": "2026-10-10T10:44:52.359Z",
-  "durationMs": 511,
+  "scannedAt": "2026-11-29T13:33:58.593Z",
+  "durationMs": 271,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,62 +17,111 @@
   "tools": [
     {
       "name": "create_signing_envelope",
-      "descriptionHash": "f895e08df2151edc3a96220466d59457a33878889242e6bf2def358cc5c62ab9",
-      "description": "Create a FreeSign envelope from a PDF SHA-256 hash. Do not send PDF bytes. The created envelope is NOT yet session-bound — the browser that opens the returned signing_url generates an ECDSA P-256 keypair locally and POSTs the public JWK to /api/envelopes/{id}/session-bind before any protected reques",
+      "descriptionHash": "97544e0d518d3c3a6b66ecdc5bf38764470a4884d72b3603060906cfc46fc0ec",
+      "description": "Create an unsigned FreeSign draft when the user has a locally computed PDF SHA-256 hash and wants a signing link for that document. If no computed hash is available, the user can start directly at https://free-sign.com/ and select their PDF there without calculating a hash themselves. Do not invent ",
       "labels": [
-        "public-sink"
-      ]
-    },
-    {
-      "name": "verify_document_hash",
-      "descriptionHash": "1935caa0a8ff20003a471a5546cfa52b893393697603969ed1942f7f3a8ab64c",
-      "description": "Find FreeSign receipts matching a local document SHA-256 hash.",
-      "labels": [
-        "private-data"
-      ]
-    },
-    {
-      "name": "get_receipt",
-      "descriptionHash": "5137b4011fc389c8f673a6e4b85ab32aa8337ea1d34f704e22538bc1f78ceaf4",
-      "description": "Return the envelope record (including final_pdf_sha256, final_signature_base64url, final_payload_json), per-signer signing receipts, and OpenTimestamps anchor metadata. Evidence only, never PDF bytes.",
-      "labels": [
-        "private-data"
-      ]
-    },
-    {
-      "name": "get_ots_proof",
-      "descriptionHash": "cd8f4e177ec877bca842c16fba607a0b11a423deba24f9442a87f11128d23413",
-      "description": "Return the .ots proof (base64) for a given OpenTimestamps anchor on an envelope. Use the official `ots-cli` to verify offline against Bitcoin block headers. Each seal has two anchors: `kind: \"byterange\"` commits to the signed document, `kind: \"signed_attrs\"` commits to SHA-256 of the CMS SignedAttri",
-      "labels": [
-        "untrusted-content",
         "private-data",
         "public-sink"
       ]
     },
     {
+      "name": "verify_document_hash",
+      "descriptionHash": "186ffcd38535184a266e6e370e57dda811642867e90c2505b0a8dbc8d62bf3f6",
+      "description": "Look up FreeSign envelopes by their stored document SHA-256. Returns up to 20 matching records, newest first, with evidence identifiers and their stored status (draft, otp_sent, signed, finalized, or expired). An unknown hash returns an empty matches array. Use the original PDF hash for a draft crea",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_receipt",
+      "descriptionHash": "7ed63f83d52fa8e7479088cb8dc9d21db54ed974573b3f605fa69473b0ba58b4",
+      "description": "Retrieve public verification evidence for a known FreeSign envelope ID: envelope status, signed final payload, signer receipts, and OpenTimestamps anchor metadata. Signed receipt payloads can include the signer's declared name. Drafts may have no receipts. Returns envelope_not_found for an unknown I"
+    },
+    {
+      "name": "get_ots_proof",
+      "descriptionHash": "2ad6daabaed7f129774f898b9c2fb8d7b8725f82d4eb04339de908e858c9c791",
+      "description": "Retrieve the stored OpenTimestamps proof as base64 for an envelope ID and anchor ID obtained from get_receipt. The result identifies pending or Bitcoin-confirmed status and the committed hash. It does not submit a new timestamp. Verify the proof independently with OpenTimestamps software; pending pr",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
       "name": "verify_audit_chain",
-      "descriptionHash": "debfe0fe4801c216d469c9050e57916d24ae4e80d6494a804fb1780138476532",
-      "description": "Return an envelope's append-only audit-event hash chain together with a server-computed integrity verdict: every event_hash is recomputed from its canonical material, and the prev_event_hash linkage and per-envelope seq contiguity are checked. Evidence only, never PDF bytes. The raw events are inclu"
+      "descriptionHash": "a39a9b357b00fd66e3ed510b0bd732c516342ed3483064e373a89b10c0fed813",
+      "description": "Check the stored audit-event hash chain for a known FreeSign envelope ID. FreeSign recomputes event hashes, links, and sequence continuity, and cross-checks a signer-attested head when its signature verifies. Returns the integrity verdict and per-event check results. Chain integrity alone does not e"
     }
   ],
   "findings": [
     {
-      "id": "MCP-TOXIC-FLOW-001",
+      "id": "MCP-RUGPULL-001",
       "severity": "high",
-      "category": "toxic-flow",
-      "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_ots_proof · Private data: verify_document_hash, get_receipt, get_ots_proof · Public sink: create_signing_envelope, get_ots_proof.",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_signing_envelope\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "server:mcp",
-        "snippet": "Untrusted content: get_ots_proof · Private data: verify_document_hash, get_receipt, get_ots_proof · Public sink: create_signing_envelope, get_ots_proof"
+        "source": "tool:create_signing_envelope",
+        "snippet": "before: \"Create a FreeSign envelope from a PDF SHA-256 hash. Do not send PDF bytes. The created envelope is NOT yet session-bound — the browser that opens the returned signing_url generates an ECDSA P-256 keypair locally and POSTs the public JWK to /api/envelopes/{id}/session-bind before any protected reques\" → after: \"Create an unsigned FreeSign draft when the user has a locally computed PDF SHA-256 hash and wants a signing link for that document. If no computed hash is available, the user can start directly at https://free-sign.com/ and select their PDF there without calculating a hash themselves. Do not invent \""
       },
-      "confidence": 0.6,
-      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"verify_document_hash\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:verify_document_hash",
+        "snippet": "before: \"Find FreeSign receipts matching a local document SHA-256 hash.\" → after: \"Look up FreeSign envelopes by their stored document SHA-256. Returns up to 20 matching records, newest first, with evidence identifiers and their stored status (draft, otp_sent, signed, finalized, or expired). An unknown hash returns an empty matches array. Use the original PDF hash for a draft crea\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_receipt\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_receipt",
+        "snippet": "before: \"Return the envelope record (including final_pdf_sha256, final_signature_base64url, final_payload_json), per-signer signing receipts, and OpenTimestamps anchor metadata. Evidence only, never PDF bytes.\" → after: \"Retrieve public verification evidence for a known FreeSign envelope ID: envelope status, signed final payload, signer receipts, and OpenTimestamps anchor metadata. Signed receipt payloads can include the signer's declared name. Drafts may have no receipts. Returns envelope_not_found for an unknown I\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_ots_proof\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_ots_proof",
+        "snippet": "before: \"Return the .ots proof (base64) for a given OpenTimestamps anchor on an envelope. Use the official `ots-cli` to verify offline against Bitcoin block headers. Each seal has two anchors: `kind: \"byterange\"` commits to the signed document, `kind: \"signed_attrs\"` commits to SHA-256 of the CMS SignedAttri\" → after: \"Retrieve the stored OpenTimestamps proof as base64 for an envelope ID and anchor ID obtained from get_receipt. The result identifies pending or Bitcoin-confirmed status and the committed hash. It does not submit a new timestamp. Verify the proof independently with OpenTimestamps software; pending pr\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"verify_audit_chain\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:verify_audit_chain",
+        "snippet": "before: \"Return an envelope's append-only audit-event hash chain together with a server-computed integrity verdict: every event_hash is recomputed from its canonical material, and the prev_event_hash linkage and per-envelope seq contiguity are checked. Evidence only, never PDF bytes. The raw events are inclu\" → after: \"Check the stored audit-event hash chain for a known FreeSign envelope ID. FreeSign recomputes event hashes, links, and sequence continuity, and cross-checks a signer-attested head when its signature verifies. Returns the integrity verdict and per-event check results. Chain integrity alone does not e\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 61,
   "scoreBreakdown": {
-    "toxic-flow": 20
+    "tool-poisoning": 39
   },
   "errors": []
 }

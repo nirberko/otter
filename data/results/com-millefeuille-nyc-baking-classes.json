@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://class.millefeuille-nyc.com/api/mcp"
+  },
+  "scannedAt": "2026-11-29T13:35:07.298Z",
+  "durationMs": 458,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_classes_and_availability",
+      "descriptionHash": "e722b34a5f34b657b58a9cb0a07bf1264a5157b7f720d7eb35b354c29f694948",
+      "description": "Browse baking classes offered by Millefeuille Bakery NYC with real-time availability.\nReturns each class with description, duration, venue, booking URL, prices, and upcoming openings (date, time in New York time, spots remaining).\nEach price is the total in US cents for the whole group of \"guests\" p",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "check_availability",
+      "descriptionHash": "3b7b0c4a001a7f64c30acf23c6ca7509125c94f28b36926801dd6579879ed6d4",
+      "description": "Check whether one class session can take a group of a given size, right now.\nAn \"opening\" is a scheduled class session on a specific date and time. Use get_classes_and_availability first to find opening IDs.\nReturns \"available\" (true or false) and \"availableSpots\". When false, \"reason\" says why — \"n",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "create_class_gift_card_link",
+      "descriptionHash": "377484b954061add5289e9d4c72311d29caa972da35d0d672a47541f1c8259f3",
+      "description": "Prepare a gift card for a baking class, and get the link the customer reviews and pays it by. You do not pay — no payment token is needed —, nothing is charged here, and nothing is sent to anyone.\nThe gift card pays for one class (classId from get_classes_and_availability) for 1 or 2 guests; the rec",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_class_gift_card_link_status",
+      "descriptionHash": "7048cf5d7efb7790885172c37ccc1ba20a43b92af7fa581070fcfe2b9dbeae35",
+      "description": "Where a class gift card prepared with create_class_gift_card_link stands: \"awaiting_payment\" (with its paymentUrl, \"linkOpened\", and \"checkoutStarted\" once the customer reached the payment step — which does not mean they paid; \"paymentInProgress\" with \"linkExpired\" when the link's time is up but a p"
+    },
+    {
+      "name": "cancel_class_gift_card_link",
+      "descriptionHash": "b48fb5fd3bc864a7846e87ed16c5940702723a4766142be573dd5039109b9be3",
+      "description": "Cancel a class gift card prepared with create_class_gift_card_link that has NOT been paid (the customer changed their mind, or wants a different one): its link stops working and what was prepared is forgotten. Nothing was charged, so nothing is refunded.\nA paid gift card cannot be cancelled here (\"a"
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"create_class_gift_card_link\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:create_class_gift_card_link",
+        "snippet": "Prepare a gift card for a baking class, and get the link the customer reviews and pays it by. You do not pay — no payment token is needed —, nothing is charged …"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_classes_and_availability, check_availability, create_class_gift_card_link · Private data: get_classes_and_availability, check_availability, create_class_gift_card_link · Public sink: get_classes_and_availability, check_availability, create_class_gift_card_link.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_classes_and_availability, check_availability, create_class_gift_card_link · Private data: get_classes_and_availability, check_availability, create_class_gift_card_link · Public sink: get_classes_and_availability, check_availability, create_class_gift_card_link"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

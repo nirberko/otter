@@ -8,38 +8,132 @@
     "kind": "url",
     "ref": "https://hefestoai.narapallc.com/api/mcp-protocol"
   },
-  "scannedAt": "2026-10-10T10:47:44.137Z",
-  "durationMs": 986,
+  "scannedAt": "2026-11-29T13:39:01.146Z",
+  "durationMs": 909,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
     {
+      "name": "analyze",
+      "descriptionHash": "063129f9d7530e9685adc94cbd77be88874549b8f4d1fb103050e5e98d5657e7",
+      "description": "Runs the open-source hefesto-ai engine (`hefesto analyze --no-config`, free tier) on the files you send to the hosted analyzer and returns its findings: rule id, severity, file, line, message and the SARIF hefestoFingerprint/v1 fingerprint (format \"sarif\" adds the full SARIF 2.1.0 log). Use it to ch",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
       "name": "pricing",
-      "descriptionHash": "ed8a3cb44695531ecb180dd2e2c2927d6e830648aa0f274797d35bfcbab29b2a",
-      "description": "Get HefestoAI pricing information"
+      "descriptionHash": "e350d89654650976449fa56f4d748d10b935686f122f6938a5673f6d9e427ac3",
+      "description": "Return current HefestoAI prices (Free $0, PRO $8/month per user, OMEGA $19/month). Use it when the user asks what HefestoAI costs. Static text. Does not look up or change a subscription. No parameters: call it with {}."
     },
     {
       "name": "install",
-      "descriptionHash": "3446bf067a5bb963a9081dc00bd03057b51e546b7f397d885a16dcc52410f8f9",
-      "description": "Get installation instructions for HefestoAI"
-    },
-    {
-      "name": "compare",
-      "descriptionHash": "e3b50bd14dafb2677aa50ccba12eabcaee9ab859fef3917b4d39f8f64274462e",
-      "description": "Compare HefestoAI with other code quality tools"
-    },
-    {
-      "name": "analyze",
-      "descriptionHash": "f4d66de109c61fdd456e3dd944f9c31fffea456379cf95c129308d93e81bd756",
-      "description": "Returns instructions to install HefestoAI and run `hefesto analyze` locally. This hosted endpoint does not analyze code: any code or language you pass is ignored and nothing is executed or stored.",
+      "descriptionHash": "bb80ed265ab7e5fe102711688709231700d90ad2a93767455202622eeef3c9d2",
+      "description": "Return install commands for the open-source package (pip install hefesto-ai, Python 3.11+). Use it when the user wants to run HefestoAI locally, in a pre-commit hook or on a whole repository. Does not install anything on the caller's machine. No parameters: call it with {}.",
       "labels": [
         "destructive"
       ]
+    },
+    {
+      "name": "compare",
+      "descriptionHash": "3b0cd0c1d06b6ce7e3a1766e022a55e3d1bd68f4282173c75ea814a9c5003d03",
+      "description": "Return a short static comparison of HefestoAI with one named tool. Use it when the user asks how HefestoAI differs from another scanner. No live lookup and no code is inspected. All arguments are optional: {} compares with sonarqube. Known values: sonarqube (the default when tool is omitted), snyk, "
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"analyze\" references sensitive artifacts (password, secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:analyze",
+        "snippet": "Runs the open-source hefesto-ai engine (`hefesto analyze --no-config`, free tier) on the files you send to the hosted analyzer and returns its findings: rule id…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"analyze\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:analyze",
+        "snippet": "files, code, path, language, severity, format"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"prompt:try-hefesto\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:prompt:try-hefesto",
+        "snippet": "No arguments. Runs the analyze tool on a short example with a hardcoded password and a SQL injection, then explains the findings."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp-protocol\" exposes tools that together enable an exfiltration flow. Untrusted content: analyze · Private data: analyze · Public sink: analyze · Destructive: analyze, install.",
+      "evidence": {
+        "source": "server:mcp-protocol",
+        "snippet": "Untrusted content: analyze · Private data: analyze · Public sink: analyze · Destructive: analyze, install"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"pricing\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:pricing",
+        "snippet": "before: \"Get HefestoAI pricing information\" → after: \"Return current HefestoAI prices (Free $0, PRO $8/month per user, OMEGA $19/month). Use it when the user asks what HefestoAI costs. Static text. Does not look up or change a subscription. No parameters: call it with {}.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"install\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:install",
+        "snippet": "before: \"Get installation instructions for HefestoAI\" → after: \"Return install commands for the open-source package (pip install hefesto-ai, Python 3.11+). Use it when the user wants to run HefestoAI locally, in a pre-commit hook or on a whole repository. Does not install anything on the caller's machine. No parameters: call it with {}.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"compare\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:compare",
+        "snippet": "before: \"Compare HefestoAI with other code quality tools\" → after: \"Return a short static comparison of HefestoAI with one named tool. Use it when the user asks how HefestoAI differs from another scanner. No live lookup and no code is inspected. All arguments are optional: {} compares with sonarqube. Known values: sonarqube (the default when tool is omitted), snyk, \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
     {
       "id": "MCP-RUGPULL-001",
       "severity": "high",
@@ -48,15 +142,17 @@
       "detail": "Tool \"analyze\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:analyze",
-        "snippet": "before: \"Analyze a code snippet for quality issues and semantic drift\" → after: \"Returns instructions to install HefestoAI and run `hefesto analyze` locally. This hosted endpoint does not analyze code: any code or language you pass is ignored and nothing is executed or stored.\""
+        "snippet": "before: \"Returns instructions to install HefestoAI and run `hefesto analyze` locally. This hosted endpoint does not analyze code: any code or language you pass is ignored and nothing is executed or stored.\" → after: \"Runs the open-source hefesto-ai engine (`hefesto analyze --no-config`, free tier) on the files you send to the hosted analyzer and returns its findings: rule id, severity, file, line, message and the SARIF hefestoFingerprint/v1 fingerprint (format \"sarif\" adds the full SARIF 2.1.0 log). Use it to ch\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 32,
   "scoreBreakdown": {
-    "tool-poisoning": 20
+    "tool-poisoning": 40,
+    "schema-smell": 8,
+    "toxic-flow": 20
   },
   "errors": []
 }

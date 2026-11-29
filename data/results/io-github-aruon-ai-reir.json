@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://reir.aruon.ai/mcp"
   },
-  "scannedAt": "2026-11-09T13:06:34.171Z",
-  "durationMs": 1028,
+  "scannedAt": "2026-11-29T13:39:01.241Z",
+  "durationMs": 1127,
   "layers": {
     "metadata": true,
     "static": false
@@ -25,15 +25,19 @@
     },
     {
       "name": "check_coverage",
-      "descriptionHash": "3e5b749f06de7f22d0f85a8c6b22c7befd5787cd1afd128e25f4521d0f7425e8",
-      "description": "How well ARUON holds a place for one report: band full_data (24-hour clock where sla_hours is set), area_scan, zip_only or unknown, with the reason. The answer the order page reads. A band other than full_data, or ok=false, means an analyst confirms scope before anything is charged."
+      "descriptionHash": "1dbfc966edad308e15e31cfac78cd18595d4b670c0a142340c29c0067f485a87",
+      "description": "How well ARUON holds a place for one report: band full_data (24-hour clock where sla_hours is set), area_scan, zip_only or unknown, with the reason. The answer the order page reads. Whether an order can be paid at once depends on the report: market_scan, scout_shortlist_founding and screen_parcel go",
+      "labels": [
+        "untrusted-content"
+      ]
     },
     {
       "name": "create_order",
-      "descriptionHash": "ebad6d860f0458f5b4f52be6277962948379a6d0f71a7b8f1bf88742370c443d",
+      "descriptionHash": "b39d4b7cf68c58ab6b54b812f83bc2df5bbe990e6522a651e54fc4db30350bad",
       "description": "Files an order through the same door as the web order form and returns {order_token, status, checkout_url}. status is one of: awaiting_payment: Instant pay: finish checkout at checkout_url. Nothing runs before payment. Work begins at our analyst's go-ahead.; awaiting_scope_review: An analyst confirm",
       "labels": [
-        "private-data"
+        "private-data",
+        "public-sink"
       ]
     },
     {
@@ -47,7 +51,7 @@
     },
     {
       "name": "start_crypto_payment",
-      "descriptionHash": "2e9c0e9fce18cc36a4dfa65b7d9836a33a81781aa4a545bcb29fd8d07b37912b",
+      "descriptionHash": "a83365c136832ac6f5f4fa4c7ec31fb40af3b417b018d2a96408652470413bc1",
       "description": "For an order awaiting payment: files the payment intake (billing address, role, the wallet the buyer will send from, and acceptance of the terms, refund and privacy documents, and of Schedule C (Crypto Payments) of the Terms of Service with accept_terms, before any code is emailed). For a Ukrainian ",
       "labels": [
         "private-data",
@@ -74,21 +78,73 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"check_coverage\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:check_coverage",
+        "snippet": "How well ARUON holds a place for one report: band full_data (24-hour clock where sla_hours is set), area_scan, zip_only or unknown, with the reason. The answer …"
+      },
+      "confidence": 0.3
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_order_status · Private data: list_products, create_order, start_crypto_payment, request_new_quote · Public sink: get_order_status, start_crypto_payment, confirm_crypto_payment, request_new_quote.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: check_coverage, get_order_status · Private data: list_products, create_order, start_crypto_payment, request_new_quote · Public sink: create_order, get_order_status, start_crypto_payment, confirm_crypto_payment, request_new_quote.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_order_status · Private data: list_products, create_order, start_crypto_payment, request_new_quote · Public sink: get_order_status, start_crypto_payment, confirm_crypto_payment, request_new_quote"
+        "snippet": "Untrusted content: check_coverage, get_order_status · Private data: list_products, create_order, start_crypto_payment, request_new_quote · Public sink: create_order, get_order_status, start_crypto_payment, confirm_crypto_payment, request_new_quote"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_coverage\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_coverage",
+        "snippet": "before: \"How well ARUON holds a place for one report: band full_data (24-hour clock where sla_hours is set), area_scan, zip_only or unknown, with the reason. The answer the order page reads. A band other than full_data, or ok=false, means an analyst confirms scope before anything is charged.\" → after: \"How well ARUON holds a place for one report: band full_data (24-hour clock where sla_hours is set), area_scan, zip_only or unknown, with the reason. The answer the order page reads. Whether an order can be paid at once depends on the report: market_scan, scout_shortlist_founding and screen_parcel go\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_order\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_order",
+        "snippet": "before: \"Files an order through the same door as the web order form and returns {order_token, status, checkout_url}. status is one of: awaiting_payment: Instant pay: finish checkout at checkout_url. Nothing runs before payment. Work begins at our analyst's go-ahead.; awaiting_scope_review: An analyst confirm\" → after: \"Files an order through the same door as the web order form and returns {order_token, status, checkout_url}. status is one of: awaiting_payment: Instant pay: finish checkout at checkout_url. Nothing runs before payment. Work begins at our analyst's go-ahead.; awaiting_scope_review: An analyst confirm\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"start_crypto_payment\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:start_crypto_payment",
+        "snippet": "before: \"For an order awaiting payment: files the payment intake (billing address, role, the wallet the buyer will send from, and acceptance of the terms, refund and privacy documents, and of Schedule C (Crypto Payments) of the Terms of Service with accept_terms, before any code is emailed). For a Ukrainian \" → after: \"For an order awaiting payment: files the payment intake (billing address, role, the wallet the buyer will send from, and acceptance of the terms, refund and privacy documents, and of Schedule C (Crypto Payments) of the Terms of Service with accept_terms, before any code is emailed). For a Ukrainian \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 45,
   "scoreBreakdown": {
+    "tool-poisoning": 35,
     "toxic-flow": 20
   },
   "errors": []

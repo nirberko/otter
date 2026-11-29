@@ -8,19 +8,104 @@
     "kind": "url",
     "ref": "https://api.smartcut.dev/mcp"
   },
-  "scannedAt": "2026-11-16T12:58:51.494Z",
-  "durationMs": 588,
+  "scannedAt": "2026-11-29T13:37:46.003Z",
+  "durationMs": 1059,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: Unauthorized"
+      "name": "calculate",
+      "descriptionHash": "bf92508a5bfe1f8b82b09a7719d984e0f99c2f1dea5e4f2078af94de7b93cea7",
+      "description": "Submit a cutting-pattern optimisation (POST /v3/calculate). Returns the full layout, meaning placed parts with coordinates, cuts, offcuts and efficiency, once the job finishes (waited for in-call). Large/slow jobs that exceed the wait return { jobId, status:'running' }; fetch later with `result`, or",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "validate",
+      "descriptionHash": "92c9696571b626b8d50c6b495fa3aa75a530433e8944687f45f95e9ff0adb32a",
+      "description": "Pre-flight a job (POST /v3/validate) WITHOUT running it: returns whether the parts fit and any per-part stock-match reasons (won't fit / no matching material). No job queued, no usage charged.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "status",
+      "descriptionHash": "74a986e873fc4d163b755823fdff10f90c0066a909c86bb1416a709c615e9c35",
+      "description": "Discriminated status of a job (GET /v3/job/:id/status): queued | active | completed | failed | cancelled | notfound, plus whether the result is ready."
+    },
+    {
+      "name": "result",
+      "descriptionHash": "30f016ba88faf9055972cb1057a47fc23865bbb71a2dffdf5902fac0323a9b48",
+      "description": "Fetch a finished optimisation by job id (GET /v3/result), the full V3 layout. 404 if not ready, 410 if expired."
+    },
+    {
+      "name": "cancel",
+      "descriptionHash": "ffebd33286b5acc64c371769c00af72f8baea86f622c9c8c413235aa3afbd1a0",
+      "description": "Cancel a queued/running job you own (POST /v3/job/:id/cancel).",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "usage",
+      "descriptionHash": "c592b7dc64d4737469857b9fe6192b2865a964279625d530794ddf3cdb9583e7",
+      "description": "Your API call usage for this plan (GET /v3/calls): used / limit / remaining."
+    },
+    {
+      "name": "export",
+      "descriptionHash": "ce0b89969fa35e7acd62552f4d8b52a33367ef3174099409a3272e3e2710a0e1",
+      "description": "Generate an output file for a finished job (GET /v3/export/{format}) and return its download URL. Formats: pdf (layout), csv (cut list), ptx, dxf, svg, mayer.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "labels",
+      "descriptionHash": "4e84315563493b9a94adec5e62d604c6e4ed8f6209c106ac4df1ab2ac50ef208",
+      "description": "Generate a printable labels PDF for a finished job (POST /v3/labels) and return its download URL.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_cut_types",
+      "descriptionHash": "ed1f4611f03989ae8b42ec5c4cbdcea63d8ab8f6d6007f0cfc53364035694f76",
+      "description": "The valid stockType → cutType → cutPreference matrix for the `calculate` tool. Use it to pick a saw configuration the optimiser will accept."
+    },
+    {
+      "name": "import_parts",
+      "descriptionHash": "f1d7dbe9a8f1faaac886aaa920b12c987c56cd57780d3ec8359ab3e16330d214",
+      "description": "Send parts you extracted (e.g. from a PDF/image of a cutting plan) into the user's open CLE editor. The user first opens Import → AI in the app and gives you the short connection code shown there; pass it as `code`. The parts appear in a preview for the user to confirm. This does NOT run an optimisa",
+      "labels": [
+        "public-sink",
+        "destructive"
+      ]
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: calculate, export · Private data: export · Public sink: calculate, validate, cancel, labels, import_parts · Destructive: export, import_parts.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: calculate, export · Private data: export · Public sink: calculate, validate, cancel, labels, import_parts · Destructive: export, import_parts"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
 }
