@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.spendquery.com/mcp"
   },
-  "scannedAt": "2026-11-20T13:25:00.593Z",
-  "durationMs": 888,
+  "scannedAt": "2026-11-30T16:07:17.620Z",
+  "durationMs": 2211,
   "layers": {
     "metadata": true,
     "static": false
@@ -22,8 +22,8 @@
     },
     {
       "name": "run_plan",
-      "descriptionHash": "90cc7d2be50306d26986d4bfd04cd9ef4ccbde88180e4e14331f7fa06629e66b",
-      "description": "Run a QueryPlan (see get_catalog.plan_schema). Returns status (ok | clarify |\n    unsupported | error), a one-paragraph answer, columns, rows (max 100), the SQL that ran,\n    caveats, how names were resolved to codes, and `page`: the same answer on spendquery.com,\n    run live, to cite or open.",
+      "descriptionHash": "c6921a4751bc439d72aa87a5948e9098d09f26cbe63ddf7c4e6cca606813975d",
+      "description": "Totals, rankings and trends of US federal spending (contracts, grants, loans, direct\n    payments) by state, county, city, agency, bureau, company, industry (NAICS), product (PSC),\n    program or fiscal year, from USAspending.gov: e.g. \"which states got the most Department of\n    Transportation gran",
       "labels": [
         "destructive"
       ]
@@ -184,6 +184,34 @@
       "name": "award_prices",
       "descriptionHash": "a9365710a8c8b096d5aff7882137808dee8bffb1c96380fb2da1909bd8947151",
       "description": "For pricing a bid: what contracts in an industry (and state) are typically worth over the\n    last three complete fiscal years (percentiles of award values by kind: definitive contracts,\n    purchase orders, orders under vehicles; by set-aside and competition), and GSA schedule\n    ceiling hourly ra"
+    },
+    {
+      "name": "contract_lookup",
+      "descriptionHash": "680e5c8528babd34f9f511e9ba7553f8069d0ee68d6e7e9dc8e6adbfff30d5ae",
+      "description": "One federal contract or award by its number: who holds it (rolled up to the parent),\n    agency and office, what it buys (NAICS, PSC), how it was bought (set-aside, competition,\n    offers, vehicle), start, current and potential end dates, option months left, obligated vs\n    current and potential v"
+    },
+    {
+      "name": "spending_rankings",
+      "descriptionHash": "3aadec4d83b7b91745507935afeb03ac63f68585060101277986b56c1a7510b3",
+      "description": "Which states, agencies, companies or industries got the most federal money, in one call:\n    e.g. \"which states got the most Department of Transportation grant money in FY2025\", \"top\n    Army contractors in Texas\", \"biggest NAICS codes at VA\". Obligations from USAspending.gov.\n    For anything a ran"
+    },
+    {
+      "name": "vehicle_orders",
+      "descriptionHash": "6110bd6202cac789b062399856d863a4c57d8d5205175f5bb14fbefa6863d542",
+      "description": "Who wins task and delivery orders on a GWAC, IDIQ, BPA or GSA Schedule: orders and active\n    orders, total value, the top holders and the latest orders (holder, office, dates, value).\n    E.g. \"who's winning orders on SEWP V\", \"biggest holders on Alliant 2\". Industry -> vehicles\n    is vehicle_matc"
+    },
+    {
+      "name": "find_registered_firms",
+      "descriptionHash": "0c9f38971fbb9e4f0c2624d28374b21c6070bf5b4d7d8122f283eac858187cad",
+      "description": "Firms registered in SAM.gov (public monthly extract) by certification, NAICS and state,\n    including firms with few or no federal awards: for teaming and the rule of two. E.g. \"SDVOSB\n    firms in Virginia registered for 541512\". Public registration fields only, no contacts.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "data_status",
+      "descriptionHash": "af427b011b8c35e1cefd7801c2db2e6917592f39c25eb443b725c64819499579",
+      "description": "The newest date loaded for each source (USAspending.gov awards, SAM.gov notices and\n    registrations, Grants.gov, subawards, state and local bids, lobbying), to say how current\n    an answer is before quoting it."
     }
   ],
   "findings": [
@@ -192,10 +220,10 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_notice, follow_the_grant, recompetes · Private data: get_notice, check_claims, rule_of_two, search_local_bids, sbir_awards, opportunity_brief, competitor_watch · Public sink: vehicle_match, check_claims, follow_the_grant, rule_of_two, search_local_bids, recompetes · Destructive: run_plan, check_claims.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_notice, follow_the_grant, recompetes · Private data: get_notice, check_claims, rule_of_two, search_local_bids, sbir_awards, opportunity_brief, competitor_watch, find_registered_firms · Public sink: vehicle_match, check_claims, follow_the_grant, rule_of_two, search_local_bids, recompetes · Destructive: run_plan, check_claims.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_notice, follow_the_grant, recompetes · Private data: get_notice, check_claims, rule_of_two, search_local_bids, sbir_awards, opportunity_brief, competitor_watch · Public sink: vehicle_match, check_claims, follow_the_grant, rule_of_two, search_local_bids, recompetes · Destructive: run_plan, check_claims"
+        "snippet": "Untrusted content: get_notice, follow_the_grant, recompetes · Private data: get_notice, check_claims, rule_of_two, search_local_bids, sbir_awards, opportunity_brief, competitor_watch, find_registered_firms · Public sink: vehicle_match, check_claims, follow_the_grant, rule_of_two, search_local_bids, recompetes · Destructive: run_plan, check_claims"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
@@ -208,42 +236,16 @@
       "detail": "Tool \"run_plan\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:run_plan",
-        "snippet": "before: \"Run a QueryPlan (see get_catalog.plan_schema). Returns status (ok | clarify |\n    unsupported | error), a one-paragraph answer, columns, rows (max 100), the SQL that ran,\n    caveats and how names were resolved to codes.\" → after: \"Run a QueryPlan (see get_catalog.plan_schema). Returns status (ok | clarify |\n    unsupported | error), a one-paragraph answer, columns, rows (max 100), the SQL that ran,\n    caveats, how names were resolved to codes, and `page`: the same answer on spendquery.com,\n    run live, to cite or open.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"size_standard\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:size_standard",
-        "snippet": "before: \"SBA small business size standards (13 CFR 121.201, the eCFR table): a NAICS code, a code\n    prefix (5415) or industry words -> receipts ($ millions) or employees, exceptions and\n    footnotes, and the programs that use them.\" → after: \"SBA small business size standards (13 CFR 121.201, the eCFR table): a NAICS code, a code\n    prefix (5415) or industry words -> receipts ($ millions) or employees, exceptions and\n    footnotes, and the programs that use them. Each row also carries `proposed`: the standard\n    SBA proposed on August \""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"recompetes\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:recompetes",
-        "snippet": "before: \"The recompete pipeline: contracts ending in the next months with the incumbent, value,\n    how they were bought (offers received, set-aside, vehicle) and the likeliest follow-on\n    SAM.gov notice when one is posted, soonest ending first. Filters take names as people say\n    them (VA, 541512, IT ser\" → after: \"The recompete pipeline: contracts ending in the next months with the incumbent, value,\n    how they were bought (offers received, set-aside, vehicle) and the likeliest follow-on\n    SAM.gov notice when one is posted, soonest ending first. Filters take names as people say\n    them (VA, 541512, IT ser\""
+        "snippet": "before: \"Run a QueryPlan (see get_catalog.plan_schema). Returns status (ok | clarify |\n    unsupported | error), a one-paragraph answer, columns, rows (max 100), the SQL that ran,\n    caveats, how names were resolved to codes, and `page`: the same answer on spendquery.com,\n    run live, to cite or open.\" → after: \"Totals, rankings and trends of US federal spending (contracts, grants, loans, direct\n    payments) by state, county, city, agency, bureau, company, industry (NAICS), product (PSC),\n    program or fiscal year, from USAspending.gov: e.g. \"which states got the most Department of\n    Transportation gran\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 45,
+  "score": 60,
   "scoreBreakdown": {
     "toxic-flow": 20,
-    "tool-poisoning": 35
+    "tool-poisoning": 20
   },
   "errors": []
 }

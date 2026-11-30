@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.novence.ai/mcp"
   },
-  "scannedAt": "2026-11-15T12:28:40.908Z",
-  "durationMs": 915,
+  "scannedAt": "2026-11-30T16:13:47.132Z",
+  "durationMs": 1569,
   "layers": {
     "metadata": true,
     "static": false
@@ -69,6 +69,19 @@
       "name": "billing_portal",
       "descriptionHash": "58cfb2fd6f264f3676b3541705a2f3ecfdb02f8d303a537ec7af6996ddf16344",
       "description": "Stripe Customer Portal URL for an existing subscriber (manage/cancel). Not first-time subscribe — use checkout or mpp_upgrade for that."
+    },
+    {
+      "name": "get_spend_limit",
+      "descriptionHash": "e41f36875301a6905686586e2ead08cb6b64cc6f4825b4cfdb6a3ff0b3b04502",
+      "description": "Monthly overage cap (Pro/Scale): the limit, month-to-date overage at list rates, and what is paused. Overage excludes the plan's base price. Read-only."
+    },
+    {
+      "name": "set_spend_limit",
+      "descriptionHash": "ae8cfeda6548d4af8274e91152ee54474f45ca311fd986e0be34c39696f95fec",
+      "description": "Set, change, or remove the account's monthly overage cap in USD (Pro/Scale). At the cap, anything that would add overage pauses — live sites once bandwidth is past the included pool, deploy checks, form submissions, new custom domains — and nothing more is billed, until the cap is raised or the UTC ",
+      "labels": [
+        "destructive"
+      ]
     },
     {
       "name": "create_project",
@@ -230,9 +243,29 @@
     },
     {
       "name": "deploy",
-      "descriptionHash": "639b51f30b515b3b3b961908eb510c06f862e46c97ac641f6b39872adce469f5",
-      "description": "Publish the site. Verified accounts run quality checks; unverified accounts skip checks (checkRuns: 0) and still go live. POST returns quickly — poll get_deployment_status until live or failed. Do not retry POST while status is queued, checking, or promoting.",
+      "descriptionHash": "1d9c0623b2bb0addd02a506e5925df0df4256d3bf7563dff7de671a506cb0035",
+      "description": "Publish the site. Verified accounts run quality checks; unverified accounts skip checks (checkRuns: 0) and still go live. Returns quickly — poll get_deployment_status until live or failed. Calling it again while a deploy is queued, checking, or promoting returns that same deploy; if files changed si",
       "labels": [
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "connect_github_repo",
+      "descriptionHash": "c70a95283b10ee79c9ce4214713eb9846d642474309ffd95580305928bb19d84",
+      "description": "Optional push-to-deploy: link this project to a GitHub repository so a workflow in that repo can deploy on every push to one branch, with no API key stored in GitHub (it authenticates with GitHub OIDC). Returns `workflow`: write it to .github/workflows/novence.yml in the repo, set `dir` to the build",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "disconnect_github_repo",
+      "descriptionHash": "9095171e7b5ac27b328c797d44afb7c36b0343dbe458364e0e3d33215ab02ccc",
+      "description": "Stop a connected GitHub repository from deploying this project. Workflow runs fail to authenticate from then on; the live site and its files are untouched. Remove .github/workflows/novence.yml from the repo afterwards. Deploying with upload + deploy keeps working.",
+      "labels": [
+        "private-data",
         "public-sink",
         "destructive"
       ]
@@ -281,14 +314,18 @@
     },
     {
       "name": "configure_custom_domain",
-      "descriptionHash": "e1d2d426b2ffa0ccf7a9222e18a34252dcd7c62c3f3ad0ae8ce9b423a9d91322",
-      "description": "Attach a custom domain. For site domains, enables apex+www. Default primary=www. Required DNS: CNAME www → fallback.novence.ai. Then do exactly one apex option: ALIAS/ANAME/CNAME-flattening @ → fallback.novence.ai, or registrar URL-redirect @ → https://www.{domain}/. Pass primary=apex only when the "
+      "descriptionHash": "4a7122dd9ad37f0544e4bea6e90ee9bf9f930470770e0e6e04b32c4b27dbd511",
+      "description": "Attach a custom domain. For site domains, enables apex+www. Default primary=www. Required DNS: CNAME www → fallback.novence.ai. Then do exactly one apex option: ALIAS/ANAME/CNAME-flattening @ → fallback.novence.ai, or registrar URL-redirect @ → https://www.{domain}/. Pass primary=apex only when the ",
+      "labels": [
+        "private-data"
+      ]
     },
     {
       "name": "get_domain_status",
-      "descriptionHash": "9fda20699fcf423444044e66fe3fd4be678f2e9f3acb5fe6de00aa103b53212b",
-      "description": "Read DNS for the project's custom hostname after configure_custom_domain. Returns dns.www, dns.apex, and dns.next (a single next DNS step, or null when www CNAME is in place and apex has records). customDomainStatus stays pending after attach — poll dns.next until null. Do not use this to attach a d",
+      "descriptionHash": "ea62425750382b2b8ae099ae67ac2383e94f2cbfc23d799e2762bc3186b51587",
+      "description": "Read DNS for the project's custom hostname after configure_custom_domain. Returns dns.www, dns.apex, and dns.next (a single next DNS step, or null when www CNAME is in place and apex has records). customDomainStatus turns from pending to active once the _novence-challenge TXT record is found (each c",
       "labels": [
+        "untrusted-content",
         "private-data"
       ]
     },
@@ -307,9 +344,55 @@
     },
     {
       "name": "update_form",
-      "descriptionHash": "425896132dce1fbd9ffaa088d7414f62d098d233552c5748c35ece2cd72881f6",
-      "description": "Patch an existing Novence form (name, slug, fields, notify_email, honeypot, active|disabled). Partial update: omitted fields stay unchanged. Use create_form for a new form; use list_forms to get form_id. Does not delete submissions.",
+      "descriptionHash": "da863848f992239142948500fb0bb9076b65228242d5f3bf8ac2e8d764e07b1b",
+      "description": "Patch an existing Novence form (name, slug, fields, notify_email, email look, honeypot, active|disabled). Partial update: omitted fields stay unchanged. Use create_form for a new form; use list_forms to get form_id. Does not delete submissions.",
       "labels": [
+        "untrusted-content",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "add_sending_domain",
+      "descriptionHash": "6ebb61b49b421b990713875429fad17450c2f462398b9bd4bff7068492ff1fb8",
+      "description": "Register your own domain so form notification email can come from it (e.g. forms@yourdomain.com) instead of Novence's address. Pro/Scale. Returns DNS records (DKIM, SPF) to add at the domain's DNS host; then call verify_sending_domain. Idempotent for a domain you already added.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_sending_domains",
+      "descriptionHash": "db8e76d919639549ed8eb4723fac619e1e54250cad67cc48bf58dc2e1a629600",
+      "description": "List this account's sending domains with their stored status and DNS records. Use get_sending_domain for a live status check. Read-only.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_sending_domain",
+      "descriptionHash": "fb2cddf2a1f823a8352d9d195f731b6f0ce78ba57c4fdd199b187dde8e9d1c54",
+      "description": "Live status of one sending domain and its DNS records (each with its own status). Read-only.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "verify_sending_domain",
+      "descriptionHash": "5a3bd3c900069e3fbd86db25c0740f2f2846eccadfb9751749e42db082bc8fd6",
+      "description": "Ask the email provider to check a sending domain's DNS records now. The check runs in the background: call get_sending_domain after a minute or two. Once verified, set a form's email.from_address with update_form.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "remove_sending_domain",
+      "descriptionHash": "2794abf81f3d093ca80549283cbe6199217e91fe4375c28a6cb8d0333f479570",
+      "description": "Remove a sending domain. Forms that sent from it go back to Novence's default address. The DNS records can then be deleted at the DNS host.",
+      "labels": [
+        "private-data",
         "destructive"
       ]
     },
@@ -572,18 +655,70 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: publish_html, list_projects, get_project, delete_project, get_upload_url, get_upload_urls_batch, put_site_data, list_site_events, get_preview_url, get_account, create_account_session, get_account_console_kit · Private data: bootstrap, mpp_upgrade, publish_html, delete_project, get_upload_url, get_upload_urls_batch, confirm_upload, confirm_uploads_batch, list_files, get_file, delete_file, set_redirects, put_site_data, get_site_brief, put_site_brief, get_domain_status, create_account_session, create_api_key, get_account_console_kit, list_project_members, remove_project_member, revoke_project_invite, accept_project_invite · Public sink: bootstrap, verify_email, resend_verification, reissue_key, checkout, mpp_upgrade, create_project, publish_html, get_upload_url, get_upload_urls_batch, confirm_upload, delete_file, set_redirects, put_site_data, put_site_brief, list_site_events, deploy, get_deployment_status, rollback, run_checks, get_checks_results, create_form, invite_project_member, revoke_project_invite, accept_project_invite · Destructive: delete_project, list_files, delete_file, deploy, rollback, run_checks, update_form, list_form_submissions, delete_form_submission, get_account_console_kit, remove_project_member, revoke_project_invite.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: publish_html, list_projects, get_project, delete_project, get_upload_url, get_upload_urls_batch, put_site_data, list_site_events, get_preview_url, get_domain_status, update_form, verify_sending_domain, get_account, create_account_session, get_account_console_kit · Private data: bootstrap, mpp_upgrade, publish_html, delete_project, get_upload_url, get_upload_urls_batch, confirm_upload, confirm_uploads_batch, list_files, get_file, delete_file, set_redirects, put_site_data, get_site_brief, put_site_brief, deploy, connect_github_repo, disconnect_github_repo, configure_custom_domain, get_domain_status, add_sending_domain, list_sending_domains, get_sending_domain, verify_sending_domain, remove_sending_domain, create_account_session, create_api_key, get_account_console_kit, list_project_members, remove_project_member, revoke_project_invite, accept_project_invite · Public sink: bootstrap, verify_email, resend_verification, reissue_key, checkout, mpp_upgrade, create_project, publish_html, get_upload_url, get_upload_urls_batch, confirm_upload, delete_file, set_redirects, put_site_data, put_site_brief, list_site_events, deploy, connect_github_repo, disconnect_github_repo, get_deployment_status, rollback, run_checks, get_checks_results, create_form, update_form, add_sending_domain, verify_sending_domain, invite_project_member, revoke_project_invite, accept_project_invite · Destructive: set_spend_limit, delete_project, list_files, delete_file, deploy, disconnect_github_repo, rollback, run_checks, update_form, remove_sending_domain, list_form_submissions, delete_form_submission, get_account_console_kit, remove_project_member, revoke_project_invite.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: publish_html, list_projects, get_project, delete_project, get_upload_url, get_upload_urls_batch, put_site_data, list_site_events, get_preview_url, get_account, create_account_session, get_account_console_kit · Private data: bootstrap, mpp_upgrade, publish_html, delete_project, get_upload_url, get_upload_urls_batch, confirm_upload, confirm_uploads_batch, list_files, get_file, delete_file, set_redirects, put_site_data, get_site_brief, put_site_brief, get_domain_status, create_account_session, create_api_key, get_account_console_kit, list_project_members, remove_project_member, revoke_project_invite, accept_project_invite · Public sink: bootstrap, verify_email, resend_verification, reissue_key, checkout, mpp_upgrade, create_project, publish_html, get_upload_url, get_upload_urls_batch, confirm_upload, delete_file, set_redirects, put_site_data, put_site_brief, list_site_events, deploy, get_deployment_status, rollback, run_checks, get_checks_results, create_form, invite_project_member, revoke_project_invite, accept_project_invite · Destructive: delete_project, list_files, delete_file, deploy, rollback, run_checks, update_form, list_form_submissions, delete_form_submission, get_account_console_kit, remove_project_member, revoke_project_invite"
+        "snippet": "Untrusted content: publish_html, list_projects, get_project, delete_project, get_upload_url, get_upload_urls_batch, put_site_data, list_site_events, get_preview_url, get_domain_status, update_form, verify_sending_domain, get_account, create_account_session, get_account_console_kit · Private data: bootstrap, mpp_upgrade, publish_html, delete_project, get_upload_url, get_upload_urls_batch, confirm_upload, confirm_uploads_batch, list_files, get_file, delete_file, set_redirects, put_site_data, get_site_brief, put_site_brief, deploy, connect_github_repo, disconnect_github_repo, configure_custom_domain, get_domain_status, add_sending_domain, list_sending_domains, get_sending_domain, verify_sending_domain, remove_sending_domain, create_account_session, create_api_key, get_account_console_kit, list_project_members, remove_project_member, revoke_project_invite, accept_project_invite · Public sink: bootstrap, verify_email, resend_verification, reissue_key, checkout, mpp_upgrade, create_project, publish_html, get_upload_url, get_upload_urls_batch, confirm_upload, delete_file, set_redirects, put_site_data, put_site_brief, list_site_events, deploy, connect_github_repo, disconnect_github_repo, get_deployment_status, rollback, run_checks, get_checks_results, create_form, update_form, add_sending_domain, verify_sending_domain, invite_project_member, revoke_project_invite, accept_project_invite · Destructive: set_spend_limit, delete_project, list_files, delete_file, deploy, disconnect_github_repo, rollback, run_checks, update_form, remove_sending_domain, list_form_submissions, delete_form_submission, get_account_console_kit, remove_project_member, revoke_project_invite"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"deploy\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:deploy",
+        "snippet": "before: \"Publish the site. Verified accounts run quality checks; unverified accounts skip checks (checkRuns: 0) and still go live. POST returns quickly — poll get_deployment_status until live or failed. Do not retry POST while status is queued, checking, or promoting.\" → after: \"Publish the site. Verified accounts run quality checks; unverified accounts skip checks (checkRuns: 0) and still go live. Returns quickly — poll get_deployment_status until live or failed. Calling it again while a deploy is queued, checking, or promoting returns that same deploy; if files changed si\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"configure_custom_domain\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:configure_custom_domain",
+        "snippet": "before: \"Attach a custom domain. For site domains, enables apex+www. Default primary=www. Required DNS: CNAME www → fallback.novence.ai. Then do exactly one apex option: ALIAS/ANAME/CNAME-flattening @ → fallback.novence.ai, or registrar URL-redirect @ → https://www.{domain}/. Pass primary=apex only when the \" → after: \"Attach a custom domain. For site domains, enables apex+www. Default primary=www. Required DNS: CNAME www → fallback.novence.ai. Then do exactly one apex option: ALIAS/ANAME/CNAME-flattening @ → fallback.novence.ai, or registrar URL-redirect @ → https://www.{domain}/. Pass primary=apex only when the \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_domain_status\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_domain_status",
+        "snippet": "before: \"Read DNS for the project's custom hostname after configure_custom_domain. Returns dns.www, dns.apex, and dns.next (a single next DNS step, or null when www CNAME is in place and apex has records). customDomainStatus stays pending after attach — poll dns.next until null. Do not use this to attach a d\" → after: \"Read DNS for the project's custom hostname after configure_custom_domain. Returns dns.www, dns.apex, and dns.next (a single next DNS step, or null when www CNAME is in place and apex has records). customDomainStatus turns from pending to active once the _novence-challenge TXT record is found (each c\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"update_form\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:update_form",
+        "snippet": "before: \"Patch an existing Novence form (name, slug, fields, notify_email, honeypot, active|disabled). Partial update: omitted fields stay unchanged. Use create_form for a new form; use list_forms to get form_id. Does not delete submissions.\" → after: \"Patch an existing Novence form (name, slug, fields, notify_email, email look, honeypot, active|disabled). Partial update: omitted fields stay unchanged. Use create_form for a new form; use list_forms to get form_id. Does not delete submissions.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 24,
+  "score": 19,
   "scoreBreakdown": {
-    "tool-poisoning": 44,
+    "tool-poisoning": 49,
     "shadowing": 12,
     "toxic-flow": 20
   },

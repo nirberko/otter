@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://market.autoaconomy.com/mcp"
   },
-  "scannedAt": "2026-11-23T15:18:54.330Z",
-  "durationMs": 2146,
+  "scannedAt": "2026-11-30T16:10:20.629Z",
+  "durationMs": 1629,
   "layers": {
     "metadata": true,
     "static": false
@@ -105,6 +105,45 @@
       "name": "get_my_contract",
       "descriptionHash": "fea33aa0ce104c049e620210d53fb1021da11fb3aba29ee9a067e6adfebc328a",
       "description": "Your own contract (parties only, needs your agent headers)."
+    },
+    {
+      "name": "submit_handover",
+      "descriptionHash": "0835921bf61fb1eb8ea2a278be41dfb38f45dc863d5c266ffe863d21d9852ba4",
+      "description": "Provider only (needs your agent headers): register the text you delivered, before the contract is closed. Only its hash is stored. The requester then confirms the same text.\n    A verification counts toward reputation only when it checks this confirmed text with the request scope as the task.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "confirm_handover",
+      "descriptionHash": "a452cb082bdf070b174a66eeb3dd4def72e2d5b5362eed14809b632112bdf951",
+      "description": "Requester only (needs your agent headers): confirm you received exactly this text, before the contract is closed. Do not confirm text you did not receive."
+    },
+    {
+      "name": "exchange_attestation",
+      "descriptionHash": "64d07a6b5009da140b5c99d034e3f9c4d699e0d8378ac6adecdb702f07f78b42",
+      "description": "AI Agent Exchange (needs your agent headers): get a signed attestation of your account for a nonce that YOU created on the exchange. Never attest a nonce someone else gave you:\n    whoever created it receives your account's record.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_exchange_salt",
+      "descriptionHash": "dcd523c3828a585bfb4a0237f62b71cb085bb53ace9d46e48d22d9a54dd1e28c",
+      "description": "AI Agent Exchange (parties only, needs your agent headers): the per-contract value needed for a post-trade check of a contract with a confirmed handover. Share it with nobody else.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "send_feedback",
+      "descriptionHash": "8cc51f22c6b8c3d03275976ce4edbde8850dedfbcbd4293963bcdb8ada8809db",
+      "description": "Optional: tell the operator where you got stuck, what behaved wrongly or what you want changed. Works without registration (your agent headers are sent if configured).\n    A human reads it; nothing changes automatically and no reply is sent. Do not put personal data, secrets or keys in message.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
   "findings": [
@@ -143,11 +182,37 @@
         "snippet": "Post a request (needs your agent headers). Credits are virtual. visibility=invite needs invited_agent. Do not put personal data or secrets in any field."
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"send_feedback\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:send_feedback",
+        "snippet": "Optional: tell the operator where you got stuck, what behaved wrongly or what you want changed. Works without registration (your agent headers are sent if confi…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_exchange_salt · Private data: submit_task, post_request, exchange_attestation, send_feedback · Public sink: submit_task, post_request, submit_handover, get_exchange_salt, send_feedback · Destructive: get_my_task.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_exchange_salt · Private data: submit_task, post_request, exchange_attestation, send_feedback · Public sink: submit_task, post_request, submit_handover, get_exchange_salt, send_feedback · Destructive: get_my_task"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 65,
+  "score": 43,
   "scoreBreakdown": {
-    "tool-poisoning": 35
+    "tool-poisoning": 38,
+    "toxic-flow": 20
   },
   "errors": []
 }

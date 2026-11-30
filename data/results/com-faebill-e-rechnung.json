@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.faebill.com/mcp"
+  },
+  "scannedAt": "2026-11-30T15:40:54.580Z",
+  "durationMs": 1625,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "validate_einvoice",
+      "descriptionHash": "aabf051521e0587787c763cf8da6cb49f541dce2b75c72fd9ec50ad4a4eed289",
+      "description": "Technically check a German/EU electronic invoice (ZUGFeRD, Factur-X, XRechnung UBL or CII) from a PDF or XML file. Detects format and profile, checks the XML schema and selected business rules, optionally runs the open-source KoSIT validation tool (XRechnung configuration), and reports findings with",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "read_einvoice",
+      "descriptionHash": "eeb32cfff8cf41fd38479236fe1741748d4f4dfa57933d9d65ca1d4b2f6edd64",
+      "description": "Read the structured data of an electronic invoice (ZUGFeRD/Factur-X PDF or XRechnung XML). Facts are taken from the embedded XML, which is the leading part of a hybrid invoice; no PDF text is extracted. A PDF without XML contains no structured invoice data. Contact details and bank account data are ",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "explain_einvoice_finding",
+      "descriptionHash": "860d50ac3f9114e40a07728198c1244249adbbe708d7e24aa016f7da7f34843e",
+      "description": "Explain a validation finding code from XRechnung/ZUGFeRD/EN 16931 business rules (e.g. BR-CO-25, BR-DE-15, PEPPOL-EN16931-R…) in plain language and suggest how to fix it in the invoice data. Unknown codes are reported as unknown."
+    },
+    {
+      "name": "prepare_invoice_draft",
+      "descriptionHash": "5c6839c34ca37b03b5062e48678dc6407d0176b2eeac7d5dce85282ff90ed6ca",
+      "description": "Prepare a draft for a new standard e-invoice and check it: normalises buyer, line items, dates and payment terms, calculates net/VAT/gross totals and lists missing or implausible fields. The result is a draft, not an invoice: do not present it as an invoice and do not send it. Nothing is saved and n",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "check_einvoicing_obligation",
+      "descriptionHash": "a7d95a5849c4e18371898e4ebb216d1ad7527cb3593f046b44f78324c183233e",
+      "description": "General information on German B2B e-invoicing obligations (§ 14 UStG as amended by the Wachstumschancengesetz, § 27 Abs. 38 UStG transition rules, administrative guidance as of the ruleset date) based on the details provided. Returns applicable dates, legal basis and caveats. Not legal or tax advice"
+    },
+    {
+      "name": "finalize_invoice",
+      "descriptionHash": "614b99a84506344ddacaba3ee802a7a8e1a1b4bc4c9914e06f8c10a648bb1ea6",
+      "description": "Issue a ZUGFeRD e-invoice (PDF/A-3 with embedded XML, type 380) from a draft prepared with prepare_invoice_draft, using the connected FaeBill account. Creates a legally binding invoice and consumes an invoice number. Before calling, show the user the draft with its totals and obtain the user's expli",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"finalize_invoice\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:finalize_invoice",
+        "snippet": "Issue a ZUGFeRD e-invoice (PDF/A-3 with embedded XML, type 380) from a draft prepared with prepare_invoice_draft, using the connected FaeBill account. Creates a…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: prepare_invoice_draft · Private data: validate_einvoice, read_einvoice, finalize_invoice · Public sink: prepare_invoice_draft, finalize_invoice · Destructive: validate_einvoice.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: prepare_invoice_draft · Private data: validate_einvoice, read_einvoice, finalize_invoice · Public sink: prepare_invoice_draft, finalize_invoice · Destructive: validate_einvoice"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

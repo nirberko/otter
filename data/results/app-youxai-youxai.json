@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.youxai.app/account"
+  },
+  "scannedAt": "2026-11-30T15:38:50.180Z",
+  "durationMs": 1074,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_new_jobs",
+      "descriptionHash": "91465584de8f3fa2d8db7c8f808150e893c4f498d364823516bc65b449d2d266",
+      "description": "Find job postings that went up recently, newest first. Each result is still listed on the employer's own careers site (seen by our crawler in the last 72 hours) and links to the employer's application page. Filter by words in the job title, level (intern, new_grad or any), location text and remote o"
+    },
+    {
+      "name": "get_job",
+      "descriptionHash": "6f5fdd697af11f8c0446c691199f18db032bccf815bce3db98c6805527bf6c9f",
+      "description": "Get one job by the id search_new_jobs returned, if it is still listed on the employer's careers site."
+    },
+    {
+      "name": "check_h1b_sponsor",
+      "descriptionHash": "c8a80d9e8552865dd915b0db447d034f33dfeaddd8bea934466863f8950a45b5",
+      "description": "Look up how many H-1B petitions USCIS approved for a company in FY2025 (October 2024 to September 2025): approvals, approvals for new employment, denials and the approval rate, under the legal petitioner names. Covers 20 employers in the YouxAI job feed (Airbnb, Palantir, Reddit, Spotify, Twilio and",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "get_todays_matches",
+      "descriptionHash": "f4114885db4b7f94da5520091327cf51cc2e031430324e450c54d31bc482996a",
+      "description": "Today's job matches for the signed-in person: the same list as their YouxAI Today page and morning email, picked from roles posted on employers' own careers sites. Each job says whether it is a strong fit and why it was picked. On a day with no strong fits the list is empty and worth_a_look_only is ",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_my_applications",
+      "descriptionHash": "c7cb57b08e34939c6d214d8ef56067a16b3a9d928a1dc540198bc705ea1b7c23",
+      "description": "The person's tracked applications that were added or changed in the last since_days days (default 7, up to 90), most recent first. Each has the company, title, status, dates, location and job link. Notes, descriptions and salaries are never shared."
+    },
+    {
+      "name": "list_check_ins",
+      "descriptionHash": "eacd5f4cb8c70488068a10a7a054df45609c2e61dbcab5cfa310b29c258d2a73",
+      "description": "Applications that have sat at Applied for a week or more and are due a \"Heard back?\" check-in: the same ones the YouxAI Apply Plan asks about, at most 3. Ask the person, then record their answer with report_application_status.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "report_application_status",
+      "descriptionHash": "6a2f91b05ea2d43183f6e96d48cb26e8106a5efbedba9bfe8351f5ff9b385880",
+      "description": "Record what the person told you about one application: interview, not_moving_forward (the status becomes Rejected) or nothing_yet. Interview and not moving forward can be recorded any time; nothing yet only once a week has passed since applying. Only an application still at Applied changes, so a sta",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "undo_status_update",
+      "descriptionHash": "d86f186eba876146e99a913d06a86367f65e3ec819cbc63e0b9f0478a88e10a8",
+      "description": "Take back a status change made by report_application_status, or by the person's own \"Heard back?\" answer in YouxAI. The application goes back to Applied, unless its status was changed again since. status is the one that was set: interview or rejected."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"report_application_status\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:report_application_status",
+        "snippet": "Record what the person told you about one application: interview, not_moving_forward (the status becomes Rejected) or nothing_yet. Interview and not moving forw…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"account\" exposes tools that together enable an exfiltration flow. Untrusted content: check_h1b_sponsor, get_todays_matches · Private data: list_check_ins, report_application_status · Public sink: get_todays_matches, report_application_status.",
+      "evidence": {
+        "source": "server:account",
+        "snippet": "Untrusted content: check_h1b_sponsor, get_todays_matches · Private data: list_check_ins, report_application_status · Public sink: get_todays_matches, report_application_status"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 77,
+  "scoreBreakdown": {
+    "tool-poisoning": 3,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

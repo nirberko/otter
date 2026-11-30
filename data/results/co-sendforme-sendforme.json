@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://sendforme.co/mcp"
+  },
+  "scannedAt": "2026-11-30T15:39:20.293Z",
+  "durationMs": 844,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "preview_letter",
+      "descriptionHash": "07625d7953f1e5cbe36e9c01a987b54f1f5f20988f7f076df536e3582191bba2",
+      "description": "Free, no account: lays out the letter (or normalizes the user's PDF), checks both addresses with USPS data, prices it, estimates delivery and flags problems. Returns letter_id, letter_url (the proof page: every page as printed, with the envelope windows) and warnings. Show the user letter_url and th"
+    },
+    {
+      "name": "send_letter",
+      "descriptionHash": "61b1dfd037c4b4099981194c63618f9e60895c02be4fec706d5e8953f3f285a3",
+      "description": "Prints and mails a real letter. Pass letter_id from preview_letter (recommended: the user has seen the proof), or batch_id for a mail merge, or the same fields as preview_letter to preview and send in one step; letter_id plus other fields re-renders with those changes. First letter on an account: re",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "wait_for_setup",
+      "descriptionHash": "51052bda7cc177b34f4e045eaf6563ea98aa412a07c406e3b9d7f6adc7416251",
+      "description": "After send_letter returned needs_setup or awaiting_approval and the user can SEE the link: waits up to 50 s for them to pay or approve, and returns as soon as they do (the letter is then on its way, plus account_key once if you had no account). If it returns \"waiting_for_setup\", call it again. If yo"
+    },
+    {
+      "name": "get_letter",
+      "descriptionHash": "fbae897e748004979d681987b013db6307f8211a5e25c53af138dc6ad0a2c52a",
+      "description": "Status and timeline of a letter: scheduled, at the printer, mailed, in transit, at the local post office, out for delivery, delivered (or returned). Certified letters include the USPS tracking number and link. Also the proof and, once mailed, a mailing record PDF (what was sent, when, to whom, the f",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "cancel_letter",
+      "descriptionHash": "d53f325480db8ff77349d8c0dd9b5bbc333ec7846e5abc83754d5975ef627545",
+      "description": "Stops a letter that hasn't been printed yet: during the undo window it's always possible and the credit goes back to the balance. Once printing starts it can't be pulled back."
+    },
+    {
+      "name": "list_letters",
+      "descriptionHash": "eb9043d9c35c1d24180713cd8cb32d4c82b2e508c7de70311b404738c50fa164",
+      "description": "Recent letters on the account (newest first), with status and price. Use for \"did my letter to X arrive?\" or to find a letter_id."
+    },
+    {
+      "name": "upload_file",
+      "descriptionHash": "93369f5e8a11c54e2c28eb5b1c63801f34befe6152735a69ace198f4977b0bdd",
+      "description": "For the user's own PDF (to mail as is) or attachments (evidence, photos). Returns file_id and a one-time upload_url: PUT the raw bytes there (e.g. curl -T ./letter.pdf \"<upload_url>\"), then pass file_id as pdf or in attachments. Small files can instead be passed as base64 directly in pdf/attachments",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "check_address",
+      "descriptionHash": "3fcac037d14609a0000be44ac19fd4e1573a2f6d994150f99a459d7e011a9270",
+      "description": "Verify a US address against USPS data (deliverable or not, missing apartment, the standardized form with ZIP+4), or format an international one. Or pass query to find a business's or office's mailing address by name (e.g. \"Northgate Property Management Dallas\"); it returns candidates to confirm with",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "letter_guide",
+      "descriptionHash": "1be6d432931a354bf24be681856da8bf141627897b5832ceb3f41f5489d2fd6a",
+      "description": "Before writing a formal letter: what to ask the user, the structure, wording that matters, deadlines and laws, which mail class, mistakes to avoid, and where it usually goes. Kinds include: security-deposit-demand, demand-letter, credit-report-dispute, debt-validation, cease-communication-debt-colle",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "account",
+      "descriptionHash": "fb64f75efc80a70552183dc96b0599eeb39251835286f08b913558d6d3649415",
+      "description": "Balance, saved return address and defaults, the undo window, approval mode, recent letters, a link to add credit, and pricing. Also saves defaults: return_address (used when from is left out), default_style (font, letterhead...), default_mail_class, approval (\"auto\" or \"each\": every letter waits for"
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_letter · Private data: get_letter, upload_file, letter_guide · Public sink: send_letter, get_letter, upload_file · Destructive: check_address.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_letter · Private data: get_letter, upload_file, letter_guide · Public sink: send_letter, get_letter, upload_file · Destructive: check_address"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

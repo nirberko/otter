@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://simplysim.co.uk/mcp"
+  },
+  "scannedAt": "2026-11-30T16:24:41.263Z",
+  "durationMs": 2232,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_destinations",
+      "descriptionHash": "d8a282923bf5bb4d0fc324ab4854ffb8f732b5ed7218417e36d985d18204ddfa",
+      "description": "Step 1 of buying a SimplySIM travel eSIM. Finds countries and regions (e.g. Europe, Global) by name or 2-letter ISO code. Returns each match with its slug, type (country or region) and the lowest plan price. Pass the slug to get_plans."
+    },
+    {
+      "name": "get_plans",
+      "descriptionHash": "fdddb695ee6004f671fb50a5fcbcbd369e1ba149e7753e40ab9ebbe4a89107e2",
+      "description": "Step 2. Lists the data-only eSIM plans that work in a destination, cheapest first: plan id, name, data (GB or unlimited), validity in days, price, currency, networks and product page URL. Country results include regional and global plans that also cover it. Use the filters to match the trip, then pa",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "get_plan",
+      "descriptionHash": "6c6dc48dda4079d220f2db42125cc5a8ab1ca1163bffc483d9f5f59f01f4fb22",
+      "description": "Full details for one plan: price, data, validity, every covered country and the networks per country."
+    },
+    {
+      "name": "create_basket",
+      "descriptionHash": "95427c8f99832f41788f02b8a866fbed922be82a5c15ef0fd3dde193ceb843bc",
+      "description": "Step 3. Starts an empty basket and returns a basket_token to pass to every basket tool. The basket expires after 24 hours without use. Create one basket per purchase."
+    },
+    {
+      "name": "add_to_basket",
+      "descriptionHash": "4692eaad90d8230d9b7893235c077b21e01ff8916e07dba39337a6ab70f99282",
+      "description": "Step 4. Adds a plan to the basket. Each unit is one eSIM for one phone (quantity 2 = two eSIMs). Returns the updated basket."
+    },
+    {
+      "name": "remove_from_basket",
+      "descriptionHash": "0beb08cab6a1dd9b3ad1fbefaad177f0b93ac90c69041935921bd659376bb133",
+      "description": "Removes one line (one eSIM) from the basket. Use the line_id from get_basket.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_basket",
+      "descriptionHash": "4b7f1a9d5ab75ca4a55561898607d7cc0b651e654ca04012b219b79d530b4c5a",
+      "description": "Shows the basket: lines (each one eSIM), subtotal, code discount, total and currency. Prices include VAT. answers holds the checkout answers saved so far (usage_type, travel_date, device; null until get_checkout_link) to confirm back to the user."
+    },
+    {
+      "name": "apply_code",
+      "descriptionHash": "7c13acbc39e63802c7d4103750c287993052db07c558d08e54bbc79c94cc9254",
+      "description": "Optional. Applies a promo code or a friend's referral code the user gave you. One discount per order. Only use codes the user provided: repeated invalid codes are blocked."
+    },
+    {
+      "name": "remove_code",
+      "descriptionHash": "b5cec887bcae1a19dc22ec2954d821864af4aa99c61fd6b65ef152343b7af34c",
+      "description": "Removes any promo or referral code from the basket.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "check_device",
+      "descriptionHash": "abc73fe73df3f121f61c18bc7863df4c33d7ce63866f7803f21e1bcb381e107b",
+      "description": "Checks a phone model against the SimplySIM eSIM compatibility list. Ask the user which phone they will use; do not guess it. Returns up to 8 matching listed models with brand, model, compatible and note (caveats such as carrier-locked or regional versions without eSIM: read any note to the user). Co"
+    },
+    {
+      "name": "get_checkout_link",
+      "descriptionHash": "6a282000ba46215ec2f5ced66a2593dab8e88c02b506370eaea5d16a2388a266",
+      "description": "Final step. Before calling, ask the user (never guess): is the trip for leisure or business; what date they need the eSIM from; and which phone they will use. Check the phone with check_device and confirm compatibility with the user. Ask the user to confirm their phone is eSIM-compatible and network",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_order_status",
+      "descriptionHash": "6502335fd0f81e4f29f1c2c073dba4f16e2f03c4161cdc05c2617faafa619f01",
+      "description": "Checks the order for a basket: basket, awaiting_payment, payment_received, paid, checkout_expired or closed. When paid, the eSIM has been emailed to the buyer. eSIM codes are never shown here. answers echoes the saved usage_type, travel_date and device."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"get_checkout_link\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:get_checkout_link",
+        "snippet": "Final step. Before calling, ask the user (never guess): is the trip for leisure or business; what date they need the eSIM from; and which phone they will use. C…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "medium",
+      "category": "toxic-flow",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_plans, get_checkout_link · Public sink: get_checkout_link · Destructive: remove_from_basket, remove_code.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_plans, get_checkout_link · Public sink: get_checkout_link · Destructive: remove_from_basket, remove_code"
+      },
+      "confidence": 0.45,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 72,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 8
+  },
+  "errors": []
+}
