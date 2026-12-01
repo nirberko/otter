@@ -8,19 +8,75 @@
     "kind": "url",
     "ref": "https://shohizei-check.com/mcp"
   },
-  "scannedAt": "2026-11-29T13:39:50.036Z",
-  "durationMs": 128,
+  "scannedAt": "2026-12-01T22:56:03.957Z",
+  "durationMs": 454,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: {\"error\":\"maintenance\",\"message\":\"消費税1%チェッカーは、内容を見直すため一時的に公開を休止しております。\",\"message_en\":\"This service is temporarily closed for updates.\"}"
+      "name": "compare_tax_methods",
+      "descriptionHash": "d1db3db02012784e6a7dce009884fcb191d2791aafae89f1d36fec8f53d92b03",
+      "description": "For a restaurant or food seller in Japan, compare the consumption tax payable under standard taxation (本則課税), simplified taxation (簡易課税) and tax-exempt status (免税) for the taxable period that includes April 1, 2027, when the tax on food is planned to drop from 8% to 1% (the period is prorated by mon",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_filing_period",
+      "descriptionHash": "4c5558cfd62c51cbee0b2524826c9c71c521c22c1d51bef4f76b4f6397b1f32b",
+      "description": "From individual/corporate and the fiscal year-end month, return the taxable period that includes April 1, 2027, how many months of it are at the 1% food rate, the deadline for the special-rule notifications (simplified→standard, exempt→taxable: within that period) and the deadline for switching to s",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "compare_normal_year",
+      "descriptionHash": "8e72adbcf6796d1799b74fbeef0be9209f105a306b2c6e0bf239e9e9456600a5",
+      "description": "Compare standard taxation, simplified taxation and tax-exempt status for one year with food at the normal 8% rate (before or after the 1% period), and return the next taxable period that starts after today with the deadline to file a change (the day before it starts). Same inputs as compare_tax_meth",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "what_if_tax_methods",
+      "descriptionHash": "52e351f6e382cf19f01eceb4f65bf23283992b3f9c2f8aef283e93feaa4fd27f",
+      "description": "Run compare_tax_methods (the period that includes April 1, 2027) several times, changing only one amount (vary) to the given values or by the given percent changes, and return the cheapest method and the tax for each method for every row. Use it to answer \"what if takeout sales grow 20%?\" or \"at wha",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "summarize_ledger_csv",
+      "descriptionHash": "e5e02565208b5578287e909977667899999cf8f6389ccdd9d6332ea3f9bb3925",
+      "description": "Read transactions or journal entries exported from accounting software (freee, Money Forward, Yayoi, etc.) as CSV text, total sales and purchases by tax rate (the same reader as the site's 「帳簿のCSVから入れる」), scale them to one year, and run compare_tax_methods on the totals. Columns are found from their",
+      "labels": [
+        "public-sink",
+        "destructive"
+      ]
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: compare_tax_methods, get_filing_period · Private data: compare_tax_methods, compare_normal_year · Public sink: summarize_ledger_csv · Destructive: compare_tax_methods, what_if_tax_methods, summarize_ledger_csv.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: compare_tax_methods, get_filing_period · Private data: compare_tax_methods, compare_normal_year · Public sink: summarize_ledger_csv · Destructive: compare_tax_methods, what_if_tax_methods, summarize_ledger_csv"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
 }

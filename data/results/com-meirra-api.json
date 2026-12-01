@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://api.meirra.com/mcp"
+  },
+  "scannedAt": "2026-12-01T22:51:22.651Z",
+  "durationMs": 1439,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_account",
+      "descriptionHash": "998c9dc88d33380781839983d13c1606d25f3a1242bd5256616d9cf6e3fae4bc",
+      "description": "Read the prepaid API wallet of the account this API key belongs to: the balance, the total added and spent, in pence. Free. Call it before a paid tool to check the balance covers it.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "run_seo_report",
+      "descriptionHash": "a52a0ad848e1f4de8186bd69beca417925eaf24aa041d7c99089bbadf8fd1d01",
+      "description": "Start an SEO report for one URL. Returns a jobId straight away; call get_job with it for the report. To find where a domain ranks for one keyword, use check_serp instead. Spends credits from the prepaid API wallet at the same price as the REST call; the result states `cost_pence` and `balance_after`",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "run_site_audit",
+      "descriptionHash": "06f031b501da786186b534869992a18d025b4c46a71a4a0d19d1b0c36e03cedb",
+      "description": "Start a site audit of up to options.depth pages (default 10, at most 100) of one site; the price depends on the page count. Returns a jobId straight away; call get_job with it for the audit. Spends credits from the prepaid API wallet at the same price as the REST call; the result states `cost_pence`",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_job",
+      "descriptionHash": "cf8aea773088bee545ab5a344e626c21e39b4de95d3e1f8f21a7ac7c9963394f",
+      "description": "Read the status and, once complete, the result of a report or audit started by run_seo_report or run_site_audit. Free. Poll until the status is complete or failed."
+    },
+    {
+      "name": "check_serp",
+      "descriptionHash": "7ead325657eba4077c842eedead8966cf7c49d59c881e656b5b8c3bf6b4e523b",
+      "description": "Find where a domain ranks in search results for one keyword, in a country (default GB) and language (default en); the answer comes back in this call. For a full SEO report on one page, use run_seo_report instead. Spends credits from the prepaid API wallet at the same price as the REST call; the resu",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "verify_email",
+      "descriptionHash": "1786618ff30c91b76c5c04c695f77c1709eda9f9ba7ed62c31b3bcdfeea8658e",
+      "description": "Check whether one email address can receive mail: valid, risky, role, free-provider and disposable flags. Spends credits from the prepaid API wallet at the same price as the REST call; the result states `cost_pence` and `balance_after`.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "search_docs",
+      "descriptionHash": "518c7356710927622e6a5c65478cccf040541a3d535179a5d52e38467b34ffd7",
+      "description": "Search the Meirra API documentation in plain language: every operation, authentication (auth.md), llms.txt and the agent skills. Returns the best matching sections, each with the URL to read it in full. Free. Use it to find which tool or endpoint does a task, or how keys, limits and billing work.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "list_event_types",
+      "descriptionHash": "130a716b5195822147f0ffb9a6ba3908a839f7189279375828c7e335b344723f",
+      "description": "List the active event types of this account's booking calendar: id, name, description, duration in minutes, and whether a booking needs your confirmation or is paid by the guest. Free and read-only. Use an id with get_availability. The calendar tools only read: guests book through your booking page,"
+    },
+    {
+      "name": "get_availability",
+      "descriptionHash": "2f434153572cfecf1c3bea8a2b911d8f5d6a7cf2b10572f6193dbb5539261eb2",
+      "description": "Read the slots a guest could book for one of your active event types, from a date for up to 14 days, in a time zone (default UTC); slot times are UTC. Free and read-only: it books nothing."
+    },
+    {
+      "name": "list_bookings",
+      "descriptionHash": "b22aab234537641a49870260e848fdf8ef19f4eacb8d550fe0a0e38f324760c3",
+      "description": "List this account's bookings that start in a window of up to 31 days, earliest first: time, event type, status, and the guest's name and email. Free and read-only: it changes no booking and sends no mail.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: verify_email, search_docs, list_bookings · Private data: get_account, run_seo_report, run_site_audit, check_serp, verify_email · Public sink: verify_email, list_bookings · Destructive: run_seo_report, run_site_audit.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: verify_email, search_docs, list_bookings · Private data: get_account, run_seo_report, run_site_audit, check_serp, verify_email · Public sink: verify_email, list_bookings · Destructive: run_seo_report, run_site_audit"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

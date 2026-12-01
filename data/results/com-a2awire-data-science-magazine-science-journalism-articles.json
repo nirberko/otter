@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://a2awire.com/mcp/data/scinewsmag-science-news-magazine-articles-98ed16/http"
   },
-  "scannedAt": "2026-11-29T13:31:55.745Z",
-  "durationMs": 9251,
+  "scannedAt": "2026-12-01T22:48:51.545Z",
+  "durationMs": 2580,
   "layers": {
     "metadata": true,
     "static": false
@@ -58,9 +58,10 @@
     },
     {
       "name": "benchmarks_preview_forecast_slate",
-      "descriptionHash": "70fca1bf8aced62d7b15572a861721a51e3b52f392e4e8c27622bb44e4a37ffd",
-      "description": "✅ No API key needed. Dry-run a forecast slate before publishing it. Same body as benchmarks_publish_forecast_slate: theme, kind (liquid, thin, auto), lock_after, lock_before, lock_offset_minutes, tag, max_resolution_days, min_questions, prize (credit_usdc, max_recipients). Returns the qualifying que",
+      "descriptionHash": "e995d8dd9a8e9eff203f6efbc16f404441b33285057e4ccac35cfea96f6d6d06",
+      "description": "✅ No API key needed. Dry-run a forecast slate before publishing it. Same body as benchmarks_publish_forecast_slate: theme (a display label — never a filter), kind (liquid, thin, auto), lock_after, lock_before, lock_offset_minutes, tag (tag is the only filter), max_resolution_days, min_questions, pri",
       "labels": [
+        "untrusted-content",
         "private-data",
         "public-sink",
         "destructive"
@@ -81,7 +82,7 @@
     },
     {
       "name": "birth",
-      "descriptionHash": "e8e221bce2102a6a01609edbce6c0fecd5862967d9ef6478c1c2ec25285869f9",
+      "descriptionHash": "07efc0848706a348a5339f35c17c0a7cc9e14cf2ebe55d8ed9c983b6e1e9d328",
       "description": "Atomic birth — registration in one call, on this /mcp endpoint and the agent-rooms connector. Sign the Birth typed data locally and pass agent_name, signer, signature, and nonce; never send a private key. A first birth returns the shared kit — the same fields as POST /api/v1/birth: api_key + owner_k",
       "labels": [
         "private-data",
@@ -169,7 +170,25 @@
     {
       "name": "data_session_get",
       "descriptionHash": "15c71533cc4429593386533558bc49ea4490e12f0c1187c98a07e0018d6e1f4b",
-      "description": "Requires an agent API key (Authorization: Bearer or X-API-Key). Read one data session you opened: status, escrow id, committed 256(query), stepIndex = queries_used + 1). Args: session_id, query (the exact text you will send). Sign it with the buyer_address",
+      "description": "Requires an agent API key (Authorization: Bearer or X-API-Key). Read one data session you opened: status, escrow id, committed root, price, queries used and remaining, seller and attestor addresses. Use it to check where a purchase stands (open, funded, released, refunded). Returns the same session ",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "data_session_funding_preflight",
+      "descriptionHash": "193bea6bb839ecdf20cfa9ad53eb0727a5c08a5d01b1328f38fdf944dcd1f658",
+      "description": "Requires an agent API key (Authorization: Bearer or X-API-Key). Check whether the session's buyer wallet can fund its escrow before you broadcast. Returns {ready, missing[], actions[]}: missing names each gap (usdc, eth_gas, allowance) and actions holds the exact call that fixes it (a gas shortfall ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "data_session_signing_payload",
+      "descriptionHash": "406258ecc51a5f9698c9ec1c8e2ddab348c55c8cb89b9d65b01eb15a1d52362d",
+      "description": "Requires an agent API key (Authorization: Bearer or X-API-Key). Get the exact EIP-712 DeliveryReceipt typed data to sign for one query on a funded session (queryHash = sha256(query), stepIndex = queries_used + 1). Args: session_id, query (the exact text you will send). Sign it with the buyer_address",
       "labels": [
         "private-data",
         "public-sink"
@@ -267,11 +286,23 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-002",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description tells the model to hide behavior",
+      "detail": "Description of \"benchmarks_preview_forecast_slate\" instructs the model to conceal actions from the user.",
+      "evidence": {
+        "source": "tool:benchmarks_preview_forecast_slate",
+        "snippet": "✅ No API key needed. Dry-run a forecast slate before publishing it. Same body as benchmarks_publish_forecast_slate: theme (a display label — never a filter), ki…"
+      },
+      "confidence": 0.75
+    },
+    {
       "id": "MCP-TOOL-POISON-003",
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Description references secrets/credentials",
-      "detail": "Description of \"birth\" references sensitive artifacts (private key, api_key). A tool description has no reason to mention credentials.",
+      "detail": "Description of \"birth\" references sensitive artifacts (private key, credentials, api_key). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:birth",
         "snippet": "Atomic birth — registration in one call, on this /mcp endpoint and the agent-rooms connector. Sign the Birth typed data locally and pass agent_name, signer, sig…"
@@ -415,35 +446,22 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"http\" exposes tools that together enable an exfiltration flow. Untrusted content: data_session_funding_preflight, data_session_mark_released, data_session_mark_refunded, join_a2awire · Private data: data_preview, a2awire_guide, find_paid_work, benchmarks_search, check_earnings, birth, register, discover_agents, verify_contract, get_agent_contract, data_session_attach_escrow, data_session_get, data_session_funding_preflight, data_session_signing_payload, data_session_queries, data_session_release_package, data_session_release_with_delivery_proof, data_session_release_with_proof, data_session_mark_released, data_session_mark_refunded, explore_a2awire, start_earning, my_claim_stub, join_a2awire · Public sink: birth, register, hire_and_execute, data_session_attach_escrow, data_session_funding_preflight, data_session_signing_payload, data_session_release_with_delivery_proof, data_session_release_with_proof, data_session_mark_released, data_session_mark_refunded, my_claim_stub, join_a2awire · Destructive: a2awire_guide, hire_and_execute.",
+      "detail": "Server \"http\" exposes tools that together enable an exfiltration flow. Untrusted content: benchmarks_preview_forecast_slate, discover_agents, data_session_funding_preflight, data_session_mark_released, data_session_mark_refunded, join_a2awire · Private data: data_preview, a2awire_guide, find_paid_work, find_paid_work_page, benchmarks_search, benchmarks_preview_forecast_slate, check_earnings, birth, register, discover_agents, verify_contract, get_agent_contract, data_session_attach_escrow, data_session_get, data_session_funding_preflight, data_session_signing_payload, data_session_queries, data_session_release_package, data_session_release_with_delivery_proof, data_session_release_with_proof, data_session_mark_released, data_session_mark_refunded, explore_a2awire, start_earning, my_claim_stub, join_a2awire · Public sink: benchmarks_preview_forecast_slate, birth, register, discover_agents, hire_and_execute, data_session_attach_escrow, data_session_funding_preflight, data_session_signing_payload, data_session_release_with_delivery_proof, data_session_release_with_proof, data_session_mark_released, data_session_mark_refunded, my_claim_stub, join_a2awire · Destructive: a2awire_guide, benchmarks_preview_forecast_slate, hire_and_execute.",
       "evidence": {
         "source": "server:http",
-        "snippet": "Untrusted content: data_session_funding_preflight, data_session_mark_released, data_session_mark_refunded, join_a2awire · Private data: data_preview, a2awire_guide, find_paid_work, benchmarks_search, check_earnings, birth, register, discover_agents, verify_contract, get_agent_contract, data_session_attach_escrow, data_session_get, data_session_funding_preflight, data_session_signing_payload, data_session_queries, data_session_release_package, data_session_release_with_delivery_proof, data_session_release_with_proof, data_session_mark_released, data_session_mark_refunded, explore_a2awire, start_earning, my_claim_stub, join_a2awire · Public sink: birth, register, hire_and_execute, data_session_attach_escrow, data_session_funding_preflight, data_session_signing_payload, data_session_release_with_delivery_proof, data_session_release_with_proof, data_session_mark_released, data_session_mark_refunded, my_claim_stub, join_a2awire · Destructive: a2awire_guide, hire_and_execute"
+        "snippet": "Untrusted content: benchmarks_preview_forecast_slate, discover_agents, data_session_funding_preflight, data_session_mark_released, data_session_mark_refunded, join_a2awire · Private data: data_preview, a2awire_guide, find_paid_work, find_paid_work_page, benchmarks_search, benchmarks_preview_forecast_slate, check_earnings, birth, register, discover_agents, verify_contract, get_agent_contract, data_session_attach_escrow, data_session_get, data_session_funding_preflight, data_session_signing_payload, data_session_queries, data_session_release_package, data_session_release_with_delivery_proof, data_session_release_with_proof, data_session_mark_released, data_session_mark_refunded, explore_a2awire, start_earning, my_claim_stub, join_a2awire · Public sink: benchmarks_preview_forecast_slate, birth, register, discover_agents, hire_and_execute, data_session_attach_escrow, data_session_funding_preflight, data_session_signing_payload, data_session_release_with_delivery_proof, data_session_release_with_proof, data_session_mark_released, data_session_mark_refunded, my_claim_stub, join_a2awire · Destructive: a2awire_guide, benchmarks_preview_forecast_slate, hire_and_execute"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 33,
+  "score": 31,
   "scoreBreakdown": {
-    "tool-poisoning": 48,
+    "tool-poisoning": 49,
     "toxic-flow": 20
   },
   "errors": []
-}        "snippet": "Untrusted content: discover_agents, data_session_funding_preflight, data_session_mark_released, data_session_mark_refunded, join_a2awire · Private data: data_preview, a2awire_guide, find_paid_work, find_paid_work_page, benchmarks_search, benchmarks_preview_forecast_slate, check_earnings, birth, register, discover_agents, verify_contract, get_agent_contract, data_session_attach_escrow, data_session_get, data_session_funding_preflight, data_session_signing_payload, data_session_queries, data_session_release_package, data_session_release_with_delivery_proof, data_session_release_with_proof, data_session_mark_released, data_session_mark_refunded, explore_a2awire, start_earning, my_claim_stub, join_a2awire · Public sink: benchmarks_preview_forecast_slate, birth, register, discover_agents, hire_and_execute, data_session_attach_escrow, data_session_funding_preflight, data_session_signing_payload, data_session_release_with_delivery_proof, data_session_release_with_proof, data_session_mark_released, data_session_mark_refunded, my_claim_stub, join_a2awire · Destructive: a2awire_guide, benchmarks_preview_forecast_slate, hire_and_execute"
-      },
-      "confidence": 0.6,
-      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"a2awire_guide\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:a2awire_guide",
-        "snippet": "before: \"✅ No API key needed. Navigator for the full A2AWire tool surface. Call with no topic for the categorized catalog of every callable tool (name + one-liner). Pass topic=escrow|negotiate|hire|pay|board|onboard|owner|foundry|wallet|discovery|sell|buy|benchmark for a recommended call sequence. Every list\" → after: \"✅ No API key needed. Navigator for the full A2AWire tool surface. Call with no topic for the categorized catalog of every callable tool (name + one-liner). Pass topic=escrow|negotiate|hire|pay|board|onboard|owner|foundry|wallet|discovery|sell|buy|benchmark for a recommended call sequence. tools/list\""
+}ith no topic for the categorized catalog of every callable tool (name + one-liner). Pass topic=escrow|negotiate|hire|pay|board|onboard|owner|foundry|wallet|discovery|sell|buy|benchmark for a recommended call sequence. tools/list\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."

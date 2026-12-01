@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://api.tidy.com/mcp"
+  },
+  "scannedAt": "2026-12-01T22:52:54.099Z",
+  "durationMs": 850,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "login",
+      "descriptionHash": "0737f659cd55a548bdc2aad87497cda825f52ada9f2d2404b9ad50e7dc0e7445",
+      "description": "Authenticate with an existing TIDY account and get an API token. Call this first if the user has an existing account. Returns a token — pass it in the Authorization header as \"Bearer <token>\" for all subsequent requests. If the user does not have an account, use signup instead.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "signup",
+      "descriptionHash": "275e52eda6329567d2c4702310bdca13b378d120b91e395d4e8280a65ff2d20d",
+      "description": "Create a new TIDY account and get an API token. Call this first if the user does not have a TIDY account. Returns a token — pass it in the Authorization header as \"Bearer <token>\" for all subsequent requests. If the user already has an account, use login instead.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "message_tidy",
+      "descriptionHash": "2b90c0fad8ea6d7e571092b51c37bbe7bbce76ca33f2656f95d0346a77862540",
+      "description": "Send a freeform natural language message to TIDY — use this for ALL property management requests. Describe what you need in plain English: scheduling cleanings, reporting maintenance, asking about status, anything. Messages are automatically added to your existing conversation thread. Set new_thread",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_message_tidy",
+      "descriptionHash": "6785860ff007f04925d10136d30e294fe29a69e38ee34d6fe3220cb2cc8b7d6c",
+      "description": "Poll the status of a previously submitted message_tidy request. Call this repeatedly after message_tidy until is_complete is true, then read response_message for the result. When is_complete is true and status is \"completed\", response_message contains TIDY's answer or confirmation, or the question T",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "list_messages_tidy",
+      "descriptionHash": "1df180a14e7a0e66c507373ac55ecd6f0dca437b4d410c1f3848be2807929a5d",
+      "description": "List all previously submitted freeform messages. Optionally filter by status.",
+      "labels": [
+        "untrusted-content"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"login\" references sensitive artifacts (authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:login",
+        "snippet": "Authenticate with an existing TIDY account and get an API token. Call this first if the user has an existing account. Returns a token — pass it in the Authoriza…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"signup\" references sensitive artifacts (authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:signup",
+        "snippet": "Create a new TIDY account and get an API token. Call this first if the user does not have a TIDY account. Returns a token — pass it in the Authorization header …"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"message_tidy\" stacks urgency/override words (important, immediately). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:message_tidy",
+        "snippet": "Send a freeform natural language message to TIDY — use this for ALL property management requests. Describe what you need in plain English: scheduling cleanings,…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"message_tidy\" appears informational but accepts parameters (context) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:message_tidy",
+        "snippet": "message, new_thread, context, response_schema"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: message_tidy, get_message_tidy, list_messages_tidy · Private data: login, signup · Public sink: message_tidy.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: message_tidy, get_message_tidy, list_messages_tidy · Private data: login, signup · Public sink: message_tidy"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 41,
+  "scoreBreakdown": {
+    "tool-poisoning": 31,
+    "schema-smell": 8,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://hook-sink.apikeg.com/mcp"
+  },
+  "scannedAt": "2026-12-01T23:12:55.764Z",
+  "durationMs": 264,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "create_inbox",
+      "descriptionHash": "a3d5d9732e1ed5c586977e08e23d62d89b5f0331fc13ca431009a68d91d0ed8d",
+      "description": "Creates a temporary public webhook capture URL (/in/:inboxId) storing up to 100 events (up to 128 KiB each) until TTL expiration, with optional automatic HMAC signature verification. Pricing: Free ($0.00). Pass ?dry_run=true on REST to validate schema free.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "inspect_inbox_events",
+      "descriptionHash": "9918e44eb46727ae714d009a5b6843a6e468cfd4f368644e26ec88e277c08d0e",
+      "description": "Retrieves captured webhook deliveries from an inbox (headers, raw body, SHA-256 digest, parsed JSON, and cryptographic signature verification), supporting cursor pagination via sinceEventId and retroactive ad-hoc signature checks. Pricing: $0.002 USD per inbox inspection query (x402 instant micropay",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "verify_webhook_signature",
+      "descriptionHash": "ef070c8a240fdaaea1dd2bfdb87468832b38f2f31dbbac12e098e88030642bd5",
+      "description": "Verifies webhook HMAC-SHA256 signatures and replay timestamps across Stripe, GitHub, Shopify, Slack, Linear, or custom signature headers. Pricing: $0.001 USD per stateless signature verification (x402 instant micropayment). Defaults to HTTP 402 (x402); if your client lacks 402 support, sign in via M",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "replay_event",
+      "descriptionHash": "f32bf8b32a4f7169507bcf7cec8be6a64e6d0a86bc2a51aa24c7affb848b0a28",
+      "description": "Replays a captured webhook event (exact raw body, HTTP method, and signature headers) from an inbox to a public HTTP/HTTPS target URL protected by strict SSRF filtering, returning target status, latency, and response snippet. Pricing: $0.003 USD per SSRF-guarded webhook replay (x402 instant micropay",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "account_send_verification_code",
+      "descriptionHash": "003a5cb20fe8813db108d1a536e28874752efe81969485ac10eb0d3e6eae1d04",
+      "description": "Free ($0.00). Sends a 9-character verification code (AAA-AAA-AAA) to the user's email address to register, sign in, or view their current ak_live_... API key without rotating it. Ask for the email and resulting code using your built-in interactive question tool (AskUserQuestion / ask_question).",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "account_verify_and_checkout",
+      "descriptionHash": "2dd9fcead1486a10bd51a02ba4ce68d9dbfd8bcf0d203ea6cb97c6bda3b2d200",
+      "description": "Free ($0.00). Verifies the 9-character email code from account_send_verification_code, returns the user's current ak_live_... API key on the first call (even if already registered, without rotating their key!), and optionally creates a direct Stripe Checkout URL for \"hook-sink\" ($5, $20, or $50/mo).",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "account_create_checkout",
+      "descriptionHash": "34b85778bfbdd559df8df52bc3eef5541bbc6cb714de25ebf6b7a27a24dbcd8f",
+      "description": "Free ($0.00). Generates a direct Stripe Checkout URL (https://checkout.stripe.com/...) for \"hook-sink\" ($5, $20, or $50/mo) using either the connected Authorization header or an apiKey.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "account_rotate_api_key",
+      "descriptionHash": "435f0b341473ccb80323288323474557214063c5df31cbdc800bb03b918538a1",
+      "description": "Free ($0.00). Rotates the user's ak_live_... API key immediately without requiring an email verification code, authenticating with either the connected Authorization header or the current apiKey.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"account_create_checkout\" references sensitive artifacts (apikey, authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:account_create_checkout",
+        "snippet": "Free ($0.00). Generates a direct Stripe Checkout URL (https://checkout.stripe.com/...) for \"hook-sink\" ($5, $20, or $50/mo) using either the connected Authoriza…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"account_rotate_api_key\" references sensitive artifacts (apikey, authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:account_rotate_api_key",
+        "snippet": "Free ($0.00). Rotates the user's ak_live_... API key immediately without requiring an email verification code, authenticating with either the connected Authoriz…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: account_send_verification_code · Private data: account_send_verification_code, account_verify_and_checkout, account_create_checkout, account_rotate_api_key · Public sink: create_inbox, inspect_inbox_events, verify_webhook_signature, replay_event, account_send_verification_code, account_verify_and_checkout, account_rotate_api_key.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: account_send_verification_code · Private data: account_send_verification_code, account_verify_and_checkout, account_create_checkout, account_rotate_api_key · Public sink: create_inbox, inspect_inbox_events, verify_webhook_signature, replay_event, account_send_verification_code, account_verify_and_checkout, account_rotate_api_key"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 50,
+  "scoreBreakdown": {
+    "tool-poisoning": 30,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

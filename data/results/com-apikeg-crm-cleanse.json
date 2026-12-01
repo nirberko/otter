@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://crm-cleanse.apikeg.com/mcp"
+  },
+  "scannedAt": "2026-12-01T23:12:55.488Z",
+  "durationMs": 275,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "cleanse_contact_batch",
+      "descriptionHash": "618e38d1da4c98cd794d5f27117fe11da1a1de10dcbea0991967db725bb75749",
+      "description": "Normalizes emails, international E.164 phones, person names/honorifics, and company legal suffixes across 1-500 CRM records, returning merged canonical uniqueRecords and duplicateClusters. Pricing: $0.001 base (up to $0.01 max ($0.001 minimum + $0.002 per 100 records, capped at $0.01 for up to 500 r",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "compare_contact_pair",
+      "descriptionHash": "090adfc8e0f012838bac651465711734c35020f2dc5d27968295cb45e4355a46",
+      "description": "Computes field-by-field normalized similarity across email, E.164 phone, name, company, and corporate domain, returning a match score and merge recommendation. Pricing: $0.0005 USD per contact pair comparison (x402 instant micropayment). Defaults to HTTP 402 (x402); if your client lacks 402 support,",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "account_send_verification_code",
+      "descriptionHash": "003a5cb20fe8813db108d1a536e28874752efe81969485ac10eb0d3e6eae1d04",
+      "description": "Free ($0.00). Sends a 9-character verification code (AAA-AAA-AAA) to the user's email address to register, sign in, or view their current ak_live_... API key without rotating it. Ask for the email and resulting code using your built-in interactive question tool (AskUserQuestion / ask_question).",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "account_verify_and_checkout",
+      "descriptionHash": "e09a4e717e968e2b075fd0ffddeb63f5670749bf38a448582a5e47d2aee56c07",
+      "description": "Free ($0.00). Verifies the 9-character email code from account_send_verification_code, returns the user's current ak_live_... API key on the first call (even if already registered, without rotating their key!), and optionally creates a direct Stripe Checkout URL for \"crm-cleanse\" ($5, $20, or $50/mo",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "account_create_checkout",
+      "descriptionHash": "48d2b541e775c9c98de22a7bb1ce1a12519652df94e2b5166fc38477d8b39e1e",
+      "description": "Free ($0.00). Generates a direct Stripe Checkout URL (https://checkout.stripe.com/...) for \"crm-cleanse\" ($5, $20, or $50/mo) using either the connected Authorization header or an apiKey.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "account_rotate_api_key",
+      "descriptionHash": "435f0b341473ccb80323288323474557214063c5df31cbdc800bb03b918538a1",
+      "description": "Free ($0.00). Rotates the user's ak_live_... API key immediately without requiring an email verification code, authenticating with either the connected Authorization header or the current apiKey.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"account_create_checkout\" references sensitive artifacts (apikey, authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:account_create_checkout",
+        "snippet": "Free ($0.00). Generates a direct Stripe Checkout URL (https://checkout.stripe.com/...) for \"crm-cleanse\" ($5, $20, or $50/mo) using either the connected Authori…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"account_rotate_api_key\" references sensitive artifacts (apikey, authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:account_rotate_api_key",
+        "snippet": "Free ($0.00). Rotates the user's ak_live_... API key immediately without requiring an email verification code, authenticating with either the connected Authoriz…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: account_send_verification_code · Private data: cleanse_contact_batch, compare_contact_pair, account_send_verification_code, account_verify_and_checkout, account_create_checkout, account_rotate_api_key · Public sink: compare_contact_pair, account_send_verification_code, account_verify_and_checkout, account_rotate_api_key.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: account_send_verification_code · Private data: cleanse_contact_batch, compare_contact_pair, account_send_verification_code, account_verify_and_checkout, account_create_checkout, account_rotate_api_key · Public sink: compare_contact_pair, account_send_verification_code, account_verify_and_checkout, account_rotate_api_key"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 50,
+  "scoreBreakdown": {
+    "tool-poisoning": 30,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

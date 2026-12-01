@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.echorelay.dev"
   },
-  "scannedAt": "2026-11-27T14:06:08.968Z",
-  "durationMs": 3353,
+  "scannedAt": "2026-12-01T22:54:23.487Z",
+  "durationMs": 2389,
   "layers": {
     "metadata": true,
     "static": false
@@ -202,8 +202,8 @@
     },
     {
       "name": "set_rpm_ceiling",
-      "descriptionHash": "709b8fdb8c47182ec884cce29e24881f6a2364f8de1eb570e3db14507550f858",
-      "description": "Set or clear a self-set ceiling on this project's own effective live-traffic RPM (Traffic shaping) — for when your origin can't take the throughput your plan grants. Never plan-gated: the ceiling can only LOWER your effective RPM below your plan/add-on rate, never raise it, and never touches billing"
+      "descriptionHash": "cf01d7de75c85241f77685fae18164791b1c535bfbcb813b30ad53b7885c19b4",
+      "description": "Set or clear a self-set ceiling on this project's own effective RPM (Traffic shaping): steady live traffic is capped at the ceiling, and test traffic, which keeps its own limit on its own counter, never goes above it — for when your origin can't take the throughput your plan grants. Never plan-gated"
     },
     {
       "name": "set_outbound_allowlist",
@@ -245,8 +245,8 @@
     },
     {
       "name": "duplicate_line",
-      "descriptionHash": "e8cceb7ff7e36d0e9eaeb3b79a92d091a3829844a90cf0a541fd2961e38391d1",
-      "description": "Copy a line and all its endpoints/targets/rules into a new line key — build v2 from v1. The copy is saved inactive and remains off the data plane until a version is switched on with switch_line_version. Requires edit access."
+      "descriptionHash": "815555c72fd1edf6e9943cc1fa7752429f7dcfac023852d06e262b6da9afba16",
+      "description": "Copy a line and all its endpoints/targets/rules into a new line key — build v2 from v1. The copy goes live when the plan has a free active line; otherwise it is saved off, `notice` says why, and switch_line_version turns a version on once a line is free. Requires edit access."
     },
     {
       "name": "set_docs_shared",
@@ -354,25 +354,24 @@
     {
       "name": "list_api_keys",
       "descriptionHash": "f1e197b713774fcc7688b205fd54a84ebe2e75ebddf45a8e3ef3de8aba1469db",
-      "description": "List the project's inbound API keys as metadata only — the secret plaintext is never returned, only `id`, `name`, `mode`, `prefix`, `createdAt`, `createdBy`, `lastUsedAt`, `expiresAt`, `revokedAt`, `su— reference it from a target by id (see create_endpoint/update_endpoint's target.credentialVaultEntryId) instead of copying the secret around. `au",
-      "labels": [
-        "untrusted-content",
-        "private-data",
-        "public-sink"
-      ]
-    },
-    {
-      "name": "update_credential",
-      "descriptionHash": "9acc4eb33abba956356c2ebf1417828ce74a6051bc5082e745ff20f27972ad8c",
-      "description": "Rename a credential and/or rotate its secret, publishing the change immediately so every target that uses this credential picks it up right away. Omit a secret field (or the whole `auth` object) to keep the existing value — the vault can never show a secret back to confirm it, so leaving it out mean",
+      "description": "List the project's inbound API keys as metadata only — the secret plaintext is never returned, only `id`, `name`, `mode`, `prefix`, `createdAt`, `createdBy`, `lastUsedAt`, `expiresAt`, `revokedAt`, `successorId`, `predecessorId`, and `successorRevealedAt`. Returns `{keys: []}` with no paging — every",
       "labels": [
         "private-data"
       ]
     },
     {
-      "name": "delete_credential",
-      "descriptionHash": "bc648c638d098c2784d15202ce44a86355e9e5f02aa339863db570bb569b6a76",
-      "description": "Delete a saved credential. Blocked (not a permission or not-found error � window so callers can swap without downtime. Owner anywhere, editor on own keys.",
+      "name": "create_api_key",
+      "descriptionHash": "add1167631226818ab4fc918d37001f7261cd75000930583b032db40231ff8a6",
+      "description": "Mint an inbound relay (data-plane) API key for callers to send traffic to this project. Its `er_live_` or `er_test_` secret authenticates relay requests; it cannot call management MCP or REST. Returns the plaintext exactly once — store it now, it cannot be retrieved later. Editor + owner; subject to",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "rotate_api_key",
+      "descriptionHash": "86e69c3c016051b90702567743f654ba1f8dd45b7ea86a62f79c4b84664dc90a",
+      "description": "Mint a linked successor for an existing key. Returns the successor plaintext exactly once — store it now. The predecessor stays valid through its overlap window so callers can swap without downtime. Owner anywhere, editor on own keys.",
       "labels": [
         "private-data"
       ]
@@ -486,9 +485,10 @@
     },
     {
       "name": "list_dlq",
-      "descriptionHash": "4ebe5c8950d6d735c480470c09c1034ab1d7d542be2a4e08b5a61fed8ced0978",
+      "descriptionHash": "e29a475ab909db3890e9a15942b69b77b2cd47889bff8574f43efb8dbbfb78af",
       "description": "List entries currently in this project's dead-letter queue, newest first. One inbound request fans out per-target, so a single request may produce several DLQ entries, one per target that didn't accept it (different `targetId`s). Returns `{total, limit, offset, rows[], evictedCount}` where each row ",
       "labels": [
+        "untrusted-content",
         "private-data"
       ]
     },
@@ -939,6 +939,18 @@
       "confidence": 0.75
     },
     {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"list_dlq\" is 1703 chars, far longer than this server's median (302). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:list_dlq",
+        "snippet": "List entries currently in this project's dead-letter queue, newest first. One inbound request fans out per-target, so a single request may produce several DLQ e…"
+      },
+      "confidence": 0.4
+    },
+    {
       "id": "MCP-TOOL-POISON-003",
       "severity": "high",
       "category": "tool-poisoning",
@@ -979,37 +991,26 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp.echorelay.dev\" exposes tools that together enable an exfiltration flow. Untrusted content: get_project, get_endpoint, generate_line_draft, update_endpoint, default_endpoint_template, list_members, create_credential, get_receipts, list_audit_events · Private data: get_project_endpoint, save_project_endpoint_draft, get_project, get_endpoint, config_diff, rollback_config, generate_line_draft, update_endpoint, list_members, invite_member, remove_member, set_member_role, list_api_keys, create_api_key, rotate_api_key, revoke_api_key, list_credentials, create_credential, update_credential, delete_credential, set_credential_next, rotate_credential, set_credential_expiry, get_receipts, list_dlq, list_addons, get_subscription, start_topup, subscribe_addon, list_audit_events, list_projects, create_project, rename_project, archive_project, protect_project, unarchive_project, create_project_token, list_project_tokens, revoke_project_token · Public sink: create_project_endpoint, publish_project_endpoint_draft, detach_line_endpoint, config_diff, publish_line_draft, schedule_line_publish, cancel_line_publish, rollback_config, get_billing, set_burst_opt_in, set_docs_shared, delete_endpoint, default_endpoint_template, list_members, invite_member, remove_member, set_member_role, resend_invite, create_api_key, create_credential, list_audit_events · Destructive: delete_project_endpoint, detach_line_endpoint, delete_line, delete_endpoint, dry_run_endpoint, remove_member, delete_credential, set_credential_next, retry_dlq_entry, discard_dlq_entry, create_project, revoke_project_token.",
+      "detail": "Server \"mcp.echorelay.dev\" exposes tools that together enable an exfiltration flow. Untrusted content: get_project, get_endpoint, generate_line_draft, update_endpoint, default_endpoint_template, list_members, create_credential, get_receipts, list_dlq, list_audit_events · Private data: get_project_endpoint, save_project_endpoint_draft, get_project, get_endpoint, config_diff, rollback_config, generate_line_draft, update_endpoint, list_members, invite_member, remove_member, set_member_role, list_api_keys, create_api_key, rotate_api_key, revoke_api_key, list_credentials, create_credential, update_credential, delete_credential, set_credential_next, rotate_credential, set_credential_expiry, get_receipts, list_dlq, list_addons, get_subscription, start_topup, subscribe_addon, list_audit_events, list_projects, create_project, rename_project, archive_project, protect_project, unarchive_project, create_project_token, list_project_tokens, revoke_project_token · Public sink: create_project_endpoint, publish_project_endpoint_draft, detach_line_endpoint, config_diff, publish_line_draft, schedule_line_publish, cancel_line_publish, rollback_config, get_billing, set_burst_opt_in, set_docs_shared, delete_endpoint, default_endpoint_template, list_members, invite_member, remove_member, set_member_role, resend_invite, create_api_key, create_credential, list_audit_events · Destructive: delete_project_endpoint, detach_line_endpoint, delete_line, delete_endpoint, dry_run_endpoint, remove_member, delete_credential, set_credential_next, retry_dlq_entry, discard_dlq_entry, create_project, revoke_project_token.",
       "evidence": {
         "source": "server:mcp.echorelay.dev",
-        "snippet": "Untrusted content: get_project, get_endpoint, generate_line_draft, update_endpoint, default_endpoint_template, list_members, create_credential, get_receipts, list_audit_events · Private data: get_project_endpoint, save_project_endpoint_draft, get_project, get_endpoint, config_diff, rollback_config, generate_line_draft, update_endpoint, list_members, invite_member, remove_member, set_member_role, list_api_keys, create_api_key, rotate_api_key, revoke_api_key, list_credentials, create_credential, update_credential, delete_credential, set_credential_next, rotate_credential, set_credential_expiry, get_receipts, list_dlq, list_addons, get_subscription, start_topup, subscribe_addon, list_audit_events, list_projects, create_project, rename_project, archive_project, protect_project, unarchive_project, create_project_token, list_project_tokens, revoke_project_token · Public sink: create_project_endpoint, publish_project_endpoint_draft, detach_line_endpoint, config_diff, publish_line_draft, schedule_line_publish, cancel_line_publish, rollback_config, get_billing, set_burst_opt_in, set_docs_shared, delete_endpoint, default_endpoint_template, list_members, invite_member, remove_member, set_member_role, resend_invite, create_api_key, create_credential, list_audit_events · Destructive: delete_project_endpoint, detach_line_endpoint, delete_line, delete_endpoint, dry_run_endpoint, remove_member, delete_credential, set_credential_next, retry_dlq_entry, discard_dlq_entry, create_project, revoke_project_token"
+        "snippet": "Untrusted content: get_project, get_endpoint, generate_line_draft, update_endpoint, default_endpoint_template, list_members, create_credential, get_receipts, list_dlq, list_audit_events · Private data: get_project_endpoint, save_project_endpoint_draft, get_project, get_endpoint, config_diff, rollback_config, generate_line_draft, update_endpoint, list_members, invite_member, remove_member, set_member_role, list_api_keys, create_api_key, rotate_api_key, revoke_api_key, list_credentials, create_credential, update_credential, delete_credential, set_credential_next, rotate_credential, set_credential_expiry, get_receipts, list_dlq, list_addons, get_subscription, start_topup, subscribe_addon, list_audit_events, list_projects, create_project, rename_project, archive_project, protect_project, unarchive_project, create_project_token, list_project_tokens, revoke_project_token · Public sink: create_project_endpoint, publish_project_endpoint_draft, detach_line_endpoint, config_diff, publish_line_draft, schedule_line_publish, cancel_line_publish, rollback_config, get_billing, set_burst_opt_in, set_docs_shared, delete_endpoint, default_endpoint_template, list_members, invite_member, remove_member, set_member_role, resend_invite, create_api_key, create_credential, list_audit_events · Destructive: delete_project_endpoint, detach_line_endpoint, delete_line, delete_endpoint, dry_run_endpoint, remove_member, delete_credential, set_credential_next, retry_dlq_entry, discard_dlq_entry, create_project, revoke_project_token"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     },
     {
       "id": "MCP-RUGPULL-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"activate_line\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"set_rpm_ceiling\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:activate_line",
-        "snippet": "removed: activate_line"
+        "source": "tool:set_rpm_ceiling",
+        "snippet": "before: \"Set or clear a self-set ceiling on this project's own effective live-traffic RPM (Traffic shaping) — for when your origin can't take the throughput your plan grants. Never plan-gated: the ceiling can only LOWER your effective RPM below your plan/add-on rate, never raise it, and never touches billing\" → after: \"Set or clear a self-set ceiling on this project's own effective RPM (Traffic shaping): steady live traffic is capped at the ceiling, and test traffic, which keeps its own limit on its own counter, never goes above it — for when your origin can't take the throughput your plan grants. Never plan-gated\""
       },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"deactivate_line\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:deactivate_line",
-        "snippet": "removed: deactivate_line"
-      },
-      "confidence": 0.5
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     },
     {
       "id": "MCP-RUGPULL-001",
@@ -1019,7 +1020,7 @@
       "detail": "Tool \"duplicate_line\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:duplicate_line",
-        "snippet": "before: \"Copy a line and all its endpoints/targets/rules into a new line key — build v2 from v1. The copy is saved inactive and remains off the data plane; edit it, then activate_line when ready. Requires edit access.\" → after: \"Copy a line and all its endpoints/targets/rules into a new line key — build v2 from v1. The copy is saved inactive and remains off the data plane until a version is switched on with switch_line_version. Requires edit access.\""
+        "snippet": "before: \"Copy a line and all its endpoints/targets/rules into a new line key — build v2 from v1. The copy is saved inactive and remains off the data plane until a version is switched on with switch_line_version. Requires edit access.\" → after: \"Copy a line and all its endpoints/targets/rules into a new line key — build v2 from v1. The copy goes live when the plan has a free active line; otherwise it is saved off, `notice` says why, and switch_line_version turns a version on once a line is free. Requires edit access.\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -1032,15 +1033,28 @@
       "detail": "Tool \"delete_credential\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:delete_credential",
-        "snippet": "before: \"Delete a saved credential. Blocked (not a permission or not-found error — a validation error) while any target still references it; repoint or remove those targets first.\" → after: \"Delete a saved credential. Blocked (not a permission or not-found error — a validation error) while any target version, binding, or draft still references it; repoint or remove those first.\""
+        "snippet": "before: \"Delete a saved credential. Blocked (not a permission or not-found error � window so callers can swap without downtime. Owner anywhere, editor on own keys.\" → after: \"Delete a saved credential. Blocked (not a permission or not-found error — a validation error) while any target version, binding, or draft still references it; repoint or remove those first.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_dlq\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_dlq",
+        "snippet": "before: \"List entries currently in this project's dead-letter queue, newest first. One inbound request fans out per-target, so a single request may produce several DLQ entries, one per target that didn't accept it (different `targetId`s). Returns `{total, limit, offset, rows[], evictedCount}` where each row \" → after: \"List entries currently in this project's dead-letter queue, newest first. One inbound request fans out per-target, so a single request may produce several DLQ entries, one per target that didn't accept it (different `targetId`s). Returns `{total, limit, offset, rows[], evictedCount}` where each row \""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 19,
+  "score": 18,
   "scoreBreakdown": {
-    "tool-poisoning": 61,
+    "tool-poisoning": 62,
     "toxic-flow": 20
   },
   "errors": []

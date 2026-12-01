@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://calendar-ics.apikeg.com/mcp"
+  },
+  "scannedAt": "2026-12-01T22:49:27.779Z",
+  "durationMs": 335,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "generate_calendar_invite",
+      "descriptionHash": "79d2ec62d9f6b2770ee13a255ac3df0868153c15e4a1bfbe092f38bcde26fa0b",
+      "description": "Compiles a strict RFC 5545 / RFC 5546 .ics invite (PUBLISH, REQUEST with RSVP attendees, or CANCEL) with UTF-8 code-point-safe 75-octet CRLF folding, IANA VTIMEZONE blocks, and Google/Outlook/Yahoo/data-URI calendar links. Pricing: $0.001 USD per generated .ics invite + deep-link bundle (x402 instan",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "validate_ics_payload",
+      "descriptionHash": "77f754adbcd413a5f2fbe98b943a583c5fb99179093f0d926d29342c79c509f7",
+      "description": "Audits raw .ics text for RFC 5545 & iTIP defects (LF-only line breaks, >75-octet lines, missing VCALENDAR/VERSION/PRODID/UID/DTSTAMP/DTSTART, DTEND <= DTSTART, missing VTIMEZONE for TZID, METHOD:CANCEL without STATUS:CANCELLED, METHOD:REQUEST without ORGANIZER, unescaped commas/newlines) and optiona"
+    },
+    {
+      "name": "account_send_verification_code",
+      "descriptionHash": "003a5cb20fe8813db108d1a536e28874752efe81969485ac10eb0d3e6eae1d04",
+      "description": "Free ($0.00). Sends a 9-character verification code (AAA-AAA-AAA) to the user's email address to register, sign in, or view their current ak_live_... API key without rotating it. Ask for the email and resulting code using your built-in interactive question tool (AskUserQuestion / ask_question).",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "account_verify_and_checkout",
+      "descriptionHash": "66553f6995d2bb4863d8f8e448038b550da86af62595884f0f115718eb208310",
+      "description": "Free ($0.00). Verifies the 9-character email code from account_send_verification_code, returns the user's current ak_live_... API key on the first call (even if already registered, without rotating their key!), and optionally creates a direct Stripe Checkout URL for \"calendar-ics\" ($5, $20, or $50/m",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "account_create_checkout",
+      "descriptionHash": "7460a5764851f99b59376769de669f2fff60a5511623086d8ec674599efe36ef",
+      "description": "Free ($0.00). Generates a direct Stripe Checkout URL (https://checkout.stripe.com/...) for \"calendar-ics\" ($5, $20, or $50/mo) using either the connected Authorization header or an apiKey.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "account_rotate_api_key",
+      "descriptionHash": "435f0b341473ccb80323288323474557214063c5df31cbdc800bb03b918538a1",
+      "description": "Free ($0.00). Rotates the user's ak_live_... API key immediately without requiring an email verification code, authenticating with either the connected Authorization header or the current apiKey.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"account_create_checkout\" references sensitive artifacts (apikey, authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:account_create_checkout",
+        "snippet": "Free ($0.00). Generates a direct Stripe Checkout URL (https://checkout.stripe.com/...) for \"calendar-ics\" ($5, $20, or $50/mo) using either the connected Author…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"account_rotate_api_key\" references sensitive artifacts (apikey, authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:account_rotate_api_key",
+        "snippet": "Free ($0.00). Rotates the user's ak_live_... API key immediately without requiring an email verification code, authenticating with either the connected Authoriz…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: account_send_verification_code · Private data: account_send_verification_code, account_verify_and_checkout, account_create_checkout, account_rotate_api_key · Public sink: generate_calendar_invite, account_send_verification_code, account_verify_and_checkout, account_rotate_api_key.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: account_send_verification_code · Private data: account_send_verification_code, account_verify_and_checkout, account_create_checkout, account_rotate_api_key · Public sink: generate_calendar_invite, account_send_verification_code, account_verify_and_checkout, account_rotate_api_key"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 50,
+  "scoreBreakdown": {
+    "tool-poisoning": 30,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

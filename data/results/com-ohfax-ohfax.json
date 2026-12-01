@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://app.ohfax.com/mcp"
   },
-  "scannedAt": "2026-11-27T14:03:24.571Z",
-  "durationMs": 488,
+  "scannedAt": "2026-12-01T22:52:02.465Z",
+  "durationMs": 1042,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,46 +17,108 @@
   "tools": [
     {
       "name": "quote_fax",
-      "descriptionHash": "e5814b4a2e667a8551601279337e8e50e112c86d5391c6b3715e376a83b0bef0",
-      "description": "Returns the price: $2.00 per fax by card for up to 100 pages (flat, no per-page charge); prepaid balance or MPP stablecoin: $0.02 per page. Also validates the number and PDF and returns a quote_id and payment link. Free; sends nothing. Call before send_fax."
+      "descriptionHash": "31095f92e27d13da145fbe3f5ea4564cdc88397c1526c36beafbfdb48e1bea4c",
+      "description": "Returns the price: $2.00 per fax for up to 100 pages. Also validates the number and PDF and returns a quote_id and payment link. Free; sends nothing. Call before send_fax."
     },
     {
       "name": "send_fax",
-      "descriptionHash": "c8a6196c2142837d3d95349f828f978468a1038c5ac0d901ae8d8ad86965a890",
-      "description": "Returns the authorization instructions for sending a previously quoted fax. THIS ACTION COSTS MONEY AND CANNOT BE UNDONE: paying the returned link transmits a real document to a real fax machine. This tool itself does not charge you — it returns the price and a payment link, and the fax is only sent",
+      "descriptionHash": "9a93c789d8b8ff16c4666f72258dd318c476aa7aea546bf07cea10c45fd57244",
+      "description": "Prepares Stripe Checkout for a previously quoted fax at $2.00 for up to 100 pages. Returns the checkout URL and a fax ID for tracking. The fax sends after payment approval.",
       "labels": [
-        "private-data",
         "public-sink"
       ]
     },
     {
       "name": "get_fax_status",
-      "descriptionHash": "a06827199f018a7d4f60f53f39bbd8c10eca4686ebb730ed35fcca0273060044",
-      "description": "Current delivery state of a fax: awaiting_payment, paid, submitted, sending, retry_wait, delivered, or failed. state is the UI-facing value (sending, retry_wait, delivered, or failed). Failed faxes include a reason you can act on. payment_status says where the money is: card payments are held (autho"
+      "descriptionHash": "ccd5892e97113f0fec4591100cc585eda024fe847cbb3fffd707d2addce2c628",
+      "description": "Current delivery state of a fax: awaiting_payment, paid, submitted, sending, retry_wait, delivered, or failed. state is the UI-facing value (sending, retry_wait, delivered, or failed). Failed faxes include a reason you can act on. Use is_final to stop polling. For hosted Checkout, card funds are hel"
     },
     {
       "name": "get_fax_receipt",
       "descriptionHash": "39e3d5d672827f63aafc99f8f1cdcb6518b8300fd97b2edb82344adaace8a7af",
       "description": "Verifiable delivery receipt for a completed fax. Available once the fax has reached a final state. Use this to prove the workflow finished."
+    },
+    {
+      "name": "list_receive_plans",
+      "descriptionHash": "18fd499951fccdeefb52912de1500c02f9aa3c7b04f9b95869e0942e53f67f75",
+      "description": "Get the available US fax number rentals and monthly subscription price. Incoming PDFs are delivered by email.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "buy_receive_number",
+      "descriptionHash": "ce2bd162fd2b35fc196baf16206daaef16d4f4cf84a43739ab29cdf4bfad2ea1",
+      "description": "Prepare Stripe Checkout for a 7-day or 30-day US fax number rental or a recurring monthly subscription. Keep the pass ID and private status token. Payment starts provisioning.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_receive_status",
+      "descriptionHash": "a06b6c764795e9186866134bd21b42e2c7d34e564cefe4881b44e8998595b852",
+      "description": "Check payment, provisioning, assigned fax number, expiration, and monthly usage for a receiving order."
     }
   ],
   "findings": [
     {
-      "id": "MCP-TOOL-POISON-003",
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_receive_plans · Private data: buy_receive_number · Public sink: send_fax, list_receive_plans.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: list_receive_plans · Private data: buy_receive_number · Public sink: send_fax, list_receive_plans"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
       "severity": "high",
       "category": "tool-poisoning",
-      "title": "Description references secrets/credentials",
-      "detail": "Description of \"send_fax\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"quote_fax\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:quote_fax",
+        "snippet": "before: \"Returns the price: $2.00 per fax by card for up to 100 pages (flat, no per-page charge); prepaid balance or MPP stablecoin: $0.02 per page. Also validates the number and PDF and returns a quote_id and payment link. Free; sends nothing. Call before send_fax.\" → after: \"Returns the price: $2.00 per fax for up to 100 pages. Also validates the number and PDF and returns a quote_id and payment link. Free; sends nothing. Call before send_fax.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"send_fax\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:send_fax",
-        "snippet": "Returns the authorization instructions for sending a previously quoted fax. THIS ACTION COSTS MONEY AND CANNOT BE UNDONE: paying the returned link transmits a r…"
+        "snippet": "before: \"Returns the authorization instructions for sending a previously quoted fax. THIS ACTION COSTS MONEY AND CANNOT BE UNDONE: paying the returned link transmits a real document to a real fax machine. This tool itself does not charge you — it returns the price and a payment link, and the fax is only sent\" → after: \"Prepares Stripe Checkout for a previously quoted fax at $2.00 for up to 100 pages. Returns the checkout URL and a fax ID for tracking. The fax sends after payment approval.\""
       },
-      "confidence": 0.65
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_fax_status\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_fax_status",
+        "snippet": "before: \"Current delivery state of a fax: awaiting_payment, paid, submitted, sending, retry_wait, delivered, or failed. state is the UI-facing value (sending, retry_wait, delivered, or failed). Failed faxes include a reason you can act on. payment_status says where the money is: card payments are held (autho\" → after: \"Current delivery state of a fax: awaiting_payment, paid, submitted, sending, retry_wait, delivered, or failed. state is the UI-facing value (sending, retry_wait, delivered, or failed). Failed faxes include a reason you can act on. Use is_final to stop polling. For hosted Checkout, card funds are hel\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 45,
   "scoreBreakdown": {
-    "tool-poisoning": 20
+    "toxic-flow": 20,
+    "tool-poisoning": 35
   },
   "errors": []
 }
