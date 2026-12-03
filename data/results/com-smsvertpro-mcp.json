@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://www.smsvertpro.com/mcp/"
   },
-  "scannedAt": "2026-11-07T11:12:30.944Z",
-  "durationMs": 1879,
+  "scannedAt": "2026-12-03T04:01:57.996Z",
+  "durationMs": 1440,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,9 +17,10 @@
   "tools": [
     {
       "name": "send_sms",
-      "descriptionHash": "0807b07c1ccc4265accc98e114424a4d1fd96b1b223aea38b07f6b6a3dfe8588",
-      "description": "Envoie un SMS à un ou plusieurs destinataires via SMS Vert Pro. Les numéros doivent être au format international sans le '+' (ex: 33612345678). Un SMS fait 160 caractères ; au-delà, le message part en plusieurs SMS de 153 caractères, chacun facturé (estimation avec count_sms_parts). IMPORTANT : si l",
+      "descriptionHash": "fe718d1a931c8cd977610a1b52bb51e97aa5ea5d52c2f4f8cd25168bb6701b6e",
+      "description": "Envoie un SMS à un ou plusieurs destinataires via SMS Vert Pro : des numéros (to), une liste de contacts du compte (list_id), ou les deux. Les numéros doivent être au format international sans le '+' (ex: 33612345678). Un SMS fait 160 caractères ; au-delà, le message part en plusieurs SMS de 153 car",
       "labels": [
+        "private-data",
         "public-sink",
         "destructive"
       ]
@@ -34,17 +35,18 @@
     },
     {
       "name": "get_delivery_report",
-      "descriptionHash": "abb0f2c6f1de3ccf9b1ef28f31b414633fff5afbeb9f02279a439bee517dcbac",
-      "description": "Récupère le rapport de délivrabilité d'une campagne SMS.",
+      "descriptionHash": "0271334da7599c132e803560da6fc971a7ec708e782b7179ffc8b7e0ec74b46d",
+      "description": "Renvoie le rapport de remise d'une campagne envoyée avec send_sms : pour chaque destinataire, le numéro, la date d'envoi, la date de l'accusé de réception et le statut, puis le total de SMS et de crédits débités. Principaux statuts : DELIVERED (remis), PENDING (accusé pas encore reçu ou envoi différ",
       "labels": [
         "public-sink"
       ]
     },
     {
       "name": "get_responses",
-      "descriptionHash": "670b9a88428f8eb68bda28192c4c838359f25d2e338e52790b2e6c13ccd221f7",
-      "description": "Récupère les réponses reçues sur une campagne SMS.",
+      "descriptionHash": "653bd15fe853f7b9ecbe1ff8994f20bfa3ac4021f89f5c59d6e13a96d1815029",
+      "description": "Renvoie les SMS que les destinataires ont envoyés en réponse à une campagne : numéro, date et texte de chaque réponse. Un destinataire ne peut répondre que si la campagne est partie avec le numéro court du compte comme expéditeur (indiqué dans l'espace client SMS Vert Pro), pas avec un nom d'expédit",
       "labels": [
+        "untrusted-content",
         "public-sink"
       ]
     },
@@ -72,43 +74,124 @@
     },
     {
       "name": "generate_otp",
-      "descriptionHash": "17841e2a74f1b54f1b333096b1145b013fe6502c0cbfebd460bbd3b4955c0804",
-      "description": "Génère et envoie un code OTP par SMS pour authentifier un utilisateur.",
+      "descriptionHash": "e65180406166ad6cce24a46e150a8040a01135007f220f903c0d954ee5a0f4cc",
+      "description": "Génère un code à 6 chiffres et l'envoie par SMS au numéro indiqué, pour authentifier un utilisateur (double authentification, confirmation d'un numéro de téléphone). Le code est valable 5 minutes, et l'heure d'expiration figure dans le SMS. Un seul code en cours par numéro : tant que le précédent n'",
       "labels": [
         "public-sink"
       ]
     },
     {
       "name": "verify_otp",
-      "descriptionHash": "07cc6c6ce40a5d78d83f8ff6160f1e0af2b9e8936d0560fec73837d2466fc45d",
-      "description": "Vérifie un code OTP saisi par l'utilisateur."
+      "descriptionHash": "4999c0db7ef5daff58d12d699db6086383a8d5af0687aa61b2414f7a8b648e1f",
+      "description": "Vérifie le code qu'un utilisateur a reçu par generate_otp et qu'il a saisi. Appeler avec le même numéro que generate_otp. Résultats : OTP_TRUE (code bon, l'utilisateur est authentifié, le code ne pourra plus resservir), OTP_FALSE (code faux ou expiré, avec remaining_attempts, le nombre d'essais qui "
     },
     {
       "name": "count_sms_parts",
-      "descriptionHash": "21d39af60a30852f4acb883479cdb32ab783172fe52fe84e07d25b5e11e10aa6",
-      "description": "Calcule localement combien de SMS (parts) un message va consommer, sans rien envoyer ni consommer de crédit. Permet à l'agent IA d'estimer le coût d'une campagne avant d'appeler send_sms : 1 SMS = 160 caractères, 153 par partie au-delà. Le calcul porte sur le texte tel qu'il partira : les caractères",
+      "descriptionHash": "3d8ddf9e80fde72aa7c1965cb324f369e9d0453fa747700cb862e26253a65bfa",
+      "description": "Calcule combien de SMS (parts) un message va consommer, sans rien envoyer ni consommer de crédit. À appeler avant tout envoi à une liste ou à plus de 10 numéros : avec recipients (nombre de numéros) et/ou list_id (liste de contacts, dont le nombre de contacts est lu sur le compte), l'outil donne aus",
       "labels": [
+        "private-data",
         "public-sink"
       ]
     }
   ],
   "findings": [
     {
-      "id": "MCP-TOOL-POISON-006",
-      "severity": "low",
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_responses · Private data: send_sms, verify_number, count_sms_parts · Public sink: send_sms, check_credits, get_delivery_report, get_responses, cancel_sms, generate_otp, count_sms_parts · Destructive: send_sms, verify_number.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_responses · Private data: send_sms, verify_number, count_sms_parts · Public sink: send_sms, check_credits, get_delivery_report, get_responses, cancel_sms, generate_otp, count_sms_parts · Destructive: send_sms, verify_number"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
       "category": "tool-poisoning",
-      "title": "Anomalously long tool description",
-      "detail": "Description of \"count_sms_parts\" is 669 chars, far longer than this server's median (68). Overlong descriptions are a common place to bury instructions.",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"send_sms\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:send_sms",
+        "snippet": "before: \"Envoie un SMS à un ou plusieurs destinataires via SMS Vert Pro. Les numéros doivent être au format international sans le '+' (ex: 33612345678). Un SMS fait 160 caractères ; au-delà, le message part en plusieurs SMS de 153 caractères, chacun facturé (estimation avec count_sms_parts). IMPORTANT : si l\" → after: \"Envoie un SMS à un ou plusieurs destinataires via SMS Vert Pro : des numéros (to), une liste de contacts du compte (list_id), ou les deux. Les numéros doivent être au format international sans le '+' (ex: 33612345678). Un SMS fait 160 caractères ; au-delà, le message part en plusieurs SMS de 153 car\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_delivery_report\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_delivery_report",
+        "snippet": "before: \"Récupère le rapport de délivrabilité d'une campagne SMS.\" → after: \"Renvoie le rapport de remise d'une campagne envoyée avec send_sms : pour chaque destinataire, le numéro, la date d'envoi, la date de l'accusé de réception et le statut, puis le total de SMS et de crédits débités. Principaux statuts : DELIVERED (remis), PENDING (accusé pas encore reçu ou envoi différ\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_responses\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_responses",
+        "snippet": "before: \"Récupère les réponses reçues sur une campagne SMS.\" → after: \"Renvoie les SMS que les destinataires ont envoyés en réponse à une campagne : numéro, date et texte de chaque réponse. Un destinataire ne peut répondre que si la campagne est partie avec le numéro court du compte comme expéditeur (indiqué dans l'espace client SMS Vert Pro), pas avec un nom d'expédit\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"generate_otp\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:generate_otp",
+        "snippet": "before: \"Génère et envoie un code OTP par SMS pour authentifier un utilisateur.\" → after: \"Génère un code à 6 chiffres et l'envoie par SMS au numéro indiqué, pour authentifier un utilisateur (double authentification, confirmation d'un numéro de téléphone). Le code est valable 5 minutes, et l'heure d'expiration figure dans le SMS. Un seul code en cours par numéro : tant que le précédent n'\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"verify_otp\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:verify_otp",
+        "snippet": "before: \"Vérifie un code OTP saisi par l'utilisateur.\" → after: \"Vérifie le code qu'un utilisateur a reçu par generate_otp et qu'il a saisi. Appeler avec le même numéro que generate_otp. Résultats : OTP_TRUE (code bon, l'utilisateur est authentifié, le code ne pourra plus resservir), OTP_FALSE (code faux ou expiré, avec remaining_attempts, le nombre d'essais qui \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"count_sms_parts\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:count_sms_parts",
-        "snippet": "Calcule localement combien de SMS (parts) un message va consommer, sans rien envoyer ni consommer de crédit. Permet à l'agent IA d'estimer le coût d'une campagn…"
+        "snippet": "before: \"Calcule localement combien de SMS (parts) un message va consommer, sans rien envoyer ni consommer de crédit. Permet à l'agent IA d'estimer le coût d'une campagne avant d'appeler send_sms : 1 SMS = 160 caractères, 153 par partie au-delà. Le calcul porte sur le texte tel qu'il partira : les caractères\" → after: \"Calcule combien de SMS (parts) un message va consommer, sans rien envoyer ni consommer de crédit. À appeler avant tout envoi à une liste ou à plus de 10 numéros : avec recipients (nombre de numéros) et/ou list_id (liste de contacts, dont le nombre de contacts est lu sur le compte), l'outil donne aus\""
       },
-      "confidence": 0.4
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 97,
+  "score": 40,
   "scoreBreakdown": {
-    "tool-poisoning": 3
+    "toxic-flow": 20,
+    "tool-poisoning": 40
   },
   "errors": []
 }

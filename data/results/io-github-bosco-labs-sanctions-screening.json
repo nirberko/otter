@@ -6,18 +6,18 @@
   },
   "target": {
     "kind": "url",
-    "ref": "https://api.boscolabs.dev/mcp?tools=sanctions_screening,counterparty_check,plan_official_records_query"
+    "ref": "https://api.boscolabs.dev/mcp?tools=screen_sanctions,check_counterparty,plan_records_query"
   },
-  "scannedAt": "2026-11-09T13:06:14.315Z",
-  "durationMs": 1158,
+  "scannedAt": "2026-12-03T04:04:52.050Z",
+  "durationMs": 947,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
     {
-      "name": "plan_official_records_query",
-      "descriptionHash": "fc46e5741c61d5437dac119fbccde45e41a9b6f6407b46b5d66d07203ea996e6",
+      "name": "plan_records_query",
+      "descriptionHash": "94db5ff00b64d4ed9b6403481cc978a3cb91f345d4996f518ae87e778cd2b340",
       "description": "Free, no key needed. Turns a question in plain words into the exact typed Bosco Labs calls that answer it: tool, input, why, and the maximum price of each step, plus what is not covered. Pass the user's question verbatim AND the entities you extracted from it (company_names, tickers, identifiers, co",
       "labels": [
         "private-data",
@@ -25,24 +25,110 @@
       ]
     },
     {
-      "name": "counterparty_check",
-      "descriptionHash": "fb3047d05f7b15506ac09f54e9d68be48eac97902847936daba2f4859a5de487",
-      "description": "Can I do business with this company? One call checks a supplier, customer or partner against official sources and returns a checklist: pass, fail, review or unverified per check, each with its source link and time. Built for AI agents doing KYB, vendor onboarding or \"may I pay this party?\" checks, a",
+      "name": "describe_records_tool",
+      "descriptionHash": "5f20b0722b713a4d33e3678917cce550c8772f3d9dac4fde4dda7f11516784f4",
+      "description": "Free, no key needed. One Bosco Labs tool's full input schema, example input, example rows, output fields, price per row, caps and sources. Use it before calling a tool whose input you are unsure of: the tool list shortens each input field to one sentence, and this shows every field, its allowed valu",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "run_records_plan",
+      "descriptionHash": "2d8e8f01e2a565a3fdbdf16d942a3e199c0bcf7f83fccaf163b70051dd342dc0",
+      "description": "Runs a plan from plan_records_query (its plan_id) or explicit steps, all steps in parallel, under a hard max_usd: if the worst case could exceed it, nothing runs. Each step is charged to the caller's key exactly like a direct tool call (failed steps are free). Returns one section per step (via_tool,",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "check_counterparty",
+      "descriptionHash": "1636f7cd59654585f173015d6f5a4e9100e0ce3add4c5dfbe8a66fc65a7c8764",
+      "description": "Can I do business with this company? One call checks a supplier, customer or partner against official sources and returns a checklist: pass, fail, review or unverified per check, each with its source link and time. To screen a vendor list, pass up to 10 companies in `companies`: one checklist per co",
       "labels": [
         "untrusted-content"
       ]
     },
     {
-      "name": "sanctions_screening",
-      "descriptionHash": "d370716861a0d8508df16c7743a4fd4d29d746637e5d3663e52818585091e30f",
+      "name": "screen_sanctions",
+      "descriptionHash": "b525e2d9334692b2f6cc4458e18de1acfdddaac7e7fcd7755ac75e0a1e5fe537",
       "description": "Answers \"is this company, vessel or person sanctioned?\" for one or many names, against the official OFAC SDN and non-SDN lists, the US Consolidated Screening List (Commerce Entity List, Denied Persons, State lists), the UK Sanctions List, the EU financial sanctions list and the UN Security Council l",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_lei_record",
+      "descriptionHash": "bc51cffea4e2b08219d32220bd5630d560a3738a4bc240e53403d1b6eb17db80",
+      "description": "Free, no API token needed. Legal Entity Identifier (LEI) lookup in the official GLEIF register: about 2.9 million companies, funds and other legal entities worldwide (source: GLEIF API, CC0 open data). Use it to identify a company: its exact legal name, LEI, whether it is active, its jurisdiction an",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "find_sec_company",
+      "descriptionHash": "5a3f5575114afb67990383c321df32af80880342c0d940f8f5ca14fe22ab41f8",
+      "description": "Free, no API token needed. Identify a US-listed (SEC-registered) company: CIK, official name, ticker(s), exchange(s), industry (SIC code) and state of incorporation (source: SEC EDGAR company tickers file and submissions API). Use it to turn a ticker or name into the CIK that SEC tools take, or to c",
       "labels": [
         "private-data"
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"describe_records_tool\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:describe_records_tool",
+        "snippet": "Free, no key needed. One Bosco Labs tool's full input schema, example input, example rows, output fields, price per row, caps and sources. Use it before calling…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"plan_official_records_query\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:plan_official_records_query",
+        "snippet": "removed: plan_official_records_query"
+      },
+      "confidence": 0.5
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"counterparty_check\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:counterparty_check",
+        "snippet": "removed: counterparty_check"
+      },
+      "confidence": 0.5
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"sanctions_screening\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:sanctions_screening",
+        "snippet": "removed: sanctions_screening"
+      },
+      "confidence": 0.5
+    }
+  ],
+  "score": 73,
+  "scoreBreakdown": {
+    "tool-poisoning": 27
+  },
   "errors": []
 }

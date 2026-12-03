@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://walletmcppass.com/mcp"
   },
-  "scannedAt": "2026-11-07T11:13:04.678Z",
-  "durationMs": 606,
+  "scannedAt": "2026-12-03T04:02:35.062Z",
+  "durationMs": 358,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,24 +17,65 @@
   "tools": [
     {
       "name": "create_wallet_pass",
-      "descriptionHash": "286c5aae8a13d75edcf238449bb74209697ce8f351230778fb7c665be001f445",
+      "descriptionHash": "cb6778373272d30f5518aaead7b4d49d43628ba3dd0341e01e33d5a7bb89a90e",
       "description": "Create a signed Apple Wallet pass (.pkpass) and return a link to download it.\n\n    Builds one pass in one of the five Wallet styles -- boardingPass, eventTicket, coupon,\n    storeCard or generic -- from the text fields, colors, barcode and optional PNG images\n    given below, signs it with this serv",
       "labels": [
         "untrusted-content",
         "private-data",
+        "public-sink",
         "destructive"
       ]
     },
     {
       "name": "update_wallet_pass",
-      "descriptionHash": "9b023ffe0cbb6ac5d0c2120b264c7cd422956e7a858f5e3a88bdfe6b9364dfbf",
-      "description": "Change a pass made with create_wallet_pass(updatable=True); every iPhone that added it refreshes.\n\n    Takes the serial_number and edit_token returned when the pass was created, the required\n    contact_email and x402_ready, plus any of create_wallet_pass's parameters, with the same meanings. Each p",
+      "descriptionHash": "a58ce51f3be29ef810460d5f4ce4259cf1473f100a3e913089dfb0da300136f9",
+      "description": "Change a pass made with create_wallet_pass(updatable=True); every iPhone that added it refreshes.\n\n    Takes the serial_number and edit_token returned when the pass was created, the required\n    contact_email and x402_ready, plus any of create_wallet_pass's parameters (x402_payment and credit_key in",
       "labels": [
         "private-data"
       ]
+    },
+    {
+      "name": "buy_pass_credits",
+      "descriptionHash": "95c9b241747a4617f7321cd334104b9cd5cef2da90ef9e862cb95ff70cc5b15b",
+      "description": "Start a card payment for prepaid pass credits, for users without an x402 crypto wallet.\n\n    Packs: \"100\" (100 passes for $1), \"500\" (500 for $5), \"2000\" (2000 for $20). Nothing is charged\n    by this call: it returns a checkout_url that the user opens and pays themselves. Only call it\n    when the ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "check_pass_credits",
+      "descriptionHash": "2f8f8973d6b4c2c1479f2beeff40def5c25ee9fae8eca6459881d3d53b2fd01c",
+      "description": "Credits left on a credit_key from buy_pass_credits, and its recent purchases\n    (status pending until the card payment succeeds, then paid).\n\n    Returns {credits_left, purchases: [{pack, passes, status, created, paid_at}]}."
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"create_wallet_pass\" is 13883 chars, far longer than this server's median (1083). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:create_wallet_pass",
+        "snippet": "Create a signed Apple Wallet pass (.pkpass) and return a link to download it. Builds one pass in one of the five Wallet styles -- boardingPass, eventTicket, cou…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_wallet_pass, buy_pass_credits · Private data: create_wallet_pass, update_wallet_pass, buy_pass_credits · Public sink: create_wallet_pass, buy_pass_credits · Destructive: create_wallet_pass.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: create_wallet_pass, buy_pass_credits · Private data: create_wallet_pass, update_wallet_pass, buy_pass_credits · Public sink: create_wallet_pass, buy_pass_credits · Destructive: create_wallet_pass"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
     {
       "id": "MCP-RUGPULL-001",
       "severity": "high",
@@ -47,11 +88,25 @@
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"update_wallet_pass\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:update_wallet_pass",
+        "snippet": "before: \"Change a pass made with create_wallet_pass(updatable=True); every iPhone that added it refreshes.\n\n    Takes the serial_number and edit_token returned when the pass was created, the required\n    contact_email and x402_ready, plus any of create_wallet_pass's parameters, with the same meanings. Each p\" → after: \"Change a pass made with create_wallet_pass(updatable=True); every iPhone that added it refreshes.\n\n    Takes the serial_number and edit_token returned when the pass was created, the required\n    contact_email and x402_ready, plus any of create_wallet_pass's parameters (x402_payment and credit_key in\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 49,
   "scoreBreakdown": {
-    "tool-poisoning": 20
+    "tool-poisoning": 31,
+    "toxic-flow": 20
   },
   "errors": []
 }

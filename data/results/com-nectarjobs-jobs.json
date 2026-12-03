@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://nectarjobs.com/mcp"
   },
-  "scannedAt": "2026-11-15T12:04:54.562Z",
-  "durationMs": 1683,
+  "scannedAt": "2026-12-03T04:00:56.612Z",
+  "durationMs": 996,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "search_jobs",
-      "descriptionHash": "7c24a10c427b6e618e0afb19579b82db88ab26163d753d2fd58b6a225b085817",
-      "description": "Search live job postings: use when the user asks what jobs are open for a role, a place,\n    a salary or a skill. Each job carries ``url`` (its page on Nectar Jobs) and ``apply_url``.\n\n    Args:\n        query: keyword or natural-language query. Words that name an occupation (\"manager\",\n            \"",
+      "descriptionHash": "c640b2f98c363b56f1e87199ce5f431359d629d607e5aec347e18fc0941eb6bd",
+      "description": "Search live job postings: use when the user asks what jobs are open for a role, a place,\n    a salary or a skill. Each job carries ``url``, its page on Nectar Jobs, where the person applies.\n\n    Args:\n        query: keyword or natural-language query. Words that name an occupation (\"manager\",\n      ",
       "labels": [
         "untrusted-content",
         "private-data"
@@ -26,7 +26,7 @@
     },
     {
       "name": "aggregate_jobs",
-      "descriptionHash": "362f98e142d437e5aa6739383ba7263e974fb2eec97ca8e570082f2e30ccb9ac",
+      "descriptionHash": "5d6b82721846481e9c8bf3c2593321402c35c83be411136b70bf5f56f3d97147",
       "description": "Aggregate counts for a filtered slice of the corpus — the tool for market/trend questions\n    (\"what kinds of roles are hiring in Pune?\"), instead of issuing many limit-1 searches.\n\n    Takes the same filters as search_jobs (keyword matching included, see its ``query`` note) and\n    returns the slic"
     },
     {
@@ -36,13 +36,17 @@
     },
     {
       "name": "find_similar_jobs",
-      "descriptionHash": "16afcbd6c00a8b093bbaee33a4ebccf8c98cb3310bb107466a496a012dd34784",
-      "description": "Find jobs semantically similar to a given job (excludes its duplicates).\n\n    At most ``max_per_company`` results per company (0 = uncapped), so one employer's near-identical\n    postings don't fill the list; ``exclude_same_company`` drops the anchor's own company entirely\n    (\"roles like this else"
+      "descriptionHash": "75d3b91193616806ce0972bdc6c7945df041169a5baacf8a990e8b2f6d3b01cb",
+      "description": "Find jobs semantically similar to a given job (excludes its duplicates).\n\n    At most ``max_per_company`` results per company (0 = uncapped; spellings of one employer, such\n    as \"Thales\" and \"Thales Group\", count together), so one employer's near-identical\n    postings don't fill the list; ``exclu"
     },
     {
       "name": "recommend_jobs",
-      "descriptionHash": "61b9a0bf705b4459fbf5b1e9ad115e36f127430c9c2e623197a721d65919d30a",
-      "description": "Rank jobs by how well they match a résumé or free-text description of what\n    the candidate wants. Returns the best-matching jobs first.\n\n    ``country`` (ISO-2, e.g. GB) or ``location`` (a city or region) is REQUIRED — ask the seeker\n    where they can work rather than guessing. Semantic ranking o"
+      "descriptionHash": "16863dcb89f84dbd28fcdbbae404c640765626cb6cd709b9053d2696605650fc",
+      "description": "Rank jobs by how well they match a résumé or free-text description of what\n    the candidate wants. Returns the best-matching jobs first.\n\n    ``country`` (ISO-2, e.g. GB) or ``location`` (a city or region) is REQUIRED — ask the seeker\n    where they can work rather than guessing. Semantic ranking o",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     },
     {
       "name": "get_job",
@@ -55,8 +59,77 @@
       "description": "Return corpus-wide coverage: total jobs, counts by source, and top companies.\n    For the same numbers on a filtered slice (a location, a company, a query), use\n    aggregate_jobs."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_jobs · Private data: search_jobs, recommend_jobs · Public sink: recommend_jobs.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: search_jobs · Private data: search_jobs, recommend_jobs · Public sink: recommend_jobs"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_jobs\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_jobs",
+        "snippet": "before: \"Search live job postings: use when the user asks what jobs are open for a role, a place,\n    a salary or a skill. Each job carries ``url`` (its page on Nectar Jobs) and ``apply_url``.\n\n    Args:\n        query: keyword or natural-language query. Words that name an occupation (\"manager\",\n            \"\" → after: \"Search live job postings: use when the user asks what jobs are open for a role, a place,\n    a salary or a skill. Each job carries ``url``, its page on Nectar Jobs, where the person applies.\n\n    Args:\n        query: keyword or natural-language query. Words that name an occupation (\"manager\",\n      \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"aggregate_jobs\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:aggregate_jobs",
+        "snippet": "before: \"Aggregate counts for a filtered slice of the corpus — the tool for market/trend questions\n    (\"what kinds of roles are hiring in Pune?\"), instead of issuing many limit-1 searches.\n\n    Takes the same filters as search_jobs (keyword matching included, see its ``query`` note) and\n    returns the slic\" → after: \"Aggregate counts for a filtered slice of the corpus — the tool for market/trend questions\n    (\"what kinds of roles are hiring in Pune?\"), instead of issuing many limit-1 searches.\n\n    Takes the same filters as search_jobs (keyword matching included, see its ``query`` note) and\n    returns the slic\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"find_similar_jobs\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:find_similar_jobs",
+        "snippet": "before: \"Find jobs semantically similar to a given job (excludes its duplicates).\n\n    At most ``max_per_company`` results per company (0 = uncapped), so one employer's near-identical\n    postings don't fill the list; ``exclude_same_company`` drops the anchor's own company entirely\n    (\"roles like this else\" → after: \"Find jobs semantically similar to a given job (excludes its duplicates).\n\n    At most ``max_per_company`` results per company (0 = uncapped; spellings of one employer, such\n    as \"Thales\" and \"Thales Group\", count together), so one employer's near-identical\n    postings don't fill the list; ``exclu\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"recommend_jobs\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:recommend_jobs",
+        "snippet": "before: \"Rank jobs by how well they match a résumé or free-text description of what\n    the candidate wants. Returns the best-matching jobs first.\n\n    ``country`` (ISO-2, e.g. GB) or ``location`` (a city or region) is REQUIRED — ask the seeker\n    where they can work rather than guessing. Semantic ranking o\" → after: \"Rank jobs by how well they match a résumé or free-text description of what\n    the candidate wants. Returns the best-matching jobs first.\n\n    ``country`` (ISO-2, e.g. GB) or ``location`` (a city or region) is REQUIRED — ask the seeker\n    where they can work rather than guessing. Semantic ranking o\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 43,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 38
+  },
   "errors": []
 }

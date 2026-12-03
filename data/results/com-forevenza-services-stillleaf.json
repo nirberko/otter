@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://stillleaf.forevenza.com/mcp"
   },
-  "scannedAt": "2026-11-09T13:01:43.334Z",
-  "durationMs": 1870,
+  "scannedAt": "2026-12-03T03:59:46.030Z",
+  "durationMs": 1506,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,7 +17,7 @@
   "tools": [
     {
       "name": "describe_business",
-      "descriptionHash": "6fd03edceb2d721f8b9c671c7ae938dcb8cf2992e120d7cc7b4be47d79c66423",
+      "descriptionHash": "1c893628c94a68b8ec91389ea3e7a94c25acf021c6f337a32b81532796708f65",
       "description": "What Stillleaf does (Memorial program correction, printing and delivery: Send your existing program and exact changes. Stillleaf organizes correction, proof review, printing, finishing and local delivery, with a completion plan and pricing for review.), what happens to a request, what you receive, i",
       "labels": [
         "untrusted-content",
@@ -36,11 +36,43 @@
       ]
     },
     {
-      "name": "request_status",
-      "descriptionHash": "e3fc0772824e2434d816fece9a043923419a181709e83b347a241b4ff2989c2d",
-      "description": "Resume a requirement using the receipt credentials. Read the recorded requirement and any linked offers. Contact details are kept apart.",
+      "name": "interpret_requirement",
+      "descriptionHash": "f31e9503fe036c69a19ad4552456d99171deadbe8707ee4f203ec7f27fcc2853",
+      "description": "Give Stillleaf the buyer's requirement, or a correction or addition to it, in their own words: it is read into a structured requirement (each value says which words it came from), conflicting or unclear facts come back as one question, and words not yet read are kept as written. Pass the requirement",
       "labels": [
         "private-data"
+      ]
+    },
+    {
+      "name": "get_requirement",
+      "descriptionHash": "817ebd1334ccf3badb6acfb4077f3bd4dc2577d2143c742f5e9c4b0bd7884e5e",
+      "description": "A Stillleaf requirement as it stands: each value with where it came from, what it replaced, the open question, words not yet read, whether it was sent and any offer on it."
+    },
+    {
+      "name": "edit_requirement",
+      "descriptionHash": "8bdc890b8c53e491d70250c201fb65d4e95c2113309a337b97f32efb9767f409",
+      "description": "Set fields by name ({\"op\":\"set\",\"values\":{...}}, an empty value clears) or change the list ({\"op\":\"add\"|\"update\"|\"remove\"|\"replace\", ...}), exactly as given: no reading. Use it to answer the open question when the answer is a value.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "send_requirement",
+      "descriptionHash": "769e3861259dc79fbffe8664ec32c2feaded95d16cbb0a348747dddb4d0f2841",
+      "description": "Send the requirement to Stillleaf once the buyer says to: the first send records the request (its receipt token is the requirement's token, for request_status and offers); a later send of a changed requirement records a revision of the same request. Name the revision the buyer saw. This orders nothi",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "request_status",
+      "descriptionHash": "d655d6eb6844c9a661243e03bdf0e11fe0b1e35a7542eeafbde9d4492a2c34f8",
+      "description": "Resume a requirement using the receipt credentials. Read the recorded requirement, any replies the business has published on it (messages: where it answers a buyer with no email, it answers here) and any linked offers. Answer a reply by sending a continuation. Contact details are kept apart.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
       ]
     },
     {
@@ -120,14 +152,28 @@
     },
     {
       "name": "answer_remedy",
-      "descriptionHash": "8903289441481b5f6ba4beb1fc27bf1ca2f1854941732cff8124025fe452debb",
+      "descriptionHash": "cb30625bded8c135ce90b17af92ceb1944b15f89ef478c4873a1a61b2b05bd14",
       "description": "Accept or decline a remedy the business proposed on a placed order (inspect_offer thread.fulfilment.remedies with state PROPOSED). Recorded for the business, which applies it and shows the result there. Accepting a credit or refund here moves no money; the business records it when its payment proces",
       "labels": [
+        "untrusted-content",
         "private-data"
       ]
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"send_requirement\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:send_requirement",
+        "snippet": "Send the requirement to Stillleaf once the buyer says to: the first send records the request (its receipt token is the requirement's token, for request_status a…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
     {
       "id": "MCP-TOOL-POISON-003",
       "severity": "high",
@@ -136,7 +182,7 @@
       "detail": "Description of \"request_status\" references sensitive artifacts (credentials). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:request_status",
-        "snippet": "Resume a requirement using the receipt credentials. Read the recorded requirement and any linked offers. Contact details are kept apart."
+        "snippet": "Resume a requirement using the receipt credentials. Read the recorded requirement, any replies the business has published on it (messages: where it answers a bu…"
       },
       "confidence": 0.65
     },
@@ -181,18 +227,57 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: describe_business, submit_request, inspect_offer, counter_offer · Private data: submit_request, request_status, inspect_offer, release_payment, retrieve_deliverable, state_purchasing_requirements, report_vendor_status, inspect_delivery, answer_remedy · Public sink: describe_business, submit_request, submit_purchase_order · Destructive: submit_request.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: describe_business, submit_request, request_status, inspect_offer, counter_offer, answer_remedy · Private data: submit_request, interpret_requirement, send_requirement, request_status, inspect_offer, release_payment, retrieve_deliverable, state_purchasing_requirements, report_vendor_status, inspect_delivery, answer_remedy · Public sink: describe_business, submit_request, send_requirement, request_status, submit_purchase_order · Destructive: submit_request, edit_requirement.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: describe_business, submit_request, inspect_offer, counter_offer · Private data: submit_request, request_status, inspect_offer, release_payment, retrieve_deliverable, state_purchasing_requirements, report_vendor_status, inspect_delivery, answer_remedy · Public sink: describe_business, submit_request, submit_purchase_order · Destructive: submit_request"
+        "snippet": "Untrusted content: describe_business, submit_request, request_status, inspect_offer, counter_offer, answer_remedy · Private data: submit_request, interpret_requirement, send_requirement, request_status, inspect_offer, release_payment, retrieve_deliverable, state_purchasing_requirements, report_vendor_status, inspect_delivery, answer_remedy · Public sink: describe_business, submit_request, send_requirement, request_status, submit_purchase_order · Destructive: submit_request, edit_requirement"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"describe_business\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:describe_business",
+        "snippet": "before: \"What Stillleaf does (Memorial program correction, printing and delivery: Send your existing program and exact changes. Stillleaf organizes correction, proof review, printing, finishing and local delivery, with a completion plan and pricing for review.), what happens to a request, what you receive, i\" → after: \"What Stillleaf does (Memorial program correction, printing and delivery: Send your existing program and exact changes. Stillleaf organizes correction, proof review, printing, finishing and local delivery, with a completion plan and pricing for review.), what happens to a request, what you receive, i\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"request_status\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:request_status",
+        "snippet": "before: \"Resume a requirement using the receipt credentials. Read the recorded requirement and any linked offers. Contact details are kept apart.\" → after: \"Resume a requirement using the receipt credentials. Read the recorded requirement, any replies the business has published on it (messages: where it answers a buyer with no email, it answers here) and any linked offers. Answer a reply by sending a continuation. Contact details are kept apart.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"answer_remedy\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:answer_remedy",
+        "snippet": "before: \"Accept or decline a remedy the business proposed on a placed order (inspect_offer thread.fulfilment.remedies with state PROPOSED). Recorded for the business, which applies it and shows the result there. Accepting a credit or refund here moves no money; the business records it when its payment proces\" → after: \"Accept or decline a remedy the business proposed on a placed order (inspect_offer thread.fulfilment.remedies with state PROPOSED). Recorded for the business, which applies it and shows the result there. Accepting a credit or refund here moves no money; the business records it when its payment proces\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 43,
+  "score": 38,
   "scoreBreakdown": {
-    "tool-poisoning": 38,
+    "tool-poisoning": 43,
     "toxic-flow": 20
   },
   "errors": []
