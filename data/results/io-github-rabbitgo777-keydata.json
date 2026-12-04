@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://keydata.shop/mcp"
+  },
+  "scannedAt": "2026-12-04T05:36:36.924Z",
+  "durationMs": 1425,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_tables",
+      "descriptionHash": "99cfd10834c534066f1ac865622c5d9653162ca96bd1716254f5ef20b2d987c6",
+      "description": "List the tables, the period covered and the limits per query. Call it first."
+    },
+    {
+      "name": "describe_table",
+      "descriptionHash": "2430f10eebe112c30d48fb2af2ea6ad800da668a09dcd286c416cb54725fedc2",
+      "description": "Columns of a table: type, how the 10-second bar was rolled up, and what the column means.\n        Numbered book levels (bid_price_00 .. bid_price_09) are listed once."
+    },
+    {
+      "name": "exchange_bars",
+      "descriptionHash": "f8f615486c3f63fb12f10047c8dbdc3676af8959e7b395e5a5c2d1727977ac42",
+      "description": "OHLC bars of one exchange instrument: mid open/high/low/close, time-weighted spread (bps), trade\n        OHLC, base and quote volume, taker-buy share of the quote volume, trades and messages.\n        Times are UTC; the default window is the last day. Coinbase has spot only.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "compare_venues",
+      "descriptionHash": "9882be7be2a3a1c6d697c2e9c13e64095471e975a27b8d715304068dd99663c0",
+      "description": "Side-by-side market quality of every exchange instrument of a coin: mean and median spread (bps),\n        quote volume, trades, mean depth within 5 bps (both sides), book reach, share of silent bars\n        and of bars with a provably valid book. Default window: every day served.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "polymarket_markets",
+      "descriptionHash": "96ab6560712f37799843572bd29bdbd3139743aa3f033877a044a50822772135",
+      "description": "Markets of one up/down series in a window (default: the last day): start and end, the settled\n        outcome, the Up token's mid at the start, 60 s before the end (the last bar that closed by then)\n        and at the end, its mean spread (probability points), and volume and trades of both tokens.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "expiry_calibration",
+      "descriptionHash": "877011e4e4bacd063c761c39e5da7fb3cd3ed6bfc36a329a487e81c5b8bf057e",
+      "description": "How well the Polymarket price predicts the outcome: the Up token's mid N seconds before each\n        market's end (from the last 10-second bar that had closed by then, so no look-ahead), grouped\n        into probability buckets, against the share of markets that settled Up. Also the Brier score.\n   ",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "sample_rows",
+      "descriptionHash": "86711cefd0ff3d4f2a4db329e66ed50e79dbee91834a20273cbfdf9d0998ae56",
+      "description": "First rows of a table from `start` (UTC; default: the first bar). limit 1-50.\n        `columns` picks columns by name; default all (the exchange tables are 83 columns wide)."
+    },
+    {
+      "name": "run_sql",
+      "descriptionHash": "787f5ed9cc2a102a4a065abf1ea3822dd54777035584fd1620af3e4c79a0cfda",
+      "description": "Run one read-only DuckDB SELECT over the tables of list_tables (cex, polymarket, chainlink and the\n        per-source views such as binance_btc or polymarket_btc_5m). Filter on ts and aggregate in SQL:\n        at most max_rows rows come back (up to the server's cap), and the query is stopped at the ",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: exchange_bars · Private data: polymarket_markets, expiry_calibration, run_sql · Public sink: exchange_bars, compare_venues, expiry_calibration · Destructive: run_sql.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: exchange_bars · Private data: polymarket_markets, expiry_calibration, run_sql · Public sink: exchange_bars, compare_venues, expiry_calibration · Destructive: run_sql"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

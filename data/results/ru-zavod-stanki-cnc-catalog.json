@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://zavod-stanki.ru/mcp"
   },
-  "scannedAt": "2026-11-19T13:39:56.101Z",
-  "durationMs": 2922,
+  "scannedAt": "2026-12-04T05:39:15.781Z",
+  "durationMs": 2478,
   "layers": {
     "metadata": true,
     "static": false
@@ -24,6 +24,24 @@
       "name": "calculate_machine_price",
       "descriptionHash": "55d30277ac322afc96f061f9302cf2682a5a933db0cded5210afcf52999b3d82",
       "description": "Ориентировочная цена станка с опциями: мощность шпинделя (2.2/3.2/4.5/6 кВт, надбавка 25–145 тыс. ₽) и вакуумный стол (+45 000 ₽). Аргумент model — product_number (например \"4\") или название модели. Возвращает base_price, options и estimated_total в рублях; финальная цена — в КП менеджера."
+    },
+    {
+      "name": "calculate_leasing",
+      "descriptionHash": "391776e0bfe43114ae6a9a44928bcd6213c483c80e05177e5aa1b4d7cc3061c9",
+      "description": "Ориентировочный расчёт лизинга станка: аванс 15–49%, срок 12–60 месяцев, процентная ставка 0–40% годовых (по умолчанию 16%). Возвращает ежемесячный платёж, аванс, удорожание, возврат НДС 20% и экономию налога на прибыль. Это расчёт, а не оферта; точные условия — у лизингодателя и менеджера завода."
+    },
+    {
+      "name": "check_production_schedule",
+      "descriptionHash": "4c860bfff164d424c7460578f029b80cb3d24262f6610f22ce3d0e43328212c9",
+      "description": "Проверка станка: есть ли он на складе в Каменске-Шахтинском или каков плановый срок изготовления под заказ в рабочих днях. Принимает machine_id (product_number) или model. Возвращает stock.available, склад, lead_time_working_days и оговорку, что точный срок подтверждает менеджер. Официальный ориенти"
+    },
+    {
+      "name": "submit_lead_or_kp_request",
+      "descriptionHash": "09f80b506d450ea3894d72b23b2f670231fc27e4263a20e93a59c3ec83a1af6b",
+      "description": "Зарегистрировать заявку клиента или запрос КП в существующем обработчике лидов/CRM сайта. Обязательны имя и телефон или e-mail; machine_id и описание задачи опциональны; need_commercial_offer=true означает запрос КП. Возвращает lead_id/request_number и текст подтверждения для клиента. API-ключ не об",
+      "labels": [
+        "public-sink"
+      ]
     },
     {
       "name": "get_birzha_orders",
@@ -109,45 +127,18 @@
       "severity": "medium",
       "category": "toxic-flow",
       "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_machine_detail, get_company_info · Public sink: submit_lead, subscribe_to_factory_events.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_machine_detail, get_company_info · Public sink: submit_lead_or_kp_request, submit_lead, subscribe_to_factory_events.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_machine_detail, get_company_info · Public sink: submit_lead, subscribe_to_factory_events"
+        "snippet": "Untrusted content: get_machine_detail, get_company_info · Public sink: submit_lead_or_kp_request, submit_lead, subscribe_to_factory_events"
       },
       "confidence": 0.45,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"submit_lead\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:submit_lead",
-        "snippet": "before: \"Отправить заявку менеджеру завода: имя (обязательно) + телефон/e-mail, опционально модель и комментарий. Требуется API-ключ (X-API-Key, Authorization: Bearer или аргумент api_key). Заявка попадает в CRM и Telegram-чат менеджеров; подтверждай у клиента согласие на обработку контактов.\" → after: \"Отправить заявку менеджеру завода: имя (обязательно) + телефон/e-mail, опционально модель и комментарий. API-ключ НЕ обязателен (публичный режим, лимит 3 заявки/час на IP; с ключом — без лимита). Заявка попадает в CRM и Telegram-чат менеджеров; подтверждай у клиента согласие на обработку контактов.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"ask_manager\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:ask_manager",
-        "snippet": "before: \"Задать вопрос менеджеру завода (нестандартная комплектация, спецусловия, сроки, лизинг). Требуется API-ключ. Ответ придёт клиенту по указанным контактам — укажи их в аргументах.\" → after: \"Задать вопрос менеджеру завода (нестандартная комплектация, спецусловия, сроки, лизинг). API-ключ НЕ обязателен (публичный режим, лимит 2 вопроса/час на IP). Ответ придёт клиенту по указанным контактам — укажи имя и телефон/e-mail.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 62,
+  "score": 92,
   "scoreBreakdown": {
-    "toxic-flow": 8,
-    "tool-poisoning": 30
+    "toxic-flow": 8
   },
   "errors": []
 }

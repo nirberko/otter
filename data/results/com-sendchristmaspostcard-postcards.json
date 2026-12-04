@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://sendchristmaspostcard.com/mcp"
+  },
+  "scannedAt": "2026-12-04T05:49:39.146Z",
+  "durationMs": 2238,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_designs",
+      "descriptionHash": "bc3152d273d3e9d635dc2e14601919065004990e165717feef9250fd3cf264c0",
+      "description": "Use first, when the user has not picked a front. Returns every original Christmas design and photo frame with id, name, tags, whether it prints a greeting, and a thumbnail URL to show the user.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "upload_photo",
+      "descriptionHash": "56df2d0d67845c6160ce6db2d0a8dbe113d037a809730bdec13d147ccd1d3cfb",
+      "description": "Use only when the user wants their own photo on the front. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "quote_postcard",
+      "descriptionHash": "4232e8b21ccc96bd0d949d4ed29835bb7e17c850a9e9a1ebcf8bdcaad6801a2a",
+      "description": "Use before preparing, or whenever the user asks about price or timing. Takes one country per card and a currency; returns per-card prices (VAT and postage included), the total, order-by dates and whether each card will likely arrive before Christmas. Charges nothing."
+    },
+    {
+      "name": "prepare_postcard",
+      "descriptionHash": "282fe94b69fe7247f52d425b3a0645fa7b81e439cd951886e3d6e1f68e66844f",
+      "description": "Use once the design or photo, message, recipient addresses and mode are confirmed with the user. Returns the private order ref, front and per-recipient back previews to show the user, the locked quote, and a hosted Stripe checkoutUrl. Charges and mails nothing until the user pays.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_checkout_link",
+      "descriptionHash": "12bd1ae61f6b1177c3abc34c94d9b1707090b69e9a833339f9e6e066ff8b5d92",
+      "description": "Use when the checkout link from prepare_postcard expired or was lost, for an order still awaiting payment. Returns a fresh hosted Stripe checkoutUrl and its expiry; give the URL to the user, who pays there.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "pay_with_mpp",
+      "descriptionHash": "65f07dda08ce169dd209cb2ef5aca6b6a7af63636af44f78f4d46113c5327399",
+      "description": "Use only when you hold Machine Payments Protocol credentials and the user explicitly approved this exact payment. Requires confirm=true and maxAmount in minor units. Returns the paid order and a receipt. Fails with mpp_unavailable when not enabled; fall back to the checkout link.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_order_status",
+      "descriptionHash": "c5909c9d531141a65d5fbb4bf91d15d7464cd3b96b5ac52866d0d7fc2c3f5aa8",
+      "description": "Use after payment, or when the user asks where their cards are. Takes the private order ref and returns the order status and each recipient's status (submitted, printed, mailed). Never returns names, addresses or messages.",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "cancel_order",
+      "descriptionHash": "0e33d84b0e2233f374da3d35e8b56a1f42906862629628e64b576ea41226ec92",
+      "description": "Use only when the user asks to cancel. Takes the private order ref; unpaid orders are cancelled and paid orders are refunded if they have not gone to print. Returns the updated order; fails with order_not_cancellable once printing has started.",
+      "labels": [
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"pay_with_mpp\" references sensitive artifacts (credentials). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:pay_with_mpp",
+        "snippet": "Use only when you hold Machine Payments Protocol credentials and the user explicitly approved this exact payment. Requires confirm=true and maxAmount in minor u…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_designs, get_checkout_link, get_order_status · Private data: prepare_postcard, pay_with_mpp, get_order_status, cancel_order · Public sink: upload_photo.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: list_designs, get_checkout_link, get_order_status · Private data: prepare_postcard, pay_with_mpp, get_order_status, cancel_order · Public sink: upload_photo"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

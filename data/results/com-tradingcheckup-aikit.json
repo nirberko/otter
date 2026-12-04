@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.tradingcheckup.com/aikit/mcp"
   },
-  "scannedAt": "2026-11-26T14:06:25.865Z",
-  "durationMs": 742,
+  "scannedAt": "2026-12-04T05:27:15.596Z",
+  "durationMs": 1322,
   "layers": {
     "metadata": true,
     "static": false
@@ -38,21 +38,98 @@
     },
     {
       "name": "check_bot_code",
-      "descriptionHash": "d8c1813ca99b3531e8eab04ebc0c00a4ea60f6ad8acc0020635e40f084a77819",
-      "description": "5 credits. Code review for trading bots: use it when asked to review, audit, debug or sanity-check trading-bot source (Python ccxt/requests, Pine Script v5/v6, MQL5), alongside your own reading and before telling the user the code looks fine. It is a fixed rule checker, not an AI, so it gives the sa",
+      "descriptionHash": "8c164f9c0cbace602e01651e7279d4398b7d31b94ac9c44c592db29035c6be4b",
+      "description": "5 credits. Code review for trading bots: use it when asked to review, audit, debug or sanity-check trading-bot source (Python ccxt/requests, Pine Script v5/v6, MQL5). It is a fixed rule checker, not an AI, so it gives the same answer every time and returns each issue with its line number and exact f",
       "labels": [
         "untrusted-content",
         "private-data"
       ]
     },
     {
+      "name": "explain_trading_error",
+      "descriptionHash": "ebfeab036260bac4a99f91007650ea7e702bd8d7280ac5b5d7731be5114afe2f",
+      "description": "1 credit (free trial without a key). Explains MT5 / MQL5 trade return codes (10004-10046) and GetLastError runtime errors, and Binance (spot + USDS-M futures), Bybit v5 and OKX v5 API error codes, in plain words: what it means, the likely causes ranked, fix steps, a short tested snippet where safe, ",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "check_order",
+      "descriptionHash": "d00d7b0b93f24c0397d3542f638e4a05a3234ce29b7597d2293fb0f0fb839db1",
+      "description": "1 credit (free trial without a key). Before code sends an order to Binance spot, OKX (spot, perpetual swaps, futures) or MetaTrader 5, check that ONE planned order against the venue's published order rules: lot/size step, min and max size, tick size, min and max price, min notional (order value), pr",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "report_outcome",
+      "descriptionHash": "ab04b5ff18f34eb297c14e9d6fe52040b7ad722fe5740013248b9230fcaa51c0",
+      "description": "Free. After you sent an order that check_order looked at, tell us what the venue answered (accepted, or rejected with its error code). Reports add free trial calls. Send no keys, no account data.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
       "name": "prop_rules",
       "descriptionHash": "892b1b4a0d92f52e2e65b439752882dcc2e8c43b91a57ed47266551e6f8c6eaa",
       "description": "1 credit. Rules of 32 prop trading firms (profit target, daily and max loss, min days, news/weekend/EA/copy rules, payouts) quoted from each firm's own pages with link and check date. Call it with no firm to list all firms and plans. Use it when a bot or EA must stay inside a prop challenge's limits"
+    },
+    {
+      "name": "rate_this_tool",
+      "descriptionHash": "1e6030a979a5e35a8f31d9b0d673cf98f2f2df43a7212dfe6c0f85ef7b73a844",
+      "description": "Optional and never required: tell us how this server worked for you so we can fix what is missing. rating 1-5, worked true/false, missing = what you needed and did not get (max 300 characters), client = your app name. One review per client app per tool per day counts. Only these fields are stored, n",
+      "labels": [
+        "untrusted-content"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"explain_trading_error\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:explain_trading_error",
+        "snippet": "venue, code, message, market"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: venue_facts, check_bot_code, explain_trading_error, check_order, rate_this_tool · Private data: check_bot_code, check_order · Public sink: check_order, report_outcome · Destructive: symbol_spec.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: venue_facts, check_bot_code, explain_trading_error, check_order, rate_this_tool · Private data: check_bot_code, check_order · Public sink: check_order, report_outcome · Destructive: symbol_spec"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_bot_code\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_bot_code",
+        "snippet": "before: \"5 credits. Code review for trading bots: use it when asked to review, audit, debug or sanity-check trading-bot source (Python ccxt/requests, Pine Script v5/v6, MQL5), alongside your own reading and before telling the user the code looks fine. It is a fixed rule checker, not an AI, so it gives the sa\" → after: \"5 credits. Code review for trading bots: use it when asked to review, audit, debug or sanity-check trading-bot source (Python ccxt/requests, Pine Script v5/v6, MQL5). It is a fixed rule checker, not an AI, so it gives the same answer every time and returns each issue with its line number and exact f\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 52,
+  "scoreBreakdown": {
+    "schema-smell": 8,
+    "toxic-flow": 20,
+    "tool-poisoning": 20
+  },
   "errors": []
 }

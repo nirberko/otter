@@ -8,19 +8,84 @@
     "kind": "url",
     "ref": "https://mcp.getclera.com"
   },
-  "scannedAt": "2026-11-26T14:03:31.021Z",
-  "durationMs": 170,
+  "scannedAt": "2026-12-04T05:23:46.807Z",
+  "durationMs": 865,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: {\"error\":\"invalid_token\",\"error_description\":\"Missing Authorization header\"}"
+      "name": "whoami",
+      "descriptionHash": "c3efa9eb9807872a8caaab8a6757483f63e199124b1b79c1cec4dfdc8d7abed9",
+      "description": "Works signed in or out. Return who is using Clera: email, organization memberships, the account kind (admin, company member, recruiter, candidate, none, or signed_out), what setup steps remain and the guide for this account's tools. Read the guide first. When setup is not empty, work through the ite",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "searchPublicJobs",
+      "descriptionHash": "15b1d8d1032058ba7409c0c6fbb86ca1d48850944eb2599db7f93cb617470644",
+      "description": "Search the public job board with filters. Works signed in or out. Filters alone decide the results, with no matching; signed in, companies the candidate blocked are left out. Change or drop filters to widen or narrow the search.\n\nSalary is missing on many jobs. They stay in a salaryFloor search unle",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "readJobListing",
+      "descriptionHash": "40cfa0123510f02db062361edb4b354ce8eab7ccd1bd62fb10566256fbddd600",
+      "description": "One job in full, by the jobId from any row: searchPublicJobs, findJobs or listSavedJobs. Works signed in or out; likeMatch and applyToJob need the person signed in.\n\nkind clera is a role at a startup Clera works with: role has the description, tech stack, experience band, visa line, interview stages",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "applyToJob",
+      "descriptionHash": "fe4f4eb6ed21d954986ef2db5cfcaa977e750aa42f94e9517d38fe6175c54927",
+      "description": "Apply to a job for the candidate: Clera fills in the employer's form from their profile and sends it with the resume tailored to that role when generateApplicationDocuments made one, otherwise their primary resume. Run it when the candidate says to apply to this specific role. Give either jobId with",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"applyToJob\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:applyToJob",
+        "snippet": "Apply to a job for the candidate: Clera fills in the employer's form from their profile and sends it with the resume tailored to that role when generateApplicat…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp.getclera.com\" exposes tools that together enable an exfiltration flow. Untrusted content: whoami, searchPublicJobs, applyToJob · Private data: whoami, searchPublicJobs, readJobListing, applyToJob · Public sink: whoami, applyToJob · Destructive: searchPublicJobs, applyToJob.",
+      "evidence": {
+        "source": "server:mcp.getclera.com",
+        "snippet": "Untrusted content: whoami, searchPublicJobs, applyToJob · Private data: whoami, searchPublicJobs, readJobListing, applyToJob · Public sink: whoami, applyToJob · Destructive: searchPublicJobs, applyToJob"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
 }

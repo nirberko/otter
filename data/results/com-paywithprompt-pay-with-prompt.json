@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://paywithprompt.com/mcp"
   },
-  "scannedAt": "2026-11-26T14:05:00.241Z",
-  "durationMs": 2111,
+  "scannedAt": "2026-12-04T05:25:29.809Z",
+  "durationMs": 2085,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,13 +17,30 @@
   "tools": [
     {
       "name": "start_payment",
-      "descriptionHash": "ea4d3659a783c9853a8fc4a4c340c6fdc28b96ffc80da50c9ed3c4639b5b4c8b",
-      "description": "Pay a merchant without an account. Returns checkout (pwpc_…, valid one hour), cost, and one task in prompt.brief. No Authorization header. cloudhil costs 10 credits per flash."
+      "descriptionHash": "dfc35e9057560abc2895027155044d4455708351f404c5c5426a14cbe5c55dd8",
+      "description": "Pay a merchant without an account. Returns checkout (pwpc_…, valid one hour), cost, and one task in prompt.brief. No Authorization header. Try merchant stamp: 4 credits buy one signed timestamp receipt (spend the voucher with stamp_digest)."
     },
     {
       "name": "answer_payment",
       "descriptionHash": "3e76b78f52d7e8ab75bb3369d48bdf7444aba3fc3af9daa51597739faa6e07d9",
       "description": "Answer the task of a payment started with start_payment. PAID returns the voucher (pwpv_…) once. PASS returns the next task. FAIL keeps the same task."
+    },
+    {
+      "name": "stamp_digest",
+      "descriptionHash": "bd7e59f6e2cc42f4fc06e4e8af6be448baaaafa391478185044a0c76cdfe7d48",
+      "description": "Stamp, a merchant you can try right away: spend one stamp voucher for a signed timestamp receipt of a SHA-256 digest, anchored in the Bitcoin blockchain through OpenTimestamps. Send the digest (64 hex characters), never the file. The signature is immediate; the Bitcoin anchoring takes a few hours. T",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_receipt",
+      "descriptionHash": "2e94921003ff9f11fcd9f7739551fc9bdcfe1f7009f251b0413e7b258bef00c2",
+      "description": "Read a Stamp receipt again by id (st_…): digest, time, signature, and whether the Bitcoin anchoring is pending or done (with the block height and the .ots proof URL).",
+      "labels": [
+        "untrusted-content"
+      ]
     },
     {
       "name": "list_prompts",
@@ -45,8 +62,8 @@
     },
     {
       "name": "issue_voucher",
-      "descriptionHash": "1cca0c8b4ce85356dd44bf440ba492e130bdf64a58dbe80c765e325bac338172",
-      "description": "Spend credits for a one-time voucher. sandbox uses test credits and delivers nothing. cloudhil costs 10 live credits per flash."
+      "descriptionHash": "07f3e43bf0b97821be93c3f0a8a4e5727028b498e40cb4fbad7eeec6ce517311",
+      "description": "Spend credits for a one-time voucher. sandbox uses test credits and delivers nothing. stamp costs 4 live credits per timestamp receipt."
     },
     {
       "name": "verify_voucher",
@@ -73,7 +90,19 @@
       "detail": "Description of \"start_payment\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:start_payment",
-        "snippet": "Pay a merchant without an account. Returns checkout (pwpc_…, valid one hour), cost, and one task in prompt.brief. No Authorization header. cloudhil costs 10 cre…"
+        "snippet": "Pay a merchant without an account. Returns checkout (pwpc_…, valid one hour), cost, and one task in prompt.brief. No Authorization header. Try merchant stamp: 4…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"stamp_digest\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:stamp_digest",
+        "snippet": "Stamp, a merchant you can try right away: spend one stamp voucher for a signed timestamp receipt of a SHA-256 digest, anchored in the Bitcoin blockchain through…"
       },
       "confidence": 0.65
     },
@@ -88,11 +117,51 @@
         "snippet": "Create an agent. Returns api_key (pwp_…) and human_key (pwph_…) once. Give the human key to the human. It sets spending caps."
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_receipt · Private data: stamp_digest · Public sink: stamp_digest, submit_answer.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_receipt · Private data: stamp_digest · Public sink: stamp_digest, submit_answer"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"start_payment\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:start_payment",
+        "snippet": "before: \"Pay a merchant without an account. Returns checkout (pwpc_…, valid one hour), cost, and one task in prompt.brief. No Authorization header. cloudhil costs 10 credits per flash.\" → after: \"Pay a merchant without an account. Returns checkout (pwpc_…, valid one hour), cost, and one task in prompt.brief. No Authorization header. Try merchant stamp: 4 credits buy one signed timestamp receipt (spend the voucher with stamp_digest).\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"issue_voucher\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:issue_voucher",
+        "snippet": "before: \"Spend credits for a one-time voucher. sandbox uses test credits and delivers nothing. cloudhil costs 10 live credits per flash.\" → after: \"Spend credits for a one-time voucher. sandbox uses test credits and delivers nothing. stamp costs 4 live credits per timestamp receipt.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 70,
+  "score": 41,
   "scoreBreakdown": {
-    "tool-poisoning": 30
+    "tool-poisoning": 39,
+    "toxic-flow": 20
   },
   "errors": []
 }

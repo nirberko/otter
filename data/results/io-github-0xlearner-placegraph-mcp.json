@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://placegraph-mcp.rhat398.workers.dev/mcp"
+  },
+  "scannedAt": "2026-12-04T05:53:37.548Z",
+  "durationMs": 485,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "competitor_graph",
+      "descriptionHash": "6bfe0dcbacbfec09a4e00a7966ed18c40342b78d95bf30cf5d9b3bf5f9ce5d7f",
+      "description": "Search a category in an area and build the graph of places Google shows under 'People also search for' next to each result. Returns the category anchors (places most often listed: the ones customers compare) and communities (brand neighbourhoods). Slow (5-15 min) and the costliest tool: about $0.002"
+    },
+    {
+      "name": "territory_leads",
+      "descriptionHash": "1385c237edbbb4e650d6e6a06b5d9b5a0d7336bd55d7fc3f07fe041150be3a4a",
+      "description": "Every business of a kind in an area: the area is split into a grid so results go past Google's ~120-per-search cap, deduplicated by place id; only places inside the radius are kept and charged. max_places counts those, so it caps cost. Returns a summary (categories, ratings, contact coverage), the l",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "enrich_leads",
+      "descriptionHash": "34e0ff78ac084cd831fa08df2fb535cfbef618df58f42021803b8431bc5fdc21",
+      "description": "For leads picked from a finished territory_leads job, read who Google lists under 'People also search for' and score each lead against those competitors (rating gap, review share). 'lowest_rated' (default) finds places trailing their competitors. About $0.03 per lead with 10 competitors.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "site_selection",
+      "descriptionHash": "a19a43e91fdcbb25918dbd5a66396cd8559fc855d6883cb62a585b5eb8c5450c",
+      "description": "Compare candidate locations for a new business: for each candidate address, the nearby competitors of that kind, their distance, rating, and Google popular times (hourly busyness 0-100, typical visit length). Returns competitor counts by radius, a saturation index, busiest slots and competitors shar"
+    },
+    {
+      "name": "walk_times",
+      "descriptionHash": "2f60658e35404334f4b5b92586ff39e041d40fcab1ea515e06360b3b5a69ce8a",
+      "description": "For a finished site_selection job: walking (or driving/cycling) times from each candidate to its nearest competitors, one route per pair. About $0.006 per route."
+    },
+    {
+      "name": "review_responses",
+      "descriptionHash": "d1db57f1f7e6a0c2acce5953e6f34f019d632b6f88a1a31c2f7d3bce8245dcf0",
+      "description": "Who answers their customers: for a list of places (Maps URLs, place ids or 'name + city'), or a search, read the newest reviews and report reply rate, reply rate on low ratings, response-time buckets, and the lowest-rated unanswered reviews to escalate. About $0.05 per location at 100 reviews.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "job_status",
+      "descriptionHash": "d8da642134b11269d9840e571a2f0dd9a31f7abeed3120e548dad43f68632085",
+      "description": "Status of a job; when its runs have finished, the job's analysis. Waits up to wait_s seconds for running jobs."
+    },
+    {
+      "name": "find_places",
+      "descriptionHash": "e0d71df77b27cb2f02ee2af0081d23274109fa9c8ca34ef42f26896fe3729334",
+      "description": "Filter the places a finished job collected: text, category, rating, reviews, website/phone, open at a time of day, distance from a point. Free (no new runs). Use it to answer questions like 'late-night dentists near downtown', then alternatives() for similar places.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "alternatives",
+      "descriptionHash": "c7ee9cfd786903bf4d9863fb9a24b4f8a88d87e294518a0d57818e0b8425983c",
+      "description": "Places connected to one place along 'People also search for' edges in a finished competitor_graph or enrich_leads job: the places customers consider instead. hops=2 widens the circle. Free."
+    },
+    {
+      "name": "match_entities",
+      "descriptionHash": "e787e09b67de0cc9b760b3a8ee8dfe5f58843ec0214a032d8719c639ffa96111",
+      "description": "Join your own records (CRM, registry) to the places a finished job collected, on place id, phone, website domain, street address and name. Shared phones/domains (practices, chains) are flagged as ambiguous instead of guessed. Free.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "export_graph",
+      "descriptionHash": "1638ded0b4c0cadcb6557289ec22f7868f23a2318f67aae855a4507447fd1516",
+      "description": "Export a finished competitor_graph or enrich_leads job's graph: json (nodes/edges), graphml (Gephi, yEd), cypher (paste into Neo4j Browser or cypher-shell), mermaid (small graphs). Nodes carry their community (same ids as competitor_graph). focus_place_id exports one place's neighbourhood only, e.g."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: enrich_leads, review_responses, find_places · Private data: territory_leads, match_entities · Public sink: enrich_leads.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: enrich_leads, review_responses, find_places · Private data: territory_leads, match_entities · Public sink: enrich_leads"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

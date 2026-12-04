@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://tradehand.com/api/mcp"
   },
-  "scannedAt": "2026-11-26T14:11:01.437Z",
-  "durationMs": 752,
+  "scannedAt": "2026-12-04T05:31:49.581Z",
+  "durationMs": 2353,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,13 +17,13 @@
   "tools": [
     {
       "name": "browse_trades",
-      "descriptionHash": "97fe89216ea80653de93aa9d297559957c955381ffef9b9851ebd371668b214e",
-      "description": "List Tradehand's canonical UK trades. Instant quote is available before a trader is assigned."
+      "descriptionHash": "7587d1959845a01a53a6f028677c3a46ce4666c9ba8eca1a637c0613fd52f92f",
+      "description": "Use this when you do not know the trade yet: it lists the trades Tradehand covers. For traders in a trade, use search_traders."
     },
     {
       "name": "search_traders",
-      "descriptionHash": "7ecf74416aea8cce60b83f7ca5cee50f1a2e205f53c7e60ea5344e738fa8c23e",
-      "description": "Find current public Tradehand directory listings by trade and optional UK postcode or place. Returns claim state, listing-source freshness, accreditation names, and canonical profile URLs; it does not claim availability, expose mixed-source ratings, or contact anyone.",
+      "descriptionHash": "10617b98f50576ddf2961f00c156f81bdfa9b880ee5062f28398699b6628d475",
+      "description": "Use this to find traders for a known trade, optionally near a UK postcode or place. Returns public directory listings with claim state, freshness, accreditation names and profile URLs; it does not claim availability, show ratings or contact anyone.",
       "labels": [
         "untrusted-content",
         "private-data"
@@ -31,17 +31,122 @@
     },
     {
       "name": "get_trader",
-      "descriptionHash": "05af5d8e12f5bbbc46917ed6a766f05b562f3a6cdd20b539760ea88dc981dc3d",
-      "description": "Return a public directory profile by listing slug. Instant quote remains available even when the listing has no purchasable catalogue. Does not expose phone, street address or coordinates."
+      "descriptionHash": "c8c00b7b6b484d5aad7bc8d58ec821ee5f0dffe651f0c14359f66da450784a4d",
+      "description": "Use this for one trader's public profile, by listing slug from search_traders. It does not show phone, street address or coordinates. For the services that listing sells, use get_service_options."
     },
     {
       "name": "get_service_options",
-      "descriptionHash": "c99f6f416ff8f1679068b7b6677cfaa151db6c6aab573bdf86d31834a0efb207",
-      "description": "Return the listing's actual catalogue services when one exists. Does not reserve a slot or claim bookability."
+      "descriptionHash": "1067b351af7b37514e3c4cbdd7e4ecea0f1f335f3f06030e7c778836d048c48b",
+      "description": "Use this for the services a listing sells, by listing slug: its catalogue services when it has one. It does not reserve a slot or claim bookability. For the profile, use get_trader."
+    },
+    {
+      "name": "message_trader",
+      "descriptionHash": "6fff900ca884eff8276888284bb6234f68f9c50f5f33ff9b0eeb4f2d0fa588c1",
+      "description": "Send the customer's own words (text) to the trader's Assistant and get its reply: ask for a quote, answer its questions, give an address, phone or timing, change a visit, or chase an update. Pass quoteToken to continue a quote request, or neither to start one. originTraderId from search_traders pick",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "quote_get",
+      "descriptionHash": "07b49aab6a3f669a4f8685050e70f1de42fbd46d581479b077294ff6db81ee19",
+      "description": "Read the quote: the business's customer-visible messages since the customer last spoke, whether it is still working, and the price when there is one.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "quote_uploadUrl",
+      "descriptionHash": "6ca73ac03cfc3387aafff74779d98260056419ab6cf6748cba3e8176fa52905f",
+      "description": "Get a one-time upload URL for a photo, before the quote starts or for one it asked for.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "quote_addPhoto",
+      "descriptionHash": "37ecbf1828a11776ddc177a0fbc6909bcc22dfd1d865849c8165376cf458ebe2",
+      "description": "Attach an already-uploaded photo to the quote and continue planning."
+    },
+    {
+      "name": "get_customer_access",
+      "descriptionHash": "2e67c178c6e4e9ffebd1bcf813a547880801b12165d7d9607892010b4a9e5c64",
+      "description": "Sign in to Tradehand. Signed out, it returns how to sign in; signed in, it shows what this login can reach: the customer's jobs, the business's Assistant and the installer partners it runs."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_traders, message_trader, quote_get, quote_uploadUrl · Private data: search_traders · Public sink: message_trader, quote_uploadUrl.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: search_traders, message_trader, quote_get, quote_uploadUrl · Private data: search_traders · Public sink: message_trader, quote_uploadUrl"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"browse_trades\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:browse_trades",
+        "snippet": "before: \"List Tradehand's canonical UK trades. Instant quote is available before a trader is assigned.\" → after: \"Use this when you do not know the trade yet: it lists the trades Tradehand covers. For traders in a trade, use search_traders.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_traders\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_traders",
+        "snippet": "before: \"Find current public Tradehand directory listings by trade and optional UK postcode or place. Returns claim state, listing-source freshness, accreditation names, and canonical profile URLs; it does not claim availability, expose mixed-source ratings, or contact anyone.\" → after: \"Use this to find traders for a known trade, optionally near a UK postcode or place. Returns public directory listings with claim state, freshness, accreditation names and profile URLs; it does not claim availability, show ratings or contact anyone.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_trader\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_trader",
+        "snippet": "before: \"Return a public directory profile by listing slug. Instant quote remains available even when the listing has no purchasable catalogue. Does not expose phone, street address or coordinates.\" → after: \"Use this for one trader's public profile, by listing slug from search_traders. It does not show phone, street address or coordinates. For the services that listing sells, use get_service_options.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_service_options\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_service_options",
+        "snippet": "before: \"Return the listing's actual catalogue services when one exists. Does not reserve a slot or claim bookability.\" → after: \"Use this for the services a listing sells, by listing slug: its catalogue services when it has one. It does not reserve a slot or claim bookability. For the profile, use get_trader.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 43,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 38
+  },
   "errors": []
 }
