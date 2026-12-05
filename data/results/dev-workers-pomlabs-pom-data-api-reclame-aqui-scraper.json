@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://pom-data-api.pomlabs.workers.dev/mcp/reclame-aqui"
   },
-  "scannedAt": "2026-11-30T16:09:17.706Z",
-  "durationMs": 391,
+  "scannedAt": "2026-12-05T13:57:35.051Z",
+  "durationMs": 116,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,7 +17,7 @@
   "tools": [
     {
       "name": "get_amazon_reviews",
-      "descriptionHash": "2552bc9c25a0376a6e698bdcb59fbe1e6fc3f6071648fca8841526c34226629b",
+      "descriptionHash": "b9eb82956935f598a34c6c135dfad7c71c3d077fe57dbc8722d22eb0d3e707e3",
       "description": "Amazon customer reviews with full text by ASIN or URL from 22 Amazon sites: rating, title, text, date, reviewer country and language, author, verified purchase, Vine, helpful votes, variant, photos and videos. Amazon.com.br: the full list, up to 300 per call (1 product) or 100 per product (2-3 produ",
       "labels": [
         "untrusted-content"
@@ -58,9 +58,26 @@
       ]
     },
     {
+      "name": "search_mercadolibre",
+      "descriptionHash": "3866c49c11be1d81bed56e75f48f20370846c99acba196747cb1845e38283697",
+      "description": "Mercado Libre and Mercado Livre in all 18 countries without login: keyword search with every filter (price, condition, free and Full shipping, official stores, discount, category, sort), product pages with price, buy box offers, variations, stock, shipping, seller, reviews and questions, seller list",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
       "name": "check_coupon",
-      "descriptionHash": "70d8e8477ab82969965156f229027baa5825ed7414274caccd2f30a4510b7b8a",
-      "description": "Check if a Mercado Livre or Amazon Brazil coupon code really works, live on a real store account: valid, expired, invalid or not applicable, with discount (% or BRL), minimum purchase, max discount, expiry date and eligible products (Mercado Livre). One code per call, 5 to 20 s. Use to test whether ",
+      "descriptionHash": "f649e7b86a142545d20fc43264acf58dd706cd892b0cb21bccd1d966456b6944",
+      "description": "Find and check Mercado Livre or Amazon Brazil coupon codes, live in the store coupon box: valid, expired, invalid or not applicable, with discount (% or BRL), minimum purchase, max discount, expiry date, eligible products (Mercado Livre) and the history of the code. Without a code it takes one from ",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "check_amazon_coupon",
+      "descriptionHash": "7ab46a3a0063cd8dc92adbad6a07f7c1c4556a2e038d2ec5e568ff02a7de50b5",
+      "description": "Find and check amazon.com.br promo codes, live at the store: valid, expired, invalid or not applicable, with the discount, the store message and the history of the code. Without a code it takes one from public coupon lists and checks it. One code per call, 5 to 20 s. Use to find an amazon.com.br pro",
       "labels": [
         "untrusted-content"
       ]
@@ -73,6 +90,18 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_amazon_reviews\" references sensitive artifacts (cookie). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_amazon_reviews",
+        "snippet": "Amazon customer reviews with full text by ASIN or URL from 22 Amazon sites: rating, title, text, date, reviewer country and language, author, verified purchase,…"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-SCHEMA-SMELL-001",
       "severity": "medium",
       "category": "schema-smell",
@@ -80,14 +109,67 @@
       "detail": "Tool \"check_coupon\" appears informational but accepts parameters (code) that enable code/file/secret access.",
       "evidence": {
         "source": "tool:check_coupon",
-        "snippet": "code, store, job"
+        "snippet": "code, store, product_url, max_age_hours, job"
       },
       "confidence": 0.55
+    },
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"check_amazon_coupon\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:check_amazon_coupon",
+        "snippet": "code, max_age_hours, job"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"reclame-aqui\" exposes tools that together enable an exfiltration flow. Untrusted content: get_amazon_reviews, search_ebay_sold_listings, get_trustpilot_reviews, search_shopee_products, get_reclame_aqui_complaints, search_mercadolibre, check_coupon, check_amazon_coupon · Private data: get_trustpilot_reviews · Public sink: search_mercadolibre · Destructive: search_ebay_sold_listings.",
+      "evidence": {
+        "source": "server:reclame-aqui",
+        "snippet": "Untrusted content: get_amazon_reviews, search_ebay_sold_listings, get_trustpilot_reviews, search_shopee_products, get_reclame_aqui_complaints, search_mercadolibre, check_coupon, check_amazon_coupon · Private data: get_trustpilot_reviews · Public sink: search_mercadolibre · Destructive: search_ebay_sold_listings"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_amazon_reviews\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_amazon_reviews",
+        "snippet": "before: \"Amazon customer reviews with full text by ASIN or URL from 22 Amazon sites: rating, title, text, date, reviewer country and language, author, verified purchase, Vine, helpful votes, variant, photos and videos. Amazon.com.br: the full list, up to 300 per call (1 product) or 100 per product (2-3 produ\" → after: \"Amazon customer reviews with full text by ASIN or URL from 22 Amazon sites: rating, title, text, date, reviewer country and language, author, verified purchase, Vine, helpful votes, variant, photos and videos. Amazon.com.br: the full list, up to 300 per call (1 product) or 100 per product (2-3 produ\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_coupon\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_coupon",
+        "snippet": "before: \"Check if a Mercado Livre or Amazon Brazil coupon code really works, live on a real store account: valid, expired, invalid or not applicable, with discount (% or BRL), minimum purchase, max discount, expiry date and eligible products (Mercado Livre). One code per call, 5 to 20 s. Use to test whether \" → after: \"Find and check Mercado Livre or Amazon Brazil coupon codes, live in the store coupon box: valid, expired, invalid or not applicable, with discount (% or BRL), minimum purchase, max discount, expiry date, eligible products (Mercado Livre) and the history of the code. Without a code it takes one from \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 92,
+  "score": 33,
   "scoreBreakdown": {
-    "schema-smell": 8
+    "tool-poisoning": 35,
+    "schema-smell": 12,
+    "toxic-flow": 20
   },
   "errors": []
 }

@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://pdf.thetempleofdoom.com/mcp"
+  },
+  "scannedAt": "2026-12-05T13:34:38.130Z",
+  "durationMs": 822,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "inspect_pdf",
+      "descriptionHash": "467dda5c72d0d733b734d59d3fcc214df93154d2322252dd6e25cc47f5a1dc09",
+      "description": "List the pages and fillable form fields of a PDF: field name, type, current value, options, page and position, plus a suggested profile key (fullName, email, ssn, ...). Use this first to learn the field names for fill_pdf.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "plan_profile_fill",
+      "descriptionHash": "a1b4a049867125c6a49dba8b7bcdf45af0c30d1863eaa3f25e37ba990018db14",
+      "description": "Given form field names (from inspect_pdf) and a personal/business profile, return a ready values object for fill_pdf. Matching uses the field names (e.g. \"Email Address\" -> email). Fields it cannot match are listed so you can ask the user.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "fill_pdf",
+      "descriptionHash": "704b5a719615158bcf54d71189d03aab53b699a127b99ca5f6e58053ccd9937a",
+      "description": "Fill the fillable (AcroForm) fields of a PDF and return the finished PDF. values maps field name -> text (text/dropdown/radio) or true/false (checkbox). flatten (default true) bakes the answers into the page so they cannot be edited."
+    },
+    {
+      "name": "annotate_pdf",
+      "descriptionHash": "a19e6f0c7a8f84e24a3800790e2694f02742de2866c3adb86f819339f9218fa8",
+      "description": "For PDFs without fillable fields (scans, flat forms): place text and PNG/JPG images (e.g. a signature) at positions on pages and return the new PDF. Coordinates are PDF points from the TOP-LEFT of the page (72 points = 1 inch). Get page sizes from inspect_pdf."
+    },
+    {
+      "name": "list_templates",
+      "descriptionHash": "fd0d080bb073ff79829e51106f0d2b661572e3c180aeec363c06b0a00ce4a376",
+      "description": "List the built-in blank fillable PDF templates (id, title, field names and download link). Pass a template_id to inspect_pdf or fill_pdf to use one."
+    },
+    {
+      "name": "get_result",
+      "descriptionHash": "b3b5e46e09739ecc2d0aaa761858884f3724bb6b9d7f6aefb305d3de08fd21e1",
+      "description": "Return the name, size, page count, download link and expiry of an uploaded or produced PDF (by file_id). Files live in memory for 30 minutes only.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "merge_pdfs",
+      "descriptionHash": "f5bc565c68041d78dca36e664ce9e2d600618817dc2bdb47d0cad137793b484e",
+      "description": "Join 2 to 20 PDFs into one, in the order given. Each entry is {file_id} (from POST /api/v1/files or an earlier result), {template_id} or {pdf_base64}. Optionally pick pages from each with pages, like \"1-3,5\". Returns a download link.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "split_pdf",
+      "descriptionHash": "c01971d9b54b45f43c8fe5b1f5fba28de9cbb4d8d2c2d3579d7d584bb1e7f778",
+      "description": "Split a PDF by page ranges. ranges is a list like [\"1-2\", \"3\", \"4-end\"]: each range becomes its own PDF. Use mode \"extract\" to put all the ranges into one PDF instead. Use mode \"every\" to make one PDF per page. Returns download links."
+    },
+    {
+      "name": "send_fax",
+      "descriptionHash": "bbf2a57d17344db565e4f2fafc8c30e3a8f9276309c7e17a21ab0d17518dd5a7",
+      "description": "Fax a PDF (file_id from an upload or result, template_id, or pdf_base64) to a US or international fax number. OWNER KEY ONLY: other callers are refused. Returns the fax id and status; poll fax_status until delivered or failed. +15550000000 is a free test number.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "fax_status",
+      "descriptionHash": "8771f57976587d4bc7b93044d4716040818d3727a7c1722115b6e21defab6b10",
+      "description": "Status of a fax sent with send_fax: queued, sending, delivered or failed (with the reason), pages, times and a confirmation link. OWNER KEY ONLY."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: inspect_pdf · Private data: get_result, merge_pdfs · Public sink: inspect_pdf, plan_profile_fill, merge_pdfs, send_fax.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: inspect_pdf · Private data: get_result, merge_pdfs · Public sink: inspect_pdf, plan_profile_fill, merge_pdfs, send_fax"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://sona.audio/api/mcp"
+  },
+  "scannedAt": "2026-12-05T13:49:52.264Z",
+  "durationMs": 768,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_models",
+      "descriptionHash": "699ab7fd093ccbea4d0678a57ee42d76b0de370ba56e0d17f39b48f8c3a97ebb",
+      "description": "Lists the live audio models you can render with: id, name, description, categories, the values each understands (`concepts`, with type, range and default), extra controls and cost in tokens.\nFilter with `category` to keep the list short. Categories:\n- `music`: Music. 19 models, default ace-step (abo",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_model",
+      "descriptionHash": "54549c5e7da205d2b33b8658dd250f2145dca3418348d6385bdbb77478d81aab",
+      "description": "One model in full: the values it understands (`concepts`: type, min, max, default, required), its extra controls and its cost (`cost.tokens_default` for a default render, `cost.per` and `cost.tokens_per_unit` when the price scales with duration). Read it before setting values a model may not support"
+    },
+    {
+      "name": "estimate_cost",
+      "descriptionHash": "63fd141ffcbe921e76f7dc084d3f08c8f797f58fb104a2557223c145e2d97751",
+      "description": "Prices a render without rendering or charging: returns `tokens`, the account `balance` and `affordable`. Takes exactly what generate_audio takes. Costs are in Sona tokens, charged from the account that owns the API key when a render starts; a failed or cancelled render is refunded. Use it before a b",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "generate_audio",
+      "descriptionHash": "fad32b7164ca7bdda3a4062d8fca98dc969ba84a877bff72021854c8f63d0096",
+      "description": "Starts rendering a sound effect, loop, song, voice or remix and returns at once with the generation `id` and `tokens_charged`. Then call wait_for_generation with the id.\nSimplest: send only `values.prompt` (in the user's words: \"rain on a tin roof, seamless loop, 20 seconds\", 'A deep male voice says",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_generation",
+      "descriptionHash": "ea341c4a00fe0b6bfbc7635714b787eb209681f85809a8cb68fdc5184a7a24c9",
+      "description": "One render: `status` (queued, processing, completed, failed), `output.url` and `output.format` when completed, `filename` (a suggested file name without extension), tokens charged and `error.message` when failed (failed renders are refunded). Output URLs expire about 1 hour after the render started ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "wait_for_generation",
+      "descriptionHash": "ae04b4e29cd234620af440bb12b9b184b4c3604b5f64c6f4b93ac2e2be56bc5d",
+      "description": "Waits server-side (up to 55 s, `timeout_seconds`) until the render completes or fails, then returns it like get_generation. If it is still running when the wait ends, it returns the current status with `done: false`: call it again. Most sound effects finish in seconds; long songs can take a few minu",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "cancel_generation",
+      "descriptionHash": "51d1832e94a74d8d2d4c124c05c1a62c0ee7f2f17e63d73bea9e8601a6de31dc",
+      "description": "Stops a queued or processing render and refunds its tokens. A completed render cannot be cancelled.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "create_upload",
+      "descriptionHash": "660b0f07af80adc5e546d16b902dde89414030814e249e5802c0bc71d004af1c",
+      "description": "For a model that needs a file you have locally (`reference_audio`, `reference_image`, `reference_video`): returns `upload_url` (PUT the raw bytes there with the same Content-Type, e.g. `curl -X PUT -H \"content-type: audio/wav\" --data-binary @take.wav \"<upload_url>\"`) and `url`, the value to send in ",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_balance",
+      "descriptionHash": "8eb9fa674d4680bf79eec4740002e77ca2771e54cb49269abef72d6b1fdf6b98",
+      "description": "The account’s Sona token balance, whether it is still on free welcome tokens (`trial`), and the key’s rate limits. When the balance is too low, tell the user to buy a token pack in Sona; never try to work around it.",
+      "labels": [
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"generate_audio\" is 2418 chars, far longer than this server's median (374). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:generate_audio",
+        "snippet": "Starts rendering a sound effect, loop, song, voice or remix and returns at once with the generation `id` and `tokens_charged`. Then call wait_for_generation wit…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: generate_audio, get_generation · Private data: list_models, estimate_cost, generate_audio, get_generation, wait_for_generation, cancel_generation, create_upload, get_balance · Public sink: generate_audio, create_upload · Destructive: get_generation.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: generate_audio, get_generation · Private data: list_models, estimate_cost, generate_audio, get_generation, wait_for_generation, cancel_generation, create_upload, get_balance · Public sink: generate_audio, create_upload · Destructive: get_generation"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 77,
+  "scoreBreakdown": {
+    "tool-poisoning": 3,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

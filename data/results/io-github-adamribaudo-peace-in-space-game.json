@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://peaceinspace.app/mcp"
+  },
+  "scannedAt": "2026-12-05T13:36:33.374Z",
+  "durationMs": 412,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "new_game",
+      "descriptionHash": "57b53b0b446efc70ea2b4cce6a94bf2a8a3dc1c610487c1bc00dbc96edbcfb7d",
+      "description": "Start a new game. Call this first whenever the player wants to play and their message names no code or link: don't ask them for one. Returns a fresh code and the link for them to open in their own browser: give them the link, then call wait_for_turn in the same reply, which holds until they open it.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "wait_for_turn",
+      "descriptionHash": "c8c8550dc4585dd0f668e08398e97b118d98bc6fe86d2b840d396b81f7051b7c",
+      "description": "Wait until it's your turn, then return the board (as get_state). Your first call starts the player's game and gives you your empire; if they haven't opened it yet, it waits for them to, answering {\"your_turn\": false, \"game_open\": false} when its hold runs out: call it again. Holds up to 50 seconds; ",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_state",
+      "descriptionHash": "65eb0acd3daf3675898d5a4b48f7ab510a11483556f44887dbd7c3c4c8080c77",
+      "description": "What your empire can see right now: turn, your_turn, your empire (phase, pools, hand with each fleet/tactic card's rules text, techs), your ships' AP, the enemy, every planet and fleet on the map, the board's size, and the log of what you saw happen since your last turn ended. Fields that would be e"
+    },
+    {
+      "name": "legal_actions",
+      "descriptionHash": "c346e388f2f7fd26ac5ad32abb710921b8cdfe5382e20f7714f3bb6a89d9b258",
+      "description": "Every action available on your turn, each a JSON object to pass to act unchanged (types: choose_job, play, tactic, sensor_sweep, spy, overload, feed, buy, scrap, move, attack, bombard, raze, settle, undo, next_phase, end_turn; only the current phase's). A few entries need one value added: a move lis",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "act",
+      "descriptionHash": "9708eb0f705e29bdf658ec613afe284d168ce393364b06d4809874221577d893",
+      "description": "Do one action on your turn, given as one of the objects from legal_actions. Returns ok, error (why not, if it failed), log (what happened), turn and game_over, and hand_changed when cards left or joined your hand other than by being played. The player sees each move on their map, so it needs no expl",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_reference",
+      "descriptionHash": "9a35c979609162524866697b53beba7f1fcefb1d9649398251666f80066b9d1e",
+      "description": "Reference text (Markdown): \"rules\" (how a turn goes, combat, winning), \"production\" (every ship and building, with costs and stats) or \"techs\" (the tech tree by tier, with costs). Prices for what you can buy right now are in legal_actions."
+    },
+    {
+      "name": "preview_attack",
+      "descriptionHash": "24a20220d173d30356fb3af1fa604ecca9ea28ab222b5bf9bbd0e3970c01661e",
+      "description": "How an attack by your piece `fleet` would go, against the enemy piece `target` or the enemy system `planet` (give one): from where it stands, or from tile x, y it would move to first (as an attack with x, y from legal_actions does). Changes nothing."
+    },
+    {
+      "name": "set_plan",
+      "descriptionHash": "8aab1b8ea8f94cbdfd24ac8a680ba3ad5f45bee83fc40b855e4d0c27ebf7e79d",
+      "description": "Keep your plan for this game on the server, where it outlasts your context: each turn's first board (wait_for_turn, get_state) starts with it as your_plan, with the turn you wrote it; later boards that turn just say it's unchanged. Send the whole plan each time: it replaces the last one. Keep to wha",
+      "labels": [
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"set_plan\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:set_plan",
+        "snippet": "plan, code"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: new_game, legal_actions · Private data: wait_for_turn · Public sink: legal_actions, act, set_plan · Destructive: wait_for_turn.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: new_game, legal_actions · Private data: wait_for_turn · Public sink: legal_actions, act, set_plan · Destructive: wait_for_turn"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 72,
+  "scoreBreakdown": {
+    "schema-smell": 8,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://xrechnung-pro.de/mcp"
+  },
+  "scannedAt": "2026-12-05T13:36:19.094Z",
+  "durationMs": 1065,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "create_e_invoice",
+      "descriptionHash": "70a4d5367e7cdd8432d5dcb202ce670e2842e8e23f789e5b21eb49fa398f7ced",
+      "description": "Create a legally compliant German e-invoice (E-Rechnung) from structured data. Returns two files as download links (valid 30 minutes): a ZUGFeRD/Factur-X PDF (EN 16931, PDF/A-3, looks like a normal invoice) and an XRechnung 3.0.2 XML (UBL). Both are checked with the official KoSIT validator before d",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "validate_e_invoice",
+      "descriptionHash": "da3126717756132bc743cefab4089cc5678217a75662e24e51c56988f6983225",
+      "description": "Check whether an e-invoice is valid: XRechnung (UBL or CII XML) or ZUGFeRD/Factur-X (PDF with embedded XML). Uses the official KoSIT validator for XRechnung 3.0.2 and explains every error in German. Free, no account. Pass the XML as text, or a PDF as base64."
+    },
+    {
+      "name": "check_leitweg_id",
+      "descriptionHash": "bc832199f7d73155ddccbb83e54715e284ca32c46b83db9008cadbcccafc1cac",
+      "description": "Check structure and check digits (ISO 7064 Mod 97-10) of a German Leitweg-ID, the routing ID for invoices to public authorities. Free."
+    },
+    {
+      "name": "get_account_status",
+      "descriptionHash": "7526d904dd89763859743ae3935a145b99c7a898b484321961d32435db0a3300",
+      "description": "What the service does, current prices, how many free invoices are left this month, and (with an API key on the connection) the plan and remaining credits of the account. Free.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "start_purchase",
+      "descriptionHash": "cd28dfefafd977cfb4a82746e3b9a8ed693408bd1af04b84b528c7e5980116e1",
+      "description": "Start a purchase on behalf of the user. Free: 3 invoices per month without an account. Then: pack of 10 invoices for 5.83 EUR incl. VAT (one-time), or Pro, unlimited for one year, 22.61 EUR incl. VAT. Returns checkout_url, a Stripe payment page (card and other methods). Give that link to the user, o",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_purchase_status",
+      "descriptionHash": "49bd169175065ec1026f44e266b63acf8254e569a6a2d3a1134b9ef2eeaa0bd7",
+      "description": "Check whether a purchase started with start_purchase has been paid. When paid, returns the API key (shown for 24 hours). Store it and send it as \"Authorization: Bearer <key>\" on this MCP connection or on the HTTP API. Poll every few seconds while the user is paying.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_purchase_status\" references sensitive artifacts (authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_purchase_status",
+        "snippet": "Check whether a purchase started with start_purchase has been paid. When paid, returns the API key (shown for 24 hours). Store it and send it as \"Authorization:…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_e_invoice · Private data: create_e_invoice, get_account_status, start_purchase, get_purchase_status · Public sink: start_purchase, get_purchase_status.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: create_e_invoice · Private data: create_e_invoice, get_account_status, start_purchase, get_purchase_status · Public sink: start_purchase, get_purchase_status"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

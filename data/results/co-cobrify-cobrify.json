@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://cobrify.co/mcp"
+  },
+  "scannedAt": "2026-12-05T13:29:57.484Z",
+  "durationMs": 265,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_services",
+      "descriptionHash": "0dcd356cf32a3d28dc250bc423d995a6a084981c7ad9796270137067fca702e4",
+      "description": "Lists every service Cobrify offers in Colombia, by area (car: old traffic fines and vehicle tax declared expired, contesting a fine, embargo, SIMIT paz y salvo, tutela, EV VAT refund, free camera-fine waiting list; taxes: income tax return, DIAN balance refunds; bank: insurance charged by the bank).",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_service",
+      "descriptionHash": "37232875d74199b13e65bca688b9e23f60c5ddabe0ede26331e1bb087a193294",
+      "description": "Explains one service in detail so the person can tell whether it fits them: the key points with their laws, the facts, what the law makes the authority do, what is done for them, what is not included, the official source, FAQs, the fee and the free check page when there is one. Use it for eligibilit"
+    },
+    {
+      "name": "get_contact_options",
+      "descriptionHash": "710d37acf39f68646770164a75fff3f1cf3f79bac3355a3c8467fa2f75618a78",
+      "description": "Direct channels (WhatsApp, email, a call to book), the data-protection contact and who answers for the service. Use it when the person prefers to talk to someone instead of starting the case through you.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "start_case",
+      "descriptionHash": "927a14cfcf1a126e5dda8f3f052f4c7367bc29bedec2985460f9f3468ca8974e",
+      "description": "Opens the person's case through the same pipeline as the site's form (/empezar): free review, no charge until there is a result. Before calling: (1) confirm every field with the person, (2) show them the data authorization of the service's area (list_services.data_authorizations) and set consent=tru",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "upload_document",
+      "descriptionHash": "7e187ea8f6cc23952400b77cc8aec8f2ba10874090ff7424a9e37967bbe0c854",
+      "description": "Sends one of the person's documents to their open case: PDF, JPG or PNG, up to 10 MB, as base64 or a public https URL. Needs the case_id and the access code from the email the person got (ask them for it). The document is stored and checked as if the person uploaded it on their link. \"document_type\"",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "case_status",
+      "descriptionHash": "463588ef509e536e9d5d440be48db126214481eb48f46a02d686888ca9a18939",
+      "description": "Where the person's case stands: the next step and who has to take it, the case's track, the files received, and whether the person must give their DIAN password (only on their own link, never to you). Needs the case_id and the access code from the person's email.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"list_services\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:list_services",
+        "snippet": "Lists every service Cobrify offers in Colombia, by area (car: old traffic fines and vehicle tax declared expired, contesting a fine, embargo, SIMIT paz y salvo,…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"start_case\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:start_case",
+        "snippet": "Opens the person's case through the same pipeline as the site's form (/empezar): free review, no charge until there is a result. Before calling: (1) confirm eve…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"start_case\" references sensitive artifacts (password, authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:start_case",
+        "snippet": "Opens the person's case through the same pipeline as the site's form (/empezar): free review, no charge until there is a result. Before calling: (1) confirm eve…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"case_status\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:case_status",
+        "snippet": "Where the person's case stands: the next step and who has to take it, the case's track, the files received, and whether the person must give their DIAN password…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_contact_options, start_case, upload_document · Private data: list_services, get_contact_options, start_case, upload_document, case_status · Public sink: list_services, get_contact_options, start_case, upload_document, case_status.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_contact_options, start_case, upload_document · Private data: list_services, get_contact_options, start_case, upload_document, case_status · Public sink: list_services, get_contact_options, start_case, upload_document, case_status"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 43,
+  "scoreBreakdown": {
+    "tool-poisoning": 38,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

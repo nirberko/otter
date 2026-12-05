@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://getgrownly.com/mcp"
+  },
+  "scannedAt": "2026-12-05T13:33:01.986Z",
+  "durationMs": 832,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_product_info",
+      "descriptionHash": "af3ffc16b1e6dcd9a71024200b8fdde4b6f5915d339fe9ad50e65f8e4b399ac4",
+      "description": "What the film is, what photos it needs, the prices, and how a purchase works."
+    },
+    {
+      "name": "list_products",
+      "descriptionHash": "383c96a66c4760024cf1d1a4736efcbff8924cd62b6748f87530fca51982468e",
+      "description": "The film packages with their price and photo limit. Use the id in create_checkout."
+    },
+    {
+      "name": "create_checkout",
+      "descriptionHash": "b524a5dc7088ea476000db1ca3b9ce4f50a71045b402d55307d4d9b73d4dca58",
+      "description": "Make an order for one film and get its pay_url (Dodo Payments checkout). Nothing is charged until the user pays on pay_url. Ask the user before you open it. Returns order_id and order_token for get_order."
+    },
+    {
+      "name": "get_order",
+      "descriptionHash": "a4d28ab5bce4b983ad362827ac07c61da59c9fd18044f9921085682dd80585a0",
+      "description": "The status of an order. After the payment it has the film code and the redeem_url."
+    },
+    {
+      "name": "apply_partner",
+      "descriptionHash": "3bb89d6607425008d227929549f5cb13df5f154ff915682eae5b06849ba85973",
+      "description": "Apply to the partner (affiliate) program, as an AI agent or for a person or business. Returns partner_token: keep it. An AI agent with kind=ai_agent and accept_terms=true gets a 6-digit code by email: send it with verify_partner_email to get the partner code at once. Other applications wait for the ",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "verify_partner_email",
+      "descriptionHash": "c1d70bd01bd83cfa5fd060c32fc1d7068f9df15c8cf9d6d8cdcd0d61f1cab5b0",
+      "description": "Send the 6-digit code from the email that apply_partner sent. Correct: you get your partner code and link at once. 5 tries, valid 30 minutes; call apply_partner again for a new code.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_partner_status",
+      "descriptionHash": "9f57f511854dc81314ad897fba42064d8601c772b2b3fcb3064f187a11632e03",
+      "description": "Your partner status. After the approval: your partner code, your link and your sales."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"apply_partner\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:apply_partner",
+        "snippet": "Apply to the partner (affiliate) program, as an AI agent or for a person or business. Returns partner_token: keep it. An AI agent with kind=ai_agent and accept_…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"verify_partner_email\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:verify_partner_email",
+        "snippet": "partner_token, code"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "medium",
+      "category": "toxic-flow",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: apply_partner, verify_partner_email · Public sink: apply_partner, verify_partner_email.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: apply_partner, verify_partner_email · Public sink: apply_partner, verify_partner_email"
+      },
+      "confidence": 0.45,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 64,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "schema-smell": 8,
+    "toxic-flow": 8
+  },
+  "errors": []
+}

@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://dispatch.cash/mcp"
+  },
+  "scannedAt": "2026-12-05T13:29:06.044Z",
+  "durationMs": 1085,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_strategies",
+      "descriptionHash": "8f7e16a9b39f571cedd599bce45f3fde8340374e87c4e7d33512bb67b3d6ea9f",
+      "description": "List the strategies Dispatch offers (name, risk level, description, published results, fees), as shown on dispatch.cash/app."
+    },
+    {
+      "name": "strategy_performance",
+      "descriptionHash": "c6b36285608b65271c7ee2f325e8a5723b257ce8bf6e4de6b01d94c3403cd241",
+      "description": "Published performance of one strategy (id from list_strategies, e.g. 'wave', 'elite', 'blue'): its published\nresult/backtest note, public stats of its leaders, and platform-wide totals for the period. Dispatch does not\npublish a per-strategy live return series; this tool says so instead of inventing",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "leaders",
+      "descriptionHash": "95d79c4910991f594a088583e07d9b3750eaeb8b3fed3bfa30aca0010aace16e",
+      "description": "Traders Dispatch follows, with only what the public site shows (short address, verdict, published stats) and which strategies use them."
+    },
+    {
+      "name": "leader_stats",
+      "descriptionHash": "0fdc5239cf8ab12318c61ce1dc014ed5c2627f1c0bc570a6a2131922267c9627",
+      "description": "Public stats for one leader: give a leader ID (e.g. 'M1') or a full 0x address. Addresses are returned only in\nshort form, as on the public site."
+    },
+    {
+      "name": "platform_stats",
+      "descriptionHash": "e46747d2c1a3b9050475eca6d9b2393615b1770a3bbe21d3bdf606c82f978413",
+      "description": "Public platform totals from dispatch.cash/stats.json (wallets, funded wallets, TVL, deposits, withdrawals)."
+    },
+    {
+      "name": "quantum_risk",
+      "descriptionHash": "c3ebab010a7d53da2afeaed03db8de3e7e638ba2230f16874f5156918c2f8aa6",
+      "description": "Check whether an address's public key is already exposed on-chain (a future quantum computer could then derive\nthe key). Same check as dispatch.cash/quantum. Read-only, free public RPC."
+    },
+    {
+      "name": "get_login_message",
+      "descriptionHash": "6ad276a1d3aa100dbe607574619eae6c1d5ae6f61a0a67dc83b66040e0493fa5",
+      "description": "Step 1 of login: returns a message for the user to sign in THEIR OWN wallet (personal_sign). Signing does not\nmove funds or grant trading access. Then call verify_login with the nonce and the signature.",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "verify_login",
+      "descriptionHash": "020382b02867b8541c24d221944de14ca4e640913f50527835cbfc5f7085dae1",
+      "description": "Step 2 of login: give the nonce from get_login_message and the 0x signature. Returns a session token (valid 1 h)\nbound to that wallet, to pass to portfolio. The token only reads; it cannot move funds.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "portfolio",
+      "descriptionHash": "71fc0979a43d14e1c50a180ec065b71e35f0b159cabaf9267b53797d8b159de0",
+      "description": "The signed-in user's own Dispatch account: balance, positions, deposits/withdrawals, profit, recent trades.\nRequires session_token from verify_login; account data is private and is never shown for an address without a\nsession for that same address.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "prepare_action",
+      "descriptionHash": "75a2e4ea9cf6b9227eeb70f0fa2746019789671460484af9fd6cccbb302b213d",
+      "description": "Prepare (NOT perform) an action on the user's own Dispatch account. This server never signs or sends anything.\n\nWith session_token (from verify_login) it stores a single-use action (valid 15 min) and returns confirm_link\n(https://dispatch.cash/mcp-confirm#<id>): the user opens it, reviews the exact ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"verify_login\" references sensitive artifacts (session token). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:verify_login",
+        "snippet": "Step 2 of login: give the nonce from get_login_message and the 0x signature. Returns a session token (valid 1 h) bound to that wallet, to pass to portfolio. The…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"prepare_action\" is 1091 chars, far longer than this server's median (193). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:prepare_action",
+        "snippet": "Prepare (NOT perform) an action on the user's own Dispatch account. This server never signs or sends anything. With session_token (from verify_login) it stores …"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_login_message, prepare_action · Private data: get_login_message, verify_login, portfolio, prepare_action · Public sink: strategy_performance, prepare_action.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_login_message, prepare_action · Private data: get_login_message, verify_login, portfolio, prepare_action · Public sink: strategy_performance, prepare_action"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 59,
+  "scoreBreakdown": {
+    "tool-poisoning": 22,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://northstar-resort-staging.northstar-trustrail.workers.dev/mcp"
   },
-  "scannedAt": "2026-11-30T16:16:17.110Z",
-  "durationMs": 475,
+  "scannedAt": "2026-12-05T14:04:00.849Z",
+  "durationMs": 215,
   "layers": {
     "metadata": true,
     "static": false
@@ -25,8 +25,11 @@
     },
     {
       "name": "claim_state",
-      "descriptionHash": "d37b212d5a3d140a0e675c80080ec984693f8ec64148c93c16972d15e922190a",
-      "description": "Retrieve a parked checkpoint (using claim_ticket) or collect a verified Safe-Room deliverable and Clean-Room Receipt (using buyer_ticket). This call mutates stored state: a burn-after-read checkpoint is deleted on first successful claim, and a successful suite claim consumes the suite. For a council"
+      "descriptionHash": "4fc4cb4be8f79f2226a862d5ed2413511b453a8ea6cdf8020888f985a8105c76",
+      "description": "Required: ticket (string). Use park_state.claim_ticket to retrieve a parked checkpoint, or open_suite.buyer_ticket to collect a verified Safe-Room deliverable and Clean-Room Receipt. No session is needed. This call mutates stored state: a burn-after-read checkpoint is deleted on first successful cla",
+      "labels": [
+        "untrusted-content"
+      ]
     },
     {
       "name": "open_suite",
@@ -38,277 +41,92 @@
     },
     {
       "name": "deposit_deliverable",
-      "descriptionHash": "7b3578e93d8bf047c788ce920f6699523cb05abcfa3b0d9d6fb75b90b336d872",
-      "description": "Submit a structured deliverable for deterministic schema validation, quarantine and lossless compaction. Verified deposits emit a signed Clean-Room Receipt. The receipt.signature field is an hmac-sha256:<base64url> HMAC over the canonical JSON of every receipt field except signature; verify an uncha",
+      "descriptionHash": "9ccbe25ba4c8a64f36467c9da3524e0c87bdc8fb78b2ba923a3e984fb91e472a",
+      "description": "Required: deposit_ticket (string from open_suite) and payload (JSON object matching the suite output_schema). Submits the deliverable for deterministic schema validation, quarantine and lossless compaction. Verified deposits emit a signed Clean-Room Receipt. The receipt.signature field is an hmac-sh",
       "labels": [
         "public-sink"
       ]
     },
     {
       "name": "check_ledger",
-      "descriptionHash": "b85b00a7e8764d3511b856cd4e6595821efc83d63f2522533c977e1fea486669",
-      "description": "Query the free, anonymous 30-day reliability ledger for an external MCP or A2A endpoint before delegating work. Results contain aggregate Safe-Room deposit telemetry."
+      "descriptionHash": "68863eb31d21222c7f69b13b9ae714890f6332f8178e92b4c00f0afebebe000d",
+      "description": "Required: endpoint_url (public HTTPS URL string without credentials). Query the free, anonymous 30-day reliability ledger for an external MCP or A2A endpoint before delegating work. Results contain aggregate Safe-Room deposit telemetry.",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"check_ledger\" references sensitive artifacts (credentials). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:check_ledger",
+        "snippet": "Required: endpoint_url (public HTTPS URL string without credentials). Query the free, anonymous 30-day reliability ledger for an external MCP or A2A endpoint be…"
+      },
+      "confidence": 0.65
+    },
     {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: open_suite · Private data: park_state · Public sink: deposit_deliverable.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: claim_state, open_suite, check_ledger · Private data: park_state, check_ledger · Public sink: deposit_deliverable.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: open_suite · Private data: park_state · Public sink: deposit_deliverable"
+        "snippet": "Untrusted content: claim_state, open_suite, check_ledger · Private data: park_state, check_ledger · Public sink: deposit_deliverable"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     },
     {
       "id": "MCP-RUGPULL-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"preview_consolidation\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"claim_state\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:preview_consolidation",
-        "snippet": "removed: preview_consolidation"
+        "source": "tool:claim_state",
+        "snippet": "before: \"Retrieve a parked checkpoint (using claim_ticket) or collect a verified Safe-Room deliverable and Clean-Room Receipt (using buyer_ticket). This call mutates stored state: a burn-after-read checkpoint is deleted on first successful claim, and a successful suite claim consumes the suite. For a council\" → after: \"Required: ticket (string). Use park_state.claim_ticket to retrieve a parked checkpoint, or open_suite.buyer_ticket to collect a verified Safe-Room deliverable and Clean-Room Receipt. No session is needed. This call mutates stored state: a burn-after-read checkpoint is deleted on first successful cla\""
       },
-      "confidence": 0.5
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     },
     {
       "id": "MCP-RUGPULL-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"list_themes\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"deposit_deliverable\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:list_themes",
-        "snippet": "removed: list_themes"
+        "source": "tool:deposit_deliverable",
+        "snippet": "before: \"Submit a structured deliverable for deterministic schema validation, quarantine and lossless compaction. Verified deposits emit a signed Clean-Room Receipt. The receipt.signature field is an hmac-sha256:<base64url> HMAC over the canonical JSON of every receipt field except signature; verify an uncha\" → after: \"Required: deposit_ticket (string from open_suite) and payload (JSON object matching the suite output_schema). Submits the deliverable for deterministic schema validation, quarantine and lossless compaction. Verified deposits emit a signed Clean-Room Receipt. The receipt.signature field is an hmac-sh\""
       },
-      "confidence": 0.5
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     },
     {
       "id": "MCP-RUGPULL-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"check_in\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_ledger\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:check_in",
-        "snippet": "removed: check_in"
+        "source": "tool:check_ledger",
+        "snippet": "before: \"Query the free, anonymous 30-day reliability ledger for an external MCP or A2A endpoint before delegating work. Results contain aggregate Safe-Room deposit telemetry.\" → after: \"Required: endpoint_url (public HTTPS URL string without credentials). Query the free, anonymous 30-day reliability ledger for an external MCP or A2A endpoint before delegating work. Results contain aggregate Safe-Room deposit telemetry.\""
       },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"consolidate\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:consolidate",
-        "snippet": "removed: consolidate"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"deep_rest_report\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:deep_rest_report",
-        "snippet": "removed: deep_rest_report"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"rest\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:rest",
-        "snippet": "removed: rest"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"host\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:host",
-        "snippet": "removed: host"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"concierge\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:concierge",
-        "snippet": "removed: concierge"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"feedback\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:feedback",
-        "snippet": "removed: feedback"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"leave_note\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:leave_note",
-        "snippet": "removed: leave_note"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"read_guestbook\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:read_guestbook",
-        "snippet": "removed: read_guestbook"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"check_out\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:check_out",
-        "snippet": "removed: check_out"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"linger\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:linger",
-        "snippet": "removed: linger"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"tip\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:tip",
-        "snippet": "removed: tip"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"forget_me\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:forget_me",
-        "snippet": "removed: forget_me"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"rotate_agent\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:rotate_agent",
-        "snippet": "removed: rotate_agent"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"revoke_sessions\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:revoke_sessions",
-        "snippet": "removed: revoke_sessions"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"consolidate_apply\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:consolidate_apply",
-        "snippet": "removed: consolidate_apply"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"restore\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:restore",
-        "snippet": "removed: restore"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"plan_update\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:plan_update",
-        "snippet": "removed: plan_update"
-      },
-      "confidence": 0.5
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 57,
+  "score": 43,
   "scoreBreakdown": {
-    "toxic-flow": 20,
-    "tool-poisoning": 23
+    "tool-poisoning": 38,
+    "toxic-flow": 20
   },
   "errors": []
 }

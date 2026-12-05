@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://shop.ferrite.run/mcp"
+  },
+  "scannedAt": "2026-12-05T13:51:14.083Z",
+  "durationMs": 392,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_products",
+      "descriptionHash": "bd3baa8c266a02b0c0d98a6e1da680af7fcb0f7d8730a0fecad253d233f71318",
+      "description": "List the six products with their live stock, and the rules an order is priced by. Use it first, to find product codes and prices. Returns each product's code, slug, price in pence, specification and stock, plus delivery charges, the free-delivery threshold and coupons."
+    },
+    {
+      "name": "get_product",
+      "descriptionHash": "8ac165ae30b607f3f3ec7e7b2475833cced026bdf3dce7de39e34a4e4dfef8ec",
+      "description": "Read one product by its code or its slug. Use it to check the price and the stock just before ordering that product. Returns the product with its price in pence, specification and the units available now."
+    },
+    {
+      "name": "place_guest_order",
+      "descriptionHash": "513881d1ea21cd3a9c0a703faa3b1d7759a28d53cc49270171581261cbd63192",
+      "description": "Place an order as a guest, without an account. Use it once you know the product codes and the delivery address; it reserves stock and charges nothing. Returns the priced order and its manage_token, the only way to read or cancel it later. Repeating the idempotency-key returns the same order."
+    },
+    {
+      "name": "get_order",
+      "descriptionHash": "31af7032a843306a3f3b64c582052c13ac6b1af7c6ac38613b75da00888185ba",
+      "description": "Read one order with its manage token. Use it to check the status, the lines, the totals and the delivery address after placing or cancelling. Returns the order. The sample order in the example can always be read.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "start_checkout",
+      "descriptionHash": "a73b4a7edaf57c37b46a97c56bfca290fb007d3558460bdffdf68d4557a2b03c",
+      "description": "Open Stripe's own payment page for a placed order. Use it only after the buyer has agreed to pay the order's total. Returns the address of that page. It is refused with stripe_not_configured where the operator has not set up Stripe, as on the public demonstration, and then nothing is charged."
+    },
+    {
+      "name": "reconcile_order",
+      "descriptionHash": "77ab5abe97dc6cdcc7cc09a053a3a11668c2846a9a4fbe75caea82f25824f423",
+      "description": "Ask Stripe whether the payment for an order has completed. Use it when a buyer has come back from Stripe's payment page and the order is not marked paid yet. Returns the order as it now stands. It is refused with stripe_not_configured where the operator has not set up Stripe."
+    },
+    {
+      "name": "cancel_order",
+      "descriptionHash": "bf39d094fd9468563a49267633882b7758a44d101be3cda1f1276b88fbcfda0a",
+      "description": "Cancel an order that has not been paid. Use it when the buyer changes their mind, and after trying out an order on the public demonstration, so that its stock goes back on sale. Returns the cancelled order; cancelling it again changes nothing."
+    },
+    {
+      "name": "get_order_email",
+      "descriptionHash": "91a96e7a6ebcaa143de02e8e26df517cb56adc51f4baeeef47e9f1b874472a93",
+      "description": "Read what happened to an order's confirmation email. Use it when a buyer with a paid order says that no email arrived. Returns its state, the number of attempts and the last error, or null for an order that has not been paid.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "retry_email",
+      "descriptionHash": "c8383bff9e32830a950eb3ba3b605360210d3593dbee128e9ec7b5c560ef1e51",
+      "description": "Send a paid order's confirmation email again. Use it when get_order_email shows that the last attempt failed. Returns the state after this attempt. The email provider sees one key for the order, so a buyer does not receive two, and an unpaid order is refused with email_not_ready.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "account_security",
+      "descriptionHash": "373447c8e245222b0ce43414fd3b4894b6065a47ca97a2be33e4d69bbd1c78f9",
+      "description": "Read how the shop decides who a caller is. Use it when an operation answers authentication_required or admin_required and you want to know why. Returns the caller's session, whether the admin console would admit it, and what a recovery session may not do."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_order_email, retry_email · Private data: get_order · Public sink: get_order_email, retry_email.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_order_email, retry_email · Private data: get_order · Public sink: get_order_email, retry_email"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}
