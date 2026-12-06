@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.fiskmas.dev/mcp"
   },
-  "scannedAt": "2026-11-24T15:04:40.541Z",
-  "durationMs": 1314,
+  "scannedAt": "2026-12-06T13:48:24.806Z",
+  "durationMs": 2209,
   "layers": {
     "metadata": true,
     "static": false
@@ -101,8 +101,8 @@
     },
     {
       "name": "deploy_project",
-      "descriptionHash": "3936f26585d40f44b27b2bdd5601fe704bd613f7ea197861a4138c5076283999",
-      "description": "Pull an image by digest and run one container with the plan's cpu/memory caps (Free: 256 MB / 0.2 CPU, Plus: 512 MB / 1 CPU). Only registry.fiskmas.dev images are accepted. Rate-limited to 1 deploy per 5 minutes per account (429 with a retry-seconds hint); use restart_project for a transient crash -",
+      "descriptionHash": "383d39710904864375359db95f152f7a025788632a4e04a79f90394059fa60b8",
+      "description": "Pull an image by digest and run one container with the plan's cpu/memory caps (Free: 256 MB / 0.2 CPU, Plus: 512 MB / 1 CPU). Only registry.fiskmas.dev images are accepted. Rate-limited to 1 deploy per minute per account (429 with a retry-seconds hint); use restart_project for a transient crash - it",
       "labels": [
         "destructive"
       ]
@@ -174,6 +174,32 @@
       "name": "get_skill",
       "descriptionHash": "513d84c8a7cbc58baab076b9077a063549fdcbd2fce01295575034b69393a845",
       "description": "Return the bytes of a platform skill by name."
+    },
+    {
+      "name": "query",
+      "descriptionHash": "c28ee6df577aafaa37cf99bab0b1bf5bd1ab8dd558786c410f2181548dd0ae1f",
+      "description": "Run a SQL query against the project's platform-provisioned MariaDB database (the same database the app uses). mode=\"read\" (default): only SELECT / WITH / SHOW / DESCRIBE / EXPLAIN / TABLE statements are allowed — writes are rejected. mode=\"write\": allows INSERT / UPDATE / DELETE / CREATE / ALTER / D",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "truncate",
+      "descriptionHash": "158cf91a3b73202930c000f5466919c70ecf7a360db5d43964e892c0724a7dba",
+      "description": "Truncate one table (or every table in the project's database when table is omitted) in the project's platform-provisioned MariaDB database. Requires confirm=\"yes\" — the call is rejected otherwise. Table names must match alphanumerics and underscores only. Returns the list of truncated tables.",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "resolve_feedback",
+      "descriptionHash": "3a983cf71549164d6c08229bd3fb10f56f9bbe808755368feb320bf0cc99b4c7",
+      "description": "Mark a feedback row as resolved so it does not reappear in the next feedback loop. Takes the feedback id from send_feedback (or the admin feedback list). Only unresolved feedback can be resolved. Once resolved, the row stays in the database for audit but is filtered out of the feedback loop.",
+      "labels": [
+        "private-data"
+      ]
     }
   ],
   "findings": [
@@ -214,22 +240,48 @@
       "confidence": 0.65
     },
     {
+      "id": "MCP-SHADOW-001",
+      "severity": "medium",
+      "category": "shadowing",
+      "title": "Generic tool name can shadow trusted tools",
+      "detail": "Tool \"query\" uses a generic high-value name. When multiple servers load together, this can intercept calls meant for a trusted server.",
+      "evidence": {
+        "source": "tool:query",
+        "snippet": "query"
+      },
+      "confidence": 0.4
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_projects, get_status · Private data: whoami, create_account, reissue_token, set_env, list_env, restart_project, database_dump · Public sink: create_account, account_status, reissue_token, send_feedback · Destructive: delete_account, delete_project, deploy_project, restart_project.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_projects, get_status · Private data: whoami, create_account, reissue_token, set_env, list_env, restart_project, database_dump, query, truncate, resolve_feedback · Public sink: create_account, account_status, reissue_token, send_feedback · Destructive: delete_account, delete_project, deploy_project, restart_project, query, truncate.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: list_projects, get_status · Private data: whoami, create_account, reissue_token, set_env, list_env, restart_project, database_dump · Public sink: create_account, account_status, reissue_token, send_feedback · Destructive: delete_account, delete_project, deploy_project, restart_project"
+        "snippet": "Untrusted content: list_projects, get_status · Private data: whoami, create_account, reissue_token, set_env, list_env, restart_project, database_dump, query, truncate, resolve_feedback · Public sink: create_account, account_status, reissue_token, send_feedback · Destructive: delete_account, delete_project, deploy_project, restart_project, query, truncate"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"deploy_project\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:deploy_project",
+        "snippet": "before: \"Pull an image by digest and run one container with the plan's cpu/memory caps (Free: 256 MB / 0.2 CPU, Plus: 512 MB / 1 CPU). Only registry.fiskmas.dev images are accepted. Rate-limited to 1 deploy per 5 minutes per account (429 with a retry-seconds hint); use restart_project for a transient crash -\" → after: \"Pull an image by digest and run one container with the plan's cpu/memory caps (Free: 256 MB / 0.2 CPU, Plus: 512 MB / 1 CPU). Only registry.fiskmas.dev images are accepted. Rate-limited to 1 deploy per minute per account (429 with a retry-seconds hint); use restart_project for a transient crash - it\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 45,
+  "score": 35,
   "scoreBreakdown": {
-    "tool-poisoning": 35,
+    "tool-poisoning": 38,
+    "shadowing": 8,
     "toxic-flow": 20
   },
   "errors": []

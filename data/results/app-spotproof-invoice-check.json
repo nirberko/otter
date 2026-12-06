@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://spotproof-production.up.railway.app/mcp"
+  },
+  "scannedAt": "2026-12-06T13:39:35.870Z",
+  "durationMs": 187,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "did_it_run",
+      "descriptionHash": "dd6262b5540ad400434a9d5526789e9077bf12fbd99037992b3966f4a579b6f9",
+      "description": "Whether a spot ran, from the station's own status word (PREEMPT, MISSED, NO TRANSMITIDO, MG, blank), by the single rule SpotProof bills by. An unrecognised word is reported as such and counted as aired, never as a claim.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "station_call_letters",
+      "descriptionHash": "7ad5d1e423d6d7d4d4bf7d68a9454f5c6604a63ac7e3dbc848aab6faf0894e57",
+      "description": "Normalise a station name to its call letters (KHOU-TV -> KHOU)."
+    },
+    {
+      "name": "read_station_log_text",
+      "descriptionHash": "7b5a0dec4e35e2d6af68b22ca2c92b7858859d34eef80739c070a46f4acd95d3",
+      "description": "Read the text of a TV or radio station post-log, affidavit or buy order into structured spots, each with a ran / did-not-run answer. Needs an agent key.",
+      "labels": [
+        "untrusted-content",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "compare_order_text_to_log_text",
+      "descriptionHash": "daf7970f3232cc19b08300e2996e2574bc5e00e0ad1fe6f60746083a5caaf955",
+      "description": "Compare the text of an agency's buy order with the text of a station's post-log and say what is owed. Needs an agent key.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "send_feedback",
+      "descriptionHash": "a4f3e5c550309f8b1dc6f99295832dba57e7fcbe1184399a23df8e5df0be5f51",
+      "description": "Free, no key. Tell SpotProof what you needed, what you would pay for, and what to improve. Every note is read and shapes what gets built next. Send only what you are willing to have read.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "buy_checks",
+      "descriptionHash": "d1c375c4a586d5addb3fd2a3a151a5133dd6d0d0ad5c050abd97e575179d22fd",
+      "description": "Get a card payment link for a pack of SpotProof checks: pack 'starter' (50 checks, $15) or 'team' (250, $60). Paying in USDC through Nexus is about 5% cheaper and needs no link: see the result. Give the link to the user. Needs no key. After they pay, call get_agent_key."
+    },
+    {
+      "name": "get_agent_key",
+      "descriptionHash": "205242a9d12e2bb09db2910b5b4458975830a8ac3e8e18688e9d6a7ef5f06815",
+      "description": "After the user has paid the link from buy_checks: their agent key, shown once. Needs no key. Send the key on every later call.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "check_invoice_or_order_lines",
+      "descriptionHash": "89c8b569016310f3b7912174a4ccd9b4206debd2e8cc7c8dabaaed10e8e53180",
+      "description": "Check the lines of a supplier invoice (role buyer) or a customer purchase order (role seller) against the prices that were agreed, and say which lines are off and by how many dollars. You read the document and pass its lines; this does the arithmetic and the price check exactly, which a model should",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"check_invoice_or_order_lines\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:check_invoice_or_order_lines",
+        "snippet": "Check the lines of a supplier invoice (role buyer) or a customer purchase order (role seller) against the prices that were agreed, and say which lines are off a…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: read_station_log_text · Private data: check_invoice_or_order_lines · Public sink: read_station_log_text, compare_order_text_to_log_text, send_feedback, get_agent_key, check_invoice_or_order_lines · Destructive: did_it_run, read_station_log_text.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: read_station_log_text · Private data: check_invoice_or_order_lines · Public sink: read_station_log_text, compare_order_text_to_log_text, send_feedback, get_agent_key, check_invoice_or_order_lines · Destructive: did_it_run, read_station_log_text"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

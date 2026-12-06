@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://joino.me/mcp"
   },
-  "scannedAt": "2026-11-29T13:46:11.591Z",
-  "durationMs": 1941,
+  "scannedAt": "2026-12-06T14:00:26.835Z",
+  "durationMs": 2072,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,13 +17,13 @@
   "tools": [
     {
       "name": "search_events",
-      "descriptionHash": "cc7243ec080356d272ff6529da0978234086cbdf89e16474ddd5b01e74524239",
-      "description": "Search events in Japan by keyword, prefecture, category and date range.\nイベントを検索する。キーワード、都道府県、カテゴリ、日付範囲で絞り込み可能。"
+      "descriptionHash": "2f04ccb9481fdf4a060a2ec11bb8858c82a983b05f204d49ece3a6b5fa33b357",
+      "description": "Search events in Japan by keyword, prefecture, city, category and date range.\nA date search returns events whose period overlaps the date; an event with a `caution`\nmay not be held on that day, so check its official_url/source_url before saying it is on.\nイベントを検索する。キーワード、都道府県、市区町村、カテゴリ、日付範囲で絞り込み可能。\n日"
     },
     {
       "name": "search_nearby_events",
-      "descriptionHash": "420b3b29c62d4e37a1aec4246b0b24fbe5f2b05ea4f603983771e458afd4b9a9",
-      "description": "Search events near a coordinate in Japan.\n指定座標の周辺イベントを検索する（PostGIS使用）。"
+      "descriptionHash": "1a09def7ea455d73f0783eee72f4317e6cbd0f5fddc067c6b8d303c3b2fea9c5",
+      "description": "Search events near a coordinate in Japan. Use this when you already have coordinates;\nfor a place name, address or station use search_route_events without destination.\n指定座標の周辺イベントを検索する（PostGIS使用）。座標が分かっているとき用。\n地名・住所・駅名で探すときは search_route_events を destination なしで使う。"
     },
     {
       "name": "get_event_detail",
@@ -52,20 +52,117 @@
     },
     {
       "name": "search_route_events",
-      "descriptionHash": "4333e80450860127888f16858d5b502809f1369c64f7b4908b130b5841faa080",
-      "description": "Find events along a driving route in Japan, with car navigation URLs.\nドライブルート沿いのイベントを検索し、Google Mapsカーナビ付きで返す。\n\n出発地→目的地のルート沿いを等間隔でスキャンし、周辺イベントを収集する。\n結果にはイベント一覧と、選んだイベントを経由地に含むカーナビURLが含まれる。",
+      "descriptionHash": "e190edcef5f138177cdefbaf904636bba7f0080fb556c205cd1382ea4596bded",
+      "description": "Find events along a driving route in Japan, or around a single place when destination is omitted.\nWith origin and destination: events along the route, with car navigation URLs (mode \"route\").\nWith origin only: events within radius_km of origin (mode \"nearby\"); origin may be a place name,\naddress, st",
       "labels": [
         "untrusted-content"
       ]
     },
     {
       "name": "build_navigation_url",
-      "descriptionHash": "321982c9df8192c6839ce150f3d234f1c88ea8672bb97f055c6235160584e792",
-      "description": "Build car navigation URLs (Google Maps, Apple Maps, Waze, etc.) via chosen event venues.\n選んだイベント会場を経由地に含むカーナビURLを生成する（6サービス対応）。\n\nGoogle Maps、Apple Maps、Yahoo!カーナビ、Waze、HERE WeGo、MapFanの\nURLを一括生成して返す。"
+      "descriptionHash": "9f1ff841bbc4f90c032ff83acdb276aff66f34ad596cff26fc6e434f0d2a9261",
+      "description": "Build car navigation URLs (Google Maps, Apple Maps, Waze, etc.) via chosen event venues.\nPass the chosen events as event_ids: their stored coordinates become the waypoints of the\nnavigation URLs and of joino_route_url, in the same order. Each service carries only up to its\nown waypoint limit (waypoi",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"search_route_events\" is 844 chars, far longer than this server's median (102). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:search_route_events",
+        "snippet": "Find events along a driving route in Japan, or around a single place when destination is omitted. With origin and destination: events along the route, with car …"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"build_navigation_url\" is 652 chars, far longer than this server's median (102). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:build_navigation_url",
+        "snippet": "Build car navigation URLs (Google Maps, Apple Maps, Waze, etc.) via chosen event venues. Pass the chosen events as event_ids: their stored coordinates become th…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_route_events · Private data: build_navigation_url · Public sink: build_navigation_url.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: search_route_events · Private data: build_navigation_url · Public sink: build_navigation_url"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_events\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_events",
+        "snippet": "before: \"Search events in Japan by keyword, prefecture, category and date range.\nイベントを検索する。キーワード、都道府県、カテゴリ、日付範囲で絞り込み可能。\" → after: \"Search events in Japan by keyword, prefecture, city, category and date range.\nA date search returns events whose period overlaps the date; an event with a `caution`\nmay not be held on that day, so check its official_url/source_url before saying it is on.\nイベントを検索する。キーワード、都道府県、市区町村、カテゴリ、日付範囲で絞り込み可能。\n日\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_nearby_events\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_nearby_events",
+        "snippet": "before: \"Search events near a coordinate in Japan.\n指定座標の周辺イベントを検索する（PostGIS使用）。\" → after: \"Search events near a coordinate in Japan. Use this when you already have coordinates;\nfor a place name, address or station use search_route_events without destination.\n指定座標の周辺イベントを検索する（PostGIS使用）。座標が分かっているとき用。\n地名・住所・駅名で探すときは search_route_events を destination なしで使う。\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_route_events\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_route_events",
+        "snippet": "before: \"Find events along a driving route in Japan, with car navigation URLs.\nドライブルート沿いのイベントを検索し、Google Mapsカーナビ付きで返す。\n\n出発地→目的地のルート沿いを等間隔でスキャンし、周辺イベントを収集する。\n結果にはイベント一覧と、選んだイベントを経由地に含むカーナビURLが含まれる。\" → after: \"Find events along a driving route in Japan, or around a single place when destination is omitted.\nWith origin and destination: events along the route, with car navigation URLs (mode \"route\").\nWith origin only: events within radius_km of origin (mode \"nearby\"); origin may be a place name,\naddress, st\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"build_navigation_url\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:build_navigation_url",
+        "snippet": "before: \"Build car navigation URLs (Google Maps, Apple Maps, Waze, etc.) via chosen event venues.\n選んだイベント会場を経由地に含むカーナビURLを生成する（6サービス対応）。\n\nGoogle Maps、Apple Maps、Yahoo!カーナビ、Waze、HERE WeGo、MapFanの\nURLを一括生成して返す。\" → after: \"Build car navigation URLs (Google Maps, Apple Maps, Waze, etc.) via chosen event venues.\nPass the chosen events as event_ids: their stored coordinates become the waypoints of the\nnavigation URLs and of joino_route_url, in the same order. Each service carries only up to its\nown waypoint limit (waypoi\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 42,
+  "scoreBreakdown": {
+    "tool-poisoning": 38,
+    "toxic-flow": 20
+  },
   "errors": []
 }

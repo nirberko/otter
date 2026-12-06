@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://bookmarks.mobayilo.com/mcp"
+  },
+  "scannedAt": "2026-12-06T13:44:22.188Z",
+  "durationMs": 355,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_bookmarks",
+      "descriptionHash": "d404ec4e911e7307d63c3ad2d0260bf73272955d6a53f3885a9392a5431ffa85",
+      "description": "List saved bookmarks (links with a title, description, category and tags), newest first. Filter by category slug and page with limit/offset; `total` says how many match. Use search_bookmarks to find bookmarks by words, and list_categories for the category slugs."
+    },
+    {
+      "name": "search_bookmarks",
+      "descriptionHash": "2f375a860a466bcffc86cfb5aa530cdd702a5c320393cffa5174a446e4621bab",
+      "description": "Find saved bookmarks whose title or description contains the text `q`, newest first. Matching is a case-insensitive substring match in any language (`D1`, `café`, `東京`); it is not fuzzy and does not rank. Narrow by category slug; page with limit/offset."
+    },
+    {
+      "name": "get_bookmark",
+      "descriptionHash": "e425a000bc8da9d37e8b1b45a0a2898fef0289c113a613eda5b276ead651f9ca",
+      "description": "Get one saved bookmark by its numeric `id` or by its `slug` (give one of them). The slug is the stable OKF concept id of a bookmark and appears in its public URL. Returns 404 not_found when there is no such bookmark.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "list_categories",
+      "descriptionHash": "5a1eac3dd25d13f21895a397689714308a3481b942f47b86ba8abfdcd64098e2",
+      "description": "List every category (id, name, slug) with the number of bookmarks in each, sorted by name. Use the slugs to filter list_bookmarks and search_bookmarks, and as `categorySlug` when you save or update a bookmark."
+    },
+    {
+      "name": "export_okf",
+      "descriptionHash": "d1e200523128abdbc7091faf003a0a0805c705e0b9d7bc8d0c237a75c079f90c",
+      "description": "Export every bookmark as an Open Knowledge Format (OKF v0.1) bundle: one markdown file with YAML frontmatter per bookmark, a folder per category, index.md files and log.md. The REST route returns a zip file; other interfaces return the files as JSON.",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "save_bookmark",
+      "descriptionHash": "f28264d49c648c79d43557f2dc5e1deacdc768e1d11eedd563be5575fff9951b",
+      "description": "Save a link. Only `url` (absolute http or https) is required. A missing title and description are read from the page (or a metadata service for YouTube and social links); a missing category is picked by AI when configured, else `other`. Enrichment failures never block the save; `enrichment.notes` sa",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "update_bookmark",
+      "descriptionHash": "d241d9dc09334b49295d19484c8d03cda7ac4fb9166044b9aa92296715468a3c",
+      "description": "Change a bookmark's title, description or category (send at least one). A missing field keeps its value; `description: null` clears it. Changing the category also sets the tags to the new category slug. The URL and slug never change. Needs owner auth.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "delete_bookmark",
+      "descriptionHash": "b487dc773687b5528a4072dbc13e3bdb1117c4209fea5f232009db9680f9f045",
+      "description": "Delete one bookmark by its numeric id, for good. There is no undo; check the bookmark with get_bookmark first when unsure. Returns 404 not_found when it does not exist. Needs owner auth.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "create_category",
+      "descriptionHash": "bac8709232d454a9553afe8ebe4880eca01f12b2bbc2b457f4267ebce38ee5a6",
+      "description": "Create a category with a display `name` (1 to 100 characters) and a URL `slug` (1 to 50 characters of a-z, 0-9 and -). Both must be unused: a clash returns 409 conflict. Needs owner auth."
+    },
+    {
+      "name": "update_category",
+      "descriptionHash": "0c6162bc67afd816a9e13aded9be2ba8487bb63be3099aff457d1e892b625758",
+      "description": "Rename a category: set its display `name` and URL `slug` (send both). Another category with the same name or slug returns 409 conflict. Bookmarks stay in the category. Needs owner auth.",
+      "labels": [
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_bookmark, save_bookmark · Private data: export_okf · Public sink: save_bookmark, update_bookmark, update_category · Destructive: export_okf, delete_bookmark.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_bookmark, save_bookmark · Private data: export_okf · Public sink: save_bookmark, update_bookmark, update_category · Destructive: export_okf, delete_bookmark"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

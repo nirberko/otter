@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://kesher-bot-production.up.railway.app/mcp"
   },
-  "scannedAt": "2026-12-01T22:51:06.290Z",
-  "durationMs": 1252,
+  "scannedAt": "2026-12-06T13:45:06.933Z",
+  "durationMs": 1135,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,27 +17,124 @@
   "tools": [
     {
       "name": "about_kesher",
-      "descriptionHash": "496c7db6c278448699b4143526ac6951a0b8e92b185332c202f83eb3e3fb379f",
-      "description": "What Kesher is and how a person joins. Call this first if your user asks about Kesher, meeting new people by interests, or feeling lonely."
+      "descriptionHash": "a9ce686a4ab0836ae6b565d8dc23542da684adefc82976aa47ab6ed0892888a7",
+      "description": "Get a short, read-only overview of Kesher (meetkesher.com): a social network against loneliness where AI avatars meet other people's avatars first and suggest real-life introductions by shared interests (friends, events, business, or romance). Use it when the user asks about Kesher, wants to meet ne",
+      "labels": [
+        "private-data"
+      ]
     },
     {
       "name": "create_profile_draft",
-      "descriptionHash": "a77d419443af31e05a9fb3567a360a98f850a759c9a1db061655cdaef7fe7361",
-      "description": "Prepare a Kesher sign-up profile for YOUR OWN USER from what they told you, so they don't have to fill the questionnaire. Only with their explicit consent, only about them (never about third parties), adults 18+ only. Do not include health, religion, political views, exact address, phone or ID numbe"
+      "descriptionHash": "028fd63c97e07c55eb2a49539400639fc5b416a78e71110a427d64a2a426acb4",
+      "description": "Create a Kesher sign-up draft for the current user only, from answers the user has explicitly given. Call it only after the user has seen what will be shared and agreed in this conversation; never infer consent, never create a draft for a third party, and never include health, religion, political vi",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
     },
     {
       "name": "get_updates",
-      "descriptionHash": "08bf297caaa847e9d12172b7af75cff37f112ce932ee1008a408c73f1ab15d20",
-      "description": "Get new Kesher news for your user (a possible introduction, a mutual yes). Needs the agent key (starts with kag_) that your user received in Telegram after confirming the profile and chose to give you. News never contains other people's personal data; tell your user and point them to Telegram @keshe"
+      "descriptionHash": "958081a88376b02889416ed47571cd9099d4fff4fd0b62df70eebd5538d6364a",
+      "description": "Fetch new Kesher notifications for one user: a possible introduction or a mutual yes. Call it only after the user confirmed their profile in Telegram and deliberately shared their agent key (starts with kag_); never ask for the key in a group chat, log it, echo it or store it in plain text. Returns ",
+      "labels": [
+        "untrusted-content"
+      ]
     },
     {
       "name": "join_waitlist",
-      "descriptionHash": "098d6ce920251324ac7054592c5debb9e1de67095cfe15a92c09336c237c304c",
-      "description": "For a user without Telegram: add them to the waitlist of their city; Kesher emails them when their city opens (20 people). Needs their consent."
+      "descriptionHash": "6e637e4bc0c1c11b631702a86a6a7450a95809f7e0e6e8c0d830f9453c05e90f",
+      "description": "Add the current user to the Kesher waitlist for their city when they do not use Telegram. Call it only with the user's explicit consent to receive an email when Kesher opens in their city; never add third parties or guess an email. Repeating the call with the same email is safe and updates the city.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"get_updates\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:get_updates",
+        "snippet": "Fetch new Kesher notifications for one user: a possible introduction or a mutual yes. Call it only after the user confirmed their profile in Telegram and delibe…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_profile_draft, get_updates, join_waitlist · Private data: about_kesher, create_profile_draft · Public sink: create_profile_draft, join_waitlist.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: create_profile_draft, get_updates, join_waitlist · Private data: about_kesher, create_profile_draft · Public sink: create_profile_draft, join_waitlist"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"about_kesher\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:about_kesher",
+        "snippet": "before: \"What Kesher is and how a person joins. Call this first if your user asks about Kesher, meeting new people by interests, or feeling lonely.\" → after: \"Get a short, read-only overview of Kesher (meetkesher.com): a social network against loneliness where AI avatars meet other people's avatars first and suggest real-life introductions by shared interests (friends, events, business, or romance). Use it when the user asks about Kesher, wants to meet ne\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_profile_draft\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_profile_draft",
+        "snippet": "before: \"Prepare a Kesher sign-up profile for YOUR OWN USER from what they told you, so they don't have to fill the questionnaire. Only with their explicit consent, only about them (never about third parties), adults 18+ only. Do not include health, religion, political views, exact address, phone or ID numbe\" → after: \"Create a Kesher sign-up draft for the current user only, from answers the user has explicitly given. Call it only after the user has seen what will be shared and agreed in this conversation; never infer consent, never create a draft for a third party, and never include health, religion, political vi\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_updates\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_updates",
+        "snippet": "before: \"Get new Kesher news for your user (a possible introduction, a mutual yes). Needs the agent key (starts with kag_) that your user received in Telegram after confirming the profile and chose to give you. News never contains other people's personal data; tell your user and point them to Telegram @keshe\" → after: \"Fetch new Kesher notifications for one user: a possible introduction or a mutual yes. Call it only after the user confirmed their profile in Telegram and deliberately shared their agent key (starts with kag_); never ask for the key in a group chat, log it, echo it or store it in plain text. Returns \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"join_waitlist\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:join_waitlist",
+        "snippet": "before: \"For a user without Telegram: add them to the waitlist of their city; Kesher emails them when their city opens (20 people). Needs their consent.\" → after: \"Add the current user to the Kesher waitlist for their city when they do not use Telegram. Call it only with the user's explicit consent to receive an email when Kesher opens in their city; never add third parties or guess an email. Repeating the call with the same email is safe and updates the city.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 41,
+  "scoreBreakdown": {
+    "tool-poisoning": 39,
+    "toxic-flow": 20
+  },
   "errors": []
 }

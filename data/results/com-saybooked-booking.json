@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://saybooked.com/mcp"
+  },
+  "scannedAt": "2026-12-06T14:10:28.646Z",
+  "durationMs": 960,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_calendars",
+      "descriptionHash": "7f2f87bf023eda19e67ce70628d3e9d7750fc4353a9ee213cc4b2ddfd812a889",
+      "description": "Lists the calendars connected to this account, each with its id, owner email, time zone and booking rules. Includes one sandbox calendar for testing. Reads this account's own records and changes nothing.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_availability",
+      "descriptionHash": "51ee6de9424af209f1c78d0154890f309d0e28467ae89a11607c6d37c4ab8eee",
+      "description": "Returns the free appointment slots of one calendar between two times, in the calendar owner's time zone, with a short summary in words and the current date there. Reads the owner's busy times from Google Calendar without event details. Changes nothing."
+    },
+    {
+      "name": "create_booking",
+      "descriptionHash": "2653e213209a93e75143b77f0387367bb78d802e36bab64326a8ca45edc51cc5",
+      "description": "Books an appointment in a connected calendar after checking again that the time is free. Creates an event in the owner's Google Calendar, reads it back, and returns a six-digit confirmation code and a sentence to say to the caller. When a guest email is given, Google sends that person a calendar inv",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "reschedule_booking",
+      "descriptionHash": "34ba2d57c1c3430284b90e751deae7bccff1a12bf42cba2ce0d67e92a41e30d5",
+      "description": "Moves an existing booking to a new start time if that time is free, keeping its length. Changes the event in the owner's Google Calendar and, when the guest has an email, Google sends them the update. The old time is released.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "cancel_booking",
+      "descriptionHash": "832499ac53fd9992bb06b3a02c29d5cc79d9b481bd3109ac53b217f01141c0fa",
+      "description": "Cancels a booking and deletes its event from the owner's Google Calendar. When the guest has an email, Google sends them the cancellation. This cannot be undone; book again to restore it.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_booking",
+      "descriptionHash": "120842db5bdc928f49d32c91463d7a3f3ca7c2df8b6ea0d68be3309a7ed382bf",
+      "description": "Returns one booking with its status and times. Checks the owner's Google Calendar first, so a change the owner made by hand is shown. Updates only this account's own record of the booking.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "list_bookings",
+      "descriptionHash": "171090b68b0bf756e3fef17e76fd26005d78759222c784cc832373b6c3f98af0",
+      "description": "Lists the bookings made through this account, optionally for one calendar, a period, a status, a confirmation code or the caller's phone number. Reads this account's own records and changes nothing.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "check_call",
+      "descriptionHash": "cc02b42927d89c638f42687cc73973e3322ba2764560b65401d7d5b3d01ff4f1",
+      "description": "Says what one phone call really did, from the requests that reached this account: whether an appointment was booked, whether it was read back from the calendar, and every attempt that failed. Use it after a call to check what the agent told the caller. Reads this account's own records and changes no",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "create_connect_link",
+      "descriptionHash": "d31a9e5f49419240d587a2543446b22b62fef000be08faf9e995acc48281fa63",
+      "description": "Creates a one-time link that a calendar owner opens to connect their Google Calendar to this account. Returns the link to send to them. Nothing is connected until the owner opens the link and agrees on Google's screen.",
+      "labels": [
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"list_bookings\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:list_bookings",
+        "snippet": "calendar_id, date_from, date_to, status, limit, code, phone"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_calendars · Private data: list_calendars, get_booking, list_bookings, check_call · Public sink: list_calendars, create_booking, reschedule_booking, cancel_booking, create_connect_link.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: list_calendars · Private data: list_calendars, get_booking, list_bookings, check_call · Public sink: list_calendars, create_booking, reschedule_booking, cancel_booking, create_connect_link"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 72,
+  "scoreBreakdown": {
+    "schema-smell": 8,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

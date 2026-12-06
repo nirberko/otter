@@ -6,10 +6,10 @@
   },
   "target": {
     "kind": "url",
-    "ref": "https://booking-backend-kappa-drab.vercel.app/api/mcp"
+    "ref": "https://booking.psychologwroclaw.org/api/mcp"
   },
-  "scannedAt": "2026-11-28T13:16:33.114Z",
-  "durationMs": 1920,
+  "scannedAt": "2026-12-06T13:50:06.677Z",
+  "durationMs": 2497,
   "layers": {
     "metadata": true,
     "static": false
@@ -27,17 +27,17 @@
     },
     {
       "name": "request_client_consent",
-      "descriptionHash": "f0224e716546223cb0269112c66f521c1f5a8d93bbe9b1980e5492ae891e683f",
-      "description": "Sends a confirmation email to the client with the exact proposed online consultation details, booking rules and privacy notice. The client must open the link, review the details and personally confirm consent. This tool does not reserve a slot or initiate payment. Collect no clinical history.",
+      "descriptionHash": "a33adbcd2551891444bd34100dd49b6759659154d037e032486db331f9661467",
+      "description": "Sends a confirmation email in the client's explicitly selected interface language, independently of consultation language. Require a stable requestId and reuse it for retries; use a new requestId only for a new or changed appointment. The client opens the branded consent page, reviews the details, r",
       "labels": [
-        "untrusted-content",
+        "private-data",
         "public-sink"
       ]
     },
     {
       "name": "create_checkout_session",
-      "descriptionHash": "b9d5012a1b8fe8ed3ecc10620217d314332618f77165cf23be577233b5fd2a93",
-      "description": "Creates a temporary booking hold and Stripe Checkout session; it does NOT confirm an appointment. Invoke only after request_client_consent has sent the client an email, the client has opened the confirmation page, reviewed the exact booking details, rules and privacy notice, and personally confirmed",
+      "descriptionHash": "fe3522612bc6c6617b2dce4c65411505f15b2c289b43281a02a621ec9c559431",
+      "description": "Creates a temporary booking hold and Stripe Checkout session; it does NOT confirm an appointment. Invoke only after the client has opened the consent email link, reviewed the exact details, rules and privacy notice, and personally confirmed. Pass the non-secret consentRequestId returned by request_c",
       "labels": [
         "private-data",
         "public-sink"
@@ -45,16 +45,50 @@
     },
     {
       "name": "get_agent_booking_status",
-      "descriptionHash": "10859303f14479d0c757490b5dcc363135da544ec49f86d1f456fc687d991d84",
-      "description": "Operational status check. The backend may perform idempotent fulfilment when Stripe confirms payment but webhook delivery is delayed; that can create the appointment Calendar event and send booking notifications. Returns only booking status and appointment date/time, not client contact details, paym",
+      "descriptionHash": "80fcb3d3908cf1ca76fd0c834231b0e394a7ab443eb726ac5d3fb2ff5053c320",
+      "description": "Operational status check. The backend may perform idempotent fulfilment when Stripe confirms payment but webhook delivery is delayed; that can create the appointment Calendar event and send booking notifications. Returns booking/payment state, amount and currency, refund state when applicable, the l",
       "labels": [
         "untrusted-content",
         "private-data",
         "public-sink"
       ]
+    },
+    {
+      "name": "request_booking_change",
+      "descriptionHash": "013933711e1aac64cefb7f4c9dd69a1b8be28c4a0014a433fb0f70d42321bad3",
+      "description": "Side-effecting request: sends separate request emails to the client and therapist and creates a pending change request. The client must personally confirm by email. Cancellation with at least 24 hours notice is eligible for a full refund. Between 2 and 24 hours before the appointment, the client can",
+      "labels": [
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"request_client_consent\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:request_client_consent",
+        "snippet": "Sends a confirmation email in the client's explicitly selected interface language, independently of consultation language. Require a stable requestId and reuse …"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"create_checkout_session\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:create_checkout_session",
+        "snippet": "Creates a temporary booking hold and Stripe Checkout session; it does NOT confirm an appointment. Invoke only after the client has opened the consent email link…"
+      },
+      "confidence": 0.65
+    },
     {
       "id": "MCP-TOOL-POISON-003",
       "severity": "high",
@@ -72,18 +106,57 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: request_client_consent, get_agent_booking_status · Private data: create_checkout_session, get_agent_booking_status · Public sink: request_client_consent, create_checkout_session, get_agent_booking_status.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_agent_booking_status · Private data: request_client_consent, create_checkout_session, get_agent_booking_status, request_booking_change · Public sink: request_client_consent, create_checkout_session, get_agent_booking_status, request_booking_change · Destructive: request_booking_change.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: request_client_consent, get_agent_booking_status · Private data: create_checkout_session, get_agent_booking_status · Public sink: request_client_consent, create_checkout_session, get_agent_booking_status"
+        "snippet": "Untrusted content: get_agent_booking_status · Private data: request_client_consent, create_checkout_session, get_agent_booking_status, request_booking_change · Public sink: request_client_consent, create_checkout_session, get_agent_booking_status, request_booking_change · Destructive: request_booking_change"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"request_client_consent\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:request_client_consent",
+        "snippet": "before: \"Sends a confirmation email to the client with the exact proposed online consultation details, booking rules and privacy notice. The client must open the link, review the details and personally confirm consent. This tool does not reserve a slot or initiate payment. Collect no clinical history.\" → after: \"Sends a confirmation email in the client's explicitly selected interface language, independently of consultation language. Require a stable requestId and reuse it for retries; use a new requestId only for a new or changed appointment. The client opens the branded consent page, reviews the details, r\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_checkout_session\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_checkout_session",
+        "snippet": "before: \"Creates a temporary booking hold and Stripe Checkout session; it does NOT confirm an appointment. Invoke only after request_client_consent has sent the client an email, the client has opened the confirmation page, reviewed the exact booking details, rules and privacy notice, and personally confirmed\" → after: \"Creates a temporary booking hold and Stripe Checkout session; it does NOT confirm an appointment. Invoke only after the client has opened the consent email link, reviewed the exact details, rules and privacy notice, and personally confirmed. Pass the non-secret consentRequestId returned by request_c\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_agent_booking_status\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_agent_booking_status",
+        "snippet": "before: \"Operational status check. The backend may perform idempotent fulfilment when Stripe confirms payment but webhook delivery is delayed; that can create the appointment Calendar event and send booking notifications. Returns only booking status and appointment date/time, not client contact details, paym\" → after: \"Operational status check. The backend may perform idempotent fulfilment when Stripe confirms payment but webhook delivery is delayed; that can create the appointment Calendar event and send booking notifications. Returns booking/payment state, amount and currency, refund state when applicable, the l\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 60,
+  "score": 40,
   "scoreBreakdown": {
-    "tool-poisoning": 20,
+    "tool-poisoning": 40,
     "toxic-flow": 20
   },
   "errors": []

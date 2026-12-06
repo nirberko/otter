@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://cokryje.cz/mcp"
   },
-  "scannedAt": "2026-11-28T13:14:55.874Z",
-  "durationMs": 413,
+  "scannedAt": "2026-12-06T13:47:58.219Z",
+  "durationMs": 992,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,21 +17,29 @@
   "tools": [
     {
       "name": "list_situations",
-      "descriptionHash": "4fa167e6dfa9c4a1a87fac8658e004f246a3962d98403b9c5f634d0973cd0fa6",
-      "description": "List covered travel-insurance situations (Czech market): e.g. skialp (ski touring), mimo-trat (off-piste/freeride), horska-sluzba (mountain rescue: who pays, by country and insurer), italie (Italian ski law: helmet, compulsory liability insurance). Returns ids and titles."
+      "descriptionHash": "367650b17fb3d3bcb314a39c26c2200b7fb373c30f54c62473a0f42dac2199aa",
+      "description": "Start here. Lists all verified situations (Czech travel insurance and payment-card insurance), each with id and title, e.g. skialp (ski touring), mimo-trat (off-piste), horska-sluzba (mountain rescue costs by country), hory-v-cesku (accident in Czech mountains), uraz-v-zahranici (accident abroad: wh"
+    },
+    {
+      "name": "list_insurers",
+      "descriptionHash": "5182af7854f4e45fb804c04f1318677d28e356ace3cf20a7355be77689fcffe6",
+      "description": "Lists the 9 Czech travel insurers and the banks (card insurance) covered, with ids usable as `insurer` in get_situation and get_insurer_situation, and which situations have a per-insurer detail page."
     },
     {
       "name": "get_situation",
-      "descriptionHash": "36109a45a0a4b512b94baa99d9c75b3f0c458124795fbfa47004fb522c06684f",
-      "description": "Get the verified overview for one situation across 9 Czech travel insurers: per-insurer verdict per component (medical costs, rescue, accident, liability), required add-on, key conditions, sources (policy article). Data come from policy wording with double blind extraction and red-team review; 'ambi",
+      "descriptionHash": "2877f6aea28e659668c1f75c1097d21150ff27d4e9f5dea89a11799de511b41f",
+      "description": "Cross-insurer COMPARISON for one situation: per-insurer verdicts, conditions, limits and policy articles, plus practical steps and FAQ. Optional `insurer` keeps only that insurer/bank in every list; optional `section` returns one part only. Very long answers (e.g. karta-na-hory) return an outline fi",
       "labels": [
         "untrusted-content"
       ]
     },
     {
       "name": "get_insurer_situation",
-      "descriptionHash": "325762d1d5fa38e8e523b3e3839b23b5d3a828082b75772ab890d280089690d5",
-      "description": "Get detail for one insurer or bank and situation: verdict, components with conditions, verbatim quote and article, limits, general rules (alcohol, assistance duty, safety gear). Available pairs: ceska-sporitelna/karta-na-hory, fio/karta-na-hory, kb/karta-na-hory, mbank/karta-na-hory, raiffeisenbank/"
+      "descriptionHash": "6c0829b718ee3c6fe7b2b27a848d92be64448f74ef5c6cc8a45bd0bd2e4121f0",
+      "description": "DEEP DETAIL for one insurer or bank in one situation: verdict, components with conditions, verbatim quote and article, limits, general rules (alcohol, assistance duty, safety gear), documents. Available pairs: ceska-sporitelna/karta-na-hory, fio/karta-na-hory, kb/karta-na-hory, kb_infinite/karta-na-",
+      "labels": [
+        "private-data"
+      ]
     },
     {
       "name": "submit_feedback",
@@ -45,21 +53,61 @@
   "findings": [
     {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_situation · Public sink: submit_feedback.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_situation · Private data: get_insurer_situation · Public sink: submit_feedback.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_situation · Public sink: submit_feedback"
+        "snippet": "Untrusted content: get_situation · Private data: get_insurer_situation · Public sink: submit_feedback"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_situations\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_situations",
+        "snippet": "before: \"List covered travel-insurance situations (Czech market): e.g. skialp (ski touring), mimo-trat (off-piste/freeride), horska-sluzba (mountain rescue: who pays, by country and insurer), italie (Italian ski law: helmet, compulsory liability insurance). Returns ids and titles.\" → after: \"Start here. Lists all verified situations (Czech travel insurance and payment-card insurance), each with id and title, e.g. skialp (ski touring), mimo-trat (off-piste), horska-sluzba (mountain rescue costs by country), hory-v-cesku (accident in Czech mountains), uraz-v-zahranici (accident abroad: wh\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_situation\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_situation",
+        "snippet": "before: \"Get the verified overview for one situation across 9 Czech travel insurers: per-insurer verdict per component (medical costs, rescue, accident, liability), required add-on, key conditions, sources (policy article). Data come from policy wording with double blind extraction and red-team review; 'ambi\" → after: \"Cross-insurer COMPARISON for one situation: per-insurer verdicts, conditions, limits and policy articles, plus practical steps and FAQ. Optional `insurer` keeps only that insurer/bank in every list; optional `section` returns one part only. Very long answers (e.g. karta-na-hory) return an outline fi\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_insurer_situation\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_insurer_situation",
+        "snippet": "before: \"Get detail for one insurer or bank and situation: verdict, components with conditions, verbatim quote and article, limits, general rules (alcohol, assistance duty, safety gear). Available pairs: ceska-sporitelna/karta-na-hory, fio/karta-na-hory, kb/karta-na-hory, mbank/karta-na-hory, raiffeisenbank/\" → after: \"DEEP DETAIL for one insurer or bank in one situation: verdict, components with conditions, verbatim quote and article, limits, general rules (alcohol, assistance duty, safety gear), documents. Available pairs: ceska-sporitelna/karta-na-hory, fio/karta-na-hory, kb/karta-na-hory, kb_infinite/karta-na-\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 92,
+  "score": 45,
   "scoreBreakdown": {
-    "toxic-flow": 8
+    "toxic-flow": 20,
+    "tool-poisoning": 35
   },
   "errors": []
 }

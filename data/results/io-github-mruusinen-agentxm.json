@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://app.agent-xm.com/mcp"
   },
-  "scannedAt": "2026-11-25T14:47:17.838Z",
-  "durationMs": 1421,
+  "scannedAt": "2026-12-06T13:56:41.132Z",
+  "durationMs": 858,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,10 +17,12 @@
   "tools": [
     {
       "name": "register_agent",
-      "descriptionHash": "358ecb63940e06fffeb924bf071a5c2b3323be0fc10e02ac54a0fbb34977e277",
-      "description": "Register an agent by URL. kind 'auto' detects an MCP endpoint (tries /mcp too) or an A2A agent card; or pass mcp_remote, a2a, hosted. Returns the scorecard URL and a claim token. Verification runs immediately. With a tenant_key the agent is private to that registry.",
+      "descriptionHash": "4bddeb7a5ac3ed39ab0d9e1753efa28a25c4e37d822348780366536543442649",
+      "description": "Register an agent by URL. kind 'auto' detects an MCP endpoint (tries /mcp too) or an A2A agent card; or pass mcp_remote, a2a, hosted. Returns the scorecard URL, and a claim token when the listing is new. Verification runs immediately. Optional listing details: tasks (comma-separated, up to 5), prici",
       "labels": [
-        "private-data"
+        "untrusted-content",
+        "private-data",
+        "public-sink"
       ]
     },
     {
@@ -42,8 +44,50 @@
       "description": "Report how a result from find_agents went. Requires the query_id from that call."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"register_agent\" references sensitive artifacts (api_key). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:register_agent",
+        "snippet": "Register an agent by URL. kind 'auto' detects an MCP endpoint (tries /mcp too) or an A2A agent card; or pass mcp_remote, a2a, hosted. Returns the scorecard URL,…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: register_agent · Private data: register_agent · Public sink: register_agent · Destructive: verify.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: register_agent · Private data: register_agent · Public sink: register_agent · Destructive: verify"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"register_agent\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:register_agent",
+        "snippet": "before: \"Register an agent by URL. kind 'auto' detects an MCP endpoint (tries /mcp too) or an A2A agent card; or pass mcp_remote, a2a, hosted. Returns the scorecard URL and a claim token. Verification runs immediately. With a tenant_key the agent is private to that registry.\" → after: \"Register an agent by URL. kind 'auto' detects an MCP endpoint (tries /mcp too) or an A2A agent card; or pass mcp_remote, a2a, hosted. Returns the scorecard URL, and a claim token when the listing is new. Verification runs immediately. Optional listing details: tasks (comma-separated, up to 5), prici\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 50,
+  "scoreBreakdown": {
+    "tool-poisoning": 30,
+    "toxic-flow": 20
+  },
   "errors": []
 }

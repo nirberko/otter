@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://neuroparts.ai/mcp"
+  },
+  "scannedAt": "2026-12-06T14:03:14.819Z",
+  "durationMs": 669,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "find_manufacturers",
+      "descriptionHash": "f6c9d05f44560b32b7e34b768737caca13604dadf7af48626cc726451e751f70",
+      "description": "Manufacturers on NeuroParts that price parts here, with their processes and materials. Filter by process (e.g. SLS, MJF, FDM, CNC, sheet metal) and material. Call this first, then price the part at one or more of them with price_part."
+    },
+    {
+      "name": "list_offer",
+      "descriptionHash": "b2e6a35574e12e30be9d342e007993778a49b43745fc789ab0a5f332cbf1a770",
+      "description": "The processes, materials, post processes, largest part sizes and lead time options this manufacturer offers, the currency of its prices and how to reach it. Call it after find_manufacturers and before price_part, to get valid process and material ids for a manufacturer.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "create_upload_slot",
+      "descriptionHash": "dd398227eeace1979866d86c3e9f3f223006504c754329c45c2dfa95cdb1c1fd",
+      "description": "A one-time link to upload a 3D file (STL, 3MF, STEP or IGES, up to 40 MB) for pricing, valid for 2 hours. Upload with an HTTP PUT of the raw file, for example: curl -X PUT -H \"Content-Type: application/octet-stream\" --data-binary @part.step \"<upload_url>\". Then pass file_id to price_part. If you can",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "price_part",
+      "descriptionHash": "57ea0be2106f9af1b7f0d43702515058d5e6078f4b3c6d1613bc1964f48ca0e9",
+      "description": "Prices one part with this manufacturer's own pricing rules, for one or more process / material / quantity options. Give the part as file_id (from create_upload_slot, or from an earlier price_part), file_url (a public https link to an STL, 3MF, STEP or IGES file; Google Drive and Dropbox share links ",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "request_quote",
+      "descriptionHash": "4454372f470286e30d11549460625875c98f8f3f0f3c8b7a906e8dc44d5c2db4",
+      "description": "Sends the parts to this manufacturer as a quote request. NeuroParts first emails the customer a link to confirm: the request reaches the manufacturer only after the owner of the email address opens it and presses Send. Then their team checks it and sends the quote by email; nothing is ordered or pai",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"request_quote\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:request_quote",
+        "snippet": "Sends the parts to this manufacturer as a quote request. NeuroParts first emails the customer a link to confirm: the request reaches the manufacturer only after…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_offer, create_upload_slot, request_quote · Private data: create_upload_slot, price_part · Public sink: list_offer, create_upload_slot, price_part, request_quote · Destructive: create_upload_slot.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: list_offer, create_upload_slot, request_quote · Private data: create_upload_slot, price_part · Public sink: list_offer, create_upload_slot, price_part, request_quote · Destructive: create_upload_slot"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}
