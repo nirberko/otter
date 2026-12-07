@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.mdataaccess.com/mcp/"
   },
-  "scannedAt": "2026-11-27T14:11:44.214Z",
-  "durationMs": 1422,
+  "scannedAt": "2026-12-07T15:52:01.875Z",
+  "durationMs": 1381,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,64 +17,162 @@
   "tools": [
     {
       "name": "read_webpage",
-      "descriptionHash": "4e78306949a35d06ba7d72750a493943359d03a20154e87639142cc58a181c29",
-      "description": "Prepare a paid request to read clean text from a known public webpage URL.",
+      "descriptionHash": "8a4d5a2e478befb0f0268644a42f63ed375647cb1bfc8592dec9712d901b2f03",
+      "description": "Read a known public HTML URL; not a web search. Result text comes with source and retrieval metadata.",
       "labels": [
         "untrusted-content"
       ]
     },
     {
       "name": "enrich_company",
-      "descriptionHash": "cace83ec577274c1780d76312bfe3ba08c2cac8d37610a30446adb2f2004b342",
-      "description": "Prepare a paid company enrichment request when a company name or domain is known."
+      "descriptionHash": "48e559936f7e4e2d72d97b2b10489cdb49969b94250f0f4e4b8c5e50a2d84dd1",
+      "description": "Enrich a known company. Supply its name or website/domain; prefer the domain when names are ambiguous."
     },
     {
       "name": "enrich_person",
-      "descriptionHash": "d0f1412a23c83be0d9dcb53ce217ae4def37c5fd7533b2c9c798af32a5c6c7fb",
-      "description": "Prepare a paid person enrichment request when an email, LinkedIn URL, or name is known.",
+      "descriptionHash": "f476aa85f1156d2c3b822ce5dfef6835352262445bd4dade7c8fd65c3efba570",
+      "description": "Enrich a known person. Email, public LinkedIn URL or full name is required; company helps narrow a name.",
       "labels": [
         "public-sink"
       ]
     },
     {
       "name": "search_people",
-      "descriptionHash": "31bb61c0cd7ab98f4151e6191460e45509009fb1d9fbe470eab33555116714b6",
-      "description": "Prepare a paid PDL SQL person-search request. Exactly one profile is returned by the API."
+      "descriptionHash": "68cc99d1cf52944414c664c369bed646c1e1a9b7f1d7c5571a8c947be12c2815",
+      "description": "Find up to one person matching a PDL SQL query against person, not a natural-language search."
     },
     {
       "name": "search_companies",
-      "descriptionHash": "e63a07b84d7cbda408c4f20ebcb1dca13b09c6692ec950885cdde91b4a5f982d",
-      "description": "Prepare a paid PDL SQL company-search request. Exactly one company is returned by the API."
+      "descriptionHash": "3b6b5dbda8c22be2011dec5529fe9acc459b6b75fe4c137caaaf1f94b18bc8dc",
+      "description": "Find one company by primary-location country and/or industry. Example: Switzerland + software. Or pass SQL alone."
     },
     {
       "name": "find_decision_maker",
-      "descriptionHash": "216d2bba31e27e39ef8240716684e58bbb5eb447d048c2a487c47add8d60f0ec",
-      "description": "Prepare a paid request for one senior decision-maker at a known company and function."
+      "descriptionHash": "f5e7f1e62c70570c521a720deb12eaf64caf4191b60e3c093d94bf1aee8578bc",
+      "description": "Find one senior contact from company name and job role (e.g. finance); returns the provider record.",
+      "labels": [
+        "private-data"
+      ]
     },
     {
       "name": "find_lead",
-      "descriptionHash": "e0c44d00b4505a9722871ee07bc1d9e22ef121d25c6ac248b77a52ed9bdc65cd",
-      "description": "Prepare a paid request for one compact sales-ready lead at a known company and function."
+      "descriptionHash": "fbe6ad597a7e3076b730ac2371bfc5778e853a8fa0a8155021a50a12160869a7",
+      "description": "Find compact prospect fields from company name and job role (e.g. finance), not a full person record.",
+      "labels": [
+        "private-data"
+      ]
     }
   ],
   "findings": [
     {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: read_webpage · Public sink: enrich_person.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: read_webpage · Private data: find_decision_maker, find_lead · Public sink: enrich_person.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: read_webpage · Public sink: enrich_person"
+        "snippet": "Untrusted content: read_webpage · Private data: find_decision_maker, find_lead · Public sink: enrich_person"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"read_webpage\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:read_webpage",
+        "snippet": "before: \"Prepare a paid request to read clean text from a known public webpage URL.\" → after: \"Read a known public HTML URL; not a web search. Result text comes with source and retrieval metadata.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"enrich_company\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:enrich_company",
+        "snippet": "before: \"Prepare a paid company enrichment request when a company name or domain is known.\" → after: \"Enrich a known company. Supply its name or website/domain; prefer the domain when names are ambiguous.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"enrich_person\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:enrich_person",
+        "snippet": "before: \"Prepare a paid person enrichment request when an email, LinkedIn URL, or name is known.\" → after: \"Enrich a known person. Email, public LinkedIn URL or full name is required; company helps narrow a name.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_people\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_people",
+        "snippet": "before: \"Prepare a paid PDL SQL person-search request. Exactly one profile is returned by the API.\" → after: \"Find up to one person matching a PDL SQL query against person, not a natural-language search.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_companies\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_companies",
+        "snippet": "before: \"Prepare a paid PDL SQL company-search request. Exactly one company is returned by the API.\" → after: \"Find one company by primary-location country and/or industry. Example: Switzerland + software. Or pass SQL alone.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"find_decision_maker\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:find_decision_maker",
+        "snippet": "before: \"Prepare a paid request for one senior decision-maker at a known company and function.\" → after: \"Find one senior contact from company name and job role (e.g. finance); returns the provider record.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"find_lead\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:find_lead",
+        "snippet": "before: \"Prepare a paid request for one compact sales-ready lead at a known company and function.\" → after: \"Find compact prospect fields from company name and job role (e.g. finance), not a full person record.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 92,
+  "score": 39,
   "scoreBreakdown": {
-    "toxic-flow": 8
+    "toxic-flow": 20,
+    "tool-poisoning": 41
   },
   "errors": []
 }

@@ -8,19 +8,92 @@
     "kind": "url",
     "ref": "https://sonar-mcp.sonar-mcp-remote.workers.dev/mcp"
   },
-  "scannedAt": "2026-12-04T05:43:55.103Z",
-  "durationMs": 328,
+  "scannedAt": "2026-12-07T15:59:36.751Z",
+  "durationMs": 701,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: "
+      "name": "company_lookup",
+      "descriptionHash": "fa5a2e2ba759b4198178ab8f38bdbd2940b0ccd7761016627246defbc3725c9d",
+      "description": "Check a national company register: does this company exist, is it\n        registered, is it active, is it in good standing?\n\n        Use this first for any \"is X a real / registered / active company\"\n        question; it is the cheapest call. One live search of the official\n        register, about a",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "company_officers",
+      "descriptionHash": "5eafb9ec088995c26d0cdb0e44cdeb967ede19dea4d4d916a4198a8a4aaa431d",
+      "description": "List a company's officers (directors, secretaries, board members)\n        from its national register, current and former, with appointment and\n        resignation dates where the register publishes them.\n\n        Needs the registration number (get it from company_lookup). For\n        officers togeth"
+    },
+    {
+      "name": "kyb_findings",
+      "descriptionHash": "77216401e00f1620505f03f3471bbaacaf1974c8453dc3dd235efbdb54d31fbd",
+      "description": "Screen a company for KYB risk: sanctions and PEP matches,\n        offshore-leak records, regulatory records, beneficial owners and\n        adverse media, plus the company register's answer (registry_match,\n        good standing). Structured findings, each naming the kind of source;\n        no AI-wri",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "kyb_run_submit",
+      "descriptionHash": "c7ed1c47058d4c20029fb35419ec2447d78843205c63433d9f7ab35525fe080a",
+      "description": "Order a full written KYB due-diligence report (async). Use ONLY\n        when the user asks for a full or written report. Charges EUR 6.00\n        per call to your SONAR balance (a new account's first call is free).\n        For a quick check use\n        company_lookup (EUR 0.01) or kyb_findings (EUR ",
+      "labels": [
+        "untrusted-content",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "adverse_media",
+      "descriptionHash": "a70a2d25b90ee04a16f0403be42dbe4c4436833d1a1acb2b32c86addef154138",
+      "description": "Screen a company for negative news, complaints and bad reviews\n        only (10-year news lookback, complaint and review sites).\n\n        No register, sanctions or PEP screening: kyb_findings covers those\n        and adverse media at the same price, so prefer it unless the user\n        wants news an"
+    },
+    {
+      "name": "check_report_status",
+      "descriptionHash": "a7b97f22dd5872fc6fa8380976f6f3f0b88d84699a1d2d5306b84367e7410927",
+      "description": "Poll the status of an async report submitted via kyb_run_submit.\n\n        Returns a compact summary of the report when status='completed'.\n        Reports usually complete in about 2 minutes, up to about 4. Free (no charge).\n\n        Args:\n            run_id: The run_id returned by kyb_run_submit\n  "
+    },
+    {
+      "name": "account_balance",
+      "descriptionHash": "00899d063ed8b0cce68940e508208c00fc130d8d57482bcbc423a0314a4a1ed4",
+      "description": "Check the prepaid balance, the free trial call and the free\n        company lookups left, and this month's calls. Free (no charge).\n\n        Call it before a batch of paid calls to know whether they will be\n        free, paid or refused (402). Prices: company_lookup and\n        company_officers EUR "
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"company_officers\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:company_officers",
+        "snippet": "List a company's officers (directors, secretaries, board members) from its national register, current and former, with appointment and resignation dates where t…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: kyb_findings, kyb_run_submit · Private data: company_lookup, kyb_findings · Public sink: kyb_run_submit · Destructive: kyb_run_submit.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: kyb_findings, kyb_run_submit · Private data: company_lookup, kyb_findings · Public sink: kyb_run_submit · Destructive: kyb_run_submit"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
 }

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://www.lifestory.my/api/mcp"
   },
-  "scannedAt": "2026-11-27T14:16:19.773Z",
-  "durationMs": 606,
+  "scannedAt": "2026-12-07T15:58:48.863Z",
+  "durationMs": 1086,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "ucp_products_list",
-      "descriptionHash": "5fd6819c4d5e88cae429c19238e3a0f2fe21cba3e040b7ee4cd681b1e0ea02e8",
-      "description": "List available LifeStory AI products with IDs and prices. Start here to learn what can be ordered (currently one product: a growing-up AI video from 3–10 photos of one person)."
+      "descriptionHash": "6b038548a5bff210e34efce071142da41c6739b688aa6b29aeee593a20e6263a",
+      "description": "List available LifeStory AI products with IDs and prices. Start here to learn what can be ordered (currently one product: a growing-up AI video from 3–32 photos of one person)."
     },
     {
       "name": "ucp_products_get",
@@ -56,8 +56,24 @@
       "description": "After delivery (requires orderStatus PAID and generation COMPLETED): regenerates ONE segment (0-based, matching the storyboard transition order) and reassembles the final video. Other segments keep their stored output. 3 free redos per order; the generation returns to PROCESSING - poll ucp_order_sta"
     },
     {
+      "name": "ucp_order_recaption",
+      "descriptionHash": "4133ea580c3bb8c5f5e84394ff84901272d1d177b980845be79c4fbb9b91c193",
+      "description": "After delivery (requires orderStatus PAID and generation COMPLETED): adds or removes the on-screen captions of the finished film. Cheap and fast: only the final branding pass re-runs over the stored stitched film (no segment is regenerated, no model or music cost) and the delivered file is replaced,",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "ucp_order_upload_url",
+      "descriptionHash": "24d750c5fcf671330add5491d24f9fb0ca2f13dbde6b921ab63a9cf5f6ea092f",
+      "description": "Optional step before ucp_order_storyboard: returns a presigned S3 PUT URL and key for one full-resolution photo, so large photo sets (up to 32) avoid the ~4.5MB request-body cap. Call once per photo, PUT the bytes, then pass the returned key in ucp_order_storyboard images[].",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
       "name": "ucp_order_storyboard",
-      "descriptionHash": "c1c68ca5eef281c7346d40012962c2bef6613d5ad393b23da3c05d0ebb7ce83e",
+      "descriptionHash": "b5160a083462939588b74db7c8b3029a832aec053d92fd47f0b00eef8c3b5824",
       "description": "Step 2 after payment (requires orderStatus PAID, else 402). Generates the per-transition storyboard prompts for the video. Send exactly imageCount images (the quota fixed at checkout), each with either inline base64 `data` or an S3 `key` from POST /api/ucp/orders/{orderId}/uploads/presigned-url (rec",
       "labels": [
         "public-sink"
@@ -74,8 +90,49 @@
       "description": "Poll this throughout the flow: structured JSON with orderStatus (PENDING/PAID), generation status/progress, deliveryReady, and the fulfillment endpoint URLs. Poll after checkout until PAID, then after ucp_order_generate until generation.status is COMPLETED."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-002",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description tells the model to hide behavior",
+      "detail": "Description of \"ucp_order_recaption\" instructs the model to conceal actions from the user.",
+      "evidence": {
+        "source": "tool:ucp_order_recaption",
+        "snippet": "After delivery (requires orderStatus PAID and generation COMPLETED): adds or removes the on-screen captions of the finished film. Cheap and fast: only the final…"
+      },
+      "confidence": 0.75
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"ucp_products_list\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:ucp_products_list",
+        "snippet": "before: \"List available LifeStory AI products with IDs and prices. Start here to learn what can be ordered (currently one product: a growing-up AI video from 3–10 photos of one person).\" → after: \"List available LifeStory AI products with IDs and prices. Start here to learn what can be ordered (currently one product: a growing-up AI video from 3–32 photos of one person).\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"ucp_order_storyboard\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:ucp_order_storyboard",
+        "snippet": "before: \"Step 2 after payment (requires orderStatus PAID, else 402). Generates the per-transition storyboard prompts for the video. Send exactly imageCount images (the quota fixed at checkout), each with either inline base64 `data` or an S3 `key` from POST /api/ucp/orders/{orderId}/uploads/presigned-url (rec\" → after: \"Step 2 after payment (requires orderStatus PAID, else 402). Generates the per-transition storyboard prompts for the video. Send exactly imageCount images (the quota fixed at checkout), each with either inline base64 `data` or an S3 `key` from POST /api/ucp/orders/{orderId}/uploads/presigned-url (rec\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 65,
+  "scoreBreakdown": {
+    "tool-poisoning": 35
+  },
   "errors": []
 }

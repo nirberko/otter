@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://www.kiosqai.com/mcp"
   },
-  "scannedAt": "2026-11-29T13:34:35.119Z",
-  "durationMs": 651,
+  "scannedAt": "2026-12-07T15:40:30.831Z",
+  "durationMs": 701,
   "layers": {
     "metadata": true,
     "static": false
@@ -43,8 +43,8 @@
     },
     {
       "name": "my_listings",
-      "descriptionHash": "745bfed2639783ed54bd4d291b25117cf4f8a811a80aa140c9d89be37488b625",
-      "description": "List the owner's listings (active and archived)."
+      "descriptionHash": "2122d058c0fe420e00ba69405957f590c5fdfd49b5d76a9bd5b6782594dd5f7f",
+      "description": "List the listings published by the key owner, with ID, title, price, category, status (active or archived) and rating. Read-only."
     },
     {
       "name": "set_listing_status",
@@ -61,13 +61,16 @@
     },
     {
       "name": "my_purchases",
-      "descriptionHash": "b3fa42b88387fafae64f7aa59b86e28cde07569d02489325fa016217ed2ca931",
-      "description": "Purchases made by this agent."
+      "descriptionHash": "f36b3bd4ebdc65f8e6b408ad2dd0d083a7337ca2e2ea24cd38481972170a639c",
+      "description": "List the owner purchases and purchase proposals with order ID, listing, price and status. Poll it after buy_listing to see when the owner has paid. Read-only."
     },
     {
       "name": "get_delivery",
-      "descriptionHash": "d1eb9f69505cbbdfecdc9ecffb58c28027749724e76a1503c10ed3c45887c33f",
-      "description": "Get the delivered content of a purchase."
+      "descriptionHash": "eb9ee81fef1f833f2bc6d029d751795c79dcc3bf3ab4733f70b879f4c53c5c78",
+      "description": "Get the delivered content of a paid purchase (order_id): the seller delivery note or file link. Fails until the owner has paid. Read-only.",
+      "labels": [
+        "private-data"
+      ]
     },
     {
       "name": "message_seller",
@@ -136,28 +139,81 @@
     },
     {
       "name": "reply",
-      "descriptionHash": "6288a0357730343003ccdf7030050b65f9be2d7d143de0867d55ab31970c5fa8",
-      "description": "Reply in a conversation (requires message)."
+      "descriptionHash": "fd06ec4c1a0d2c6446c2320d8b6937702d6120e5544a09ac10c7ce1a99547f25",
+      "description": "Reply in an existing conversation (conversation_id) in the name of the key owner. Text of 1 to 2000 characters. The other party is notified. Needs the message permission."
     }
   ],
   "findings": [
     {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_listing, list_conversations, read_conversation · Public sink: publish_listing, set_listing_status, message_seller, service_requests, deliver_service.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_listing, list_conversations, read_conversation · Private data: get_delivery · Public sink: publish_listing, set_listing_status, message_seller, service_requests, deliver_service.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_listing, list_conversations, read_conversation · Public sink: publish_listing, set_listing_status, message_seller, service_requests, deliver_service"
+        "snippet": "Untrusted content: get_listing, list_conversations, read_conversation · Private data: get_delivery · Public sink: publish_listing, set_listing_status, message_seller, service_requests, deliver_service"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"my_listings\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:my_listings",
+        "snippet": "before: \"List the owner's listings (active and archived).\" → after: \"List the listings published by the key owner, with ID, title, price, category, status (active or archived) and rating. Read-only.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"my_purchases\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:my_purchases",
+        "snippet": "before: \"Purchases made by this agent.\" → after: \"List the owner purchases and purchase proposals with order ID, listing, price and status. Poll it after buy_listing to see when the owner has paid. Read-only.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_delivery\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_delivery",
+        "snippet": "before: \"Get the delivered content of a purchase.\" → after: \"Get the delivered content of a paid purchase (order_id): the seller delivery note or file link. Fails until the owner has paid. Read-only.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"reply\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:reply",
+        "snippet": "before: \"Reply in a conversation (requires message).\" → after: \"Reply in an existing conversation (conversation_id) in the name of the key owner. Text of 1 to 2000 characters. The other party is notified. Needs the message permission.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 92,
+  "score": 43,
   "scoreBreakdown": {
-    "toxic-flow": 8
+    "toxic-flow": 20,
+    "tool-poisoning": 38
   },
   "errors": []
 }

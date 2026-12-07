@@ -8,19 +8,102 @@
     "kind": "url",
     "ref": "https://api.sortance.com/mcp"
   },
-  "scannedAt": "2026-11-29T13:36:04.780Z",
-  "durationMs": 218,
+  "scannedAt": "2026-12-07T15:42:51.151Z",
+  "durationMs": 1150,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: {\"error\":{\"code\":\"unauthorized\",\"message\":\"Missing or malformed Authorization header\",\"trace_id\":\"vr_01M8KRA7B2MGX113G83YE60HJP\"}}"
+      "name": "verify_email",
+      "descriptionHash": "2eba93ed453e6883b509d93fef7750c2c1d170155d3d2ce33038e9381c9c1885",
+      "description": "Check whether an email address will deliver. Returns a calibrated bounce_probability with a confidence interval, a verdict (valid / invalid / risky / unknown), a recommendation (send / challenge / hold / drop), the mailbox type, ESP, email_type (business, free, role, disposable, relay or unknown; fr",
+      "labels": [
+        "untrusted-content",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "enrich_contact",
+      "descriptionHash": "42a004fbbc3e17b7a2251cf6f49ae4d2313c91a3f6e8ba5d16ad896f42f8bdeb",
+      "description": "Look up the person and company behind an email address: name, title, seniority, department, LinkedIn, location, and company name, domain, industry, size, country and tech stack. Consumer mailboxes (gmail.com etc.) skip paid lookups. Fields that could not be found are null.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "screen_contact",
+      "descriptionHash": "0c5c6f7aa380616645090fd5a453104c46538da4c287583d223fe6a3b2287279",
+      "description": "Screen a signup's email address and (optionally) the name they gave, once the domain's MX resolves. Returns a typo_suggestion for a mistyped address (gmial.com -> gmail.com, or a local part that is a typo of the name), whether the local part matches the name, whether the address is a placeholder, wh",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "check_email",
+      "descriptionHash": "9020a153f08e69027b49e308fcb11591b6efdc179c4df588cd81617e2ac74490",
+      "description": "Free syntax, MX and disposable-domain check of an email address (no mailbox probe). Returns passes (syntax ok, MX present, not on the disposable block list), disposable, suspected (on the softer signal list), a closed reason / reasons vocabulary (syntax_invalid, ip_blocklisted, address_blocklisted, ",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_policy_context",
+      "descriptionHash": "5d0b70d042177b88ed7f50a09b00293775a1e63ddc0552361dcced45fa567bc8",
+      "description": "Read this first when the user asks to change rules. Returns the rule-writing reference (every field, operator, value vocabulary, the email_type classes, canonical encodings and worked examples), the org's list names, and the policy's active rules. Read-only."
+    },
+    {
+      "name": "check_policy_draft",
+      "descriptionHash": "170fa386de4d7a50fb33c8fc0103b882a1b10522bbaa5a5024dd7461c9af9426",
+      "description": "Validate a policy you wrote and replay it over the org's recent decisions: returns validator errors (fix them and check again), warnings, and how many recent decisions would change. Saves nothing."
+    },
+    {
+      "name": "save_policy_draft",
+      "descriptionHash": "0435b7c329876c8b6d909c2112930fc1cca90b53c7e7608e17f302df698854df",
+      "description": "Save a checked policy as a NEW VERSION without activating it. Returns the version number. The user can review it in the Sortance dashboard (Rules → Policy) or you can activate it with activate_policy_version after the user agrees."
+    },
+    {
+      "name": "activate_policy_version",
+      "descriptionHash": "04c8b41659c4159624d7d5bc5620a26b38f58cf734aefa3b1ebeb2b8862902d6",
+      "description": "Make a saved version live: every check for this org uses it immediately. Only call this after showing the user the rules and getting an explicit yes. To roll back, save the old rules as a new version and activate that."
+    },
+    {
+      "name": "list_blocklist",
+      "descriptionHash": "2c30f174c4cc8c7a67d0b2e24b1720c886efb11582516ea5e04579a6bdf43278",
+      "description": "Show the org's domain, address or IP blocklist/allowlist. Addresses come back masked (j•••@acme.com); Sortance never stores them in full. Read-only."
+    },
+    {
+      "name": "update_blocklist",
+      "descriptionHash": "a836ead9b5e05acb782881c2aed40926500e4c541f6532d56ee6e4a771e77df1",
+      "description": "Add or remove domains, single addresses or IPs/ranges on the org's blocklist or allowlist. Takes effect on every check immediately (no policy version). Adding to one list removes the entry from the other. Up to 1,000 per call. Only call this after the user has asked for the change or confirmed the e",
+      "labels": [
+        "destructive"
+      ]
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: verify_email, check_email · Private data: enrich_contact, screen_contact · Public sink: verify_email, enrich_contact, screen_contact, check_email · Destructive: verify_email, update_blocklist.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: verify_email, check_email · Private data: enrich_contact, screen_contact · Public sink: verify_email, enrich_contact, screen_contact, check_email · Destructive: verify_email, update_blocklist"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
 }

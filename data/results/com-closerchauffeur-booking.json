@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://www.closerchauffeur.com/api/mcp"
+  },
+  "scannedAt": "2026-12-07T15:38:40.902Z",
+  "durationMs": 1044,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_quote",
+      "descriptionHash": "b2aa329726c05a869f28d3166e400d05ee49957b89dbccac1040e60bab93fed2",
+      "description": "Price a private chauffeur trip in or from Vienna with Closer Chauffeur (licensed operator, Mercedes fleet): airport transfers to and from Vienna Airport (VIE), transfers within Vienna, long-distance transfers that start or end in Vienna (e.g. Bratislava, Budapest, Prague, Munich), and hourly hire. O",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "create_booking",
+      "descriptionHash": "3f9e18a255eff411f34ac947880001faa43764af88c3fbc9743c129418d628a9",
+      "description": "Prepare a Closer Chauffeur booking and return a payment link. Call it only after get_quote, once the traveller has chosen a vehicle class, agreed to the price, and given their full name, email and mobile number in the chat. Never invent or guess contact details. The price is calculated again on the ",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "booking_estimate_distance",
+      "descriptionHash": "56ba3f1099c0b42e235fe65041f1a59f029fe88e1354722cf2ffe3b4ffc2b98a",
+      "description": "Low-level step; prefer get_quote for a traveller's price. Estimate route distance (km), duration (seconds), ETA, Zone A eligibility, and whether the pickup is at Vienna Airport (airportPickup). Mirrors /api/calculate-distance."
+    },
+    {
+      "name": "booking_check_availability",
+      "descriptionHash": "4371efee40ff23305bc8b88ae801a73585ea31e805cdce6d540ee76f26f8227c",
+      "description": "Check whether a pickup datetime meets Closer lead-time rules (daytime ≥1h). Night pickups follow calendar settings (blocked until 09:00, or bookable when the night tariff is on)."
+    },
+    {
+      "name": "booking_calculate_price",
+      "descriptionHash": "0206f121b014d552aac1a86ca2f53956e034b8942c9f3962cd0d7c73dc2e619e",
+      "description": "Low-level step; prefer get_quote for a traveller's price. Calculate gross EUR offer price for a Public booking (tariff, calendar surcharges, wait, Zone A). Requires vehicle class; distanceKm unless tourSlug is set. Pass pickupDatetime to apply night/holiday/event rules, and inZoneA and airportPickup"
+    },
+    {
+      "name": "places_autocomplete",
+      "descriptionHash": "00cf920c1bcfd8b7bd040a6a5be3eb8fb1c8491b34127b51819a4139127091ff",
+      "description": "Autocomplete address suggestions for pickup/destination fields. Mirrors /api/places-autocomplete."
+    },
+    {
+      "name": "booking_get_booking_link",
+      "descriptionHash": "56468032cfc980e294d32351b8e4f8cb5559371fbe2a4ccb32b8b62b65ba4b5e",
+      "description": "Build a prefilled Closer booking page link for the traveller. Use it after quoting: hand over the URL, and the traveller reviews the trip, enters contact details and pays on closerchauffeur.com. This call books and charges nothing, and needs no token.",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: booking_get_booking_link · Private data: get_quote, create_booking, booking_get_booking_link · Public sink: create_booking.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: booking_get_booking_link · Private data: get_quote, create_booking, booking_get_booking_link · Public sink: create_booking"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

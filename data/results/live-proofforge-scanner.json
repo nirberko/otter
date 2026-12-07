@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://proofforge.live/mcp"
   },
-  "scannedAt": "2026-11-26T14:18:25.811Z",
-  "durationMs": 785,
+  "scannedAt": "2026-12-07T15:58:37.790Z",
+  "durationMs": 1305,
   "layers": {
     "metadata": true,
     "static": false
@@ -26,21 +26,83 @@
     },
     {
       "name": "get_report",
-      "descriptionHash": "c6ee7210f227d1c699a4ad444e0ecf776c9a8a74051293d4a76479e3bf60da77",
-      "description": "Get grade, score, severity counts, the first bounded finding, coverage and report_url for a scan_id. Also returns unlock.url and one-time tier prices. Scan and report URLs are private capabilities; only show them to the authorized user. No raw target URL, evidence, row contents or paid prompts are r",
+      "descriptionHash": "7be11fdb15dda7572aeb9c9cdf58d3e5f09fb0ea3f26f349244a0a50a44e06a1",
+      "description": "Get grade, score, whole-report severity counts, a page of sanitized findings, pagination, coverage, coverage_guidance and report_url for a scan_id. Repeat with offset=pagination.next_offset until null to retrieve every finding. Pages contain at most 100 findings within a 60 KiB JSON-string-encoded s",
       "labels": [
         "untrusted-content",
         "private-data"
       ]
     },
     {
+      "name": "get_paid_fixes",
+      "descriptionHash": "fa3bb479382a48c76632e9059c6fdc38aa08fc07b12d9632febf86e4281f0d94",
+      "description": "Retrieve exact fixes and the selected builder's prompt for a report only when its private scan capability has an active, confirmed purchase and the owner-authorized scan is complete. The purchase tier is checked against captured orders, including active inherited access; refunds and revocations remo",
+      "labels": [
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
       "name": "explain_finding",
-      "descriptionHash": "2df3cf0644a4ced038ae0b81244656c721486affd934f2dbaafc8901eed97e6e",
-      "description": "Explain the first bounded finding in plain English with a safe verification step relevant to its check type. Requires a scan ID you already hold; it makes no additional target requests. Scan only apps you own or are authorized to test."
+      "descriptionHash": "f4dc975f93eca104a6d943c7d595c4acd6cdae6feec457e68f8db7f0d948310d",
+      "description": "Explain any sanitized finding from get_report in plain English with a safe verification step relevant to its check type. Select its global zero-based finding_index (pagination.offset + array position), including findings beyond the first page; omitting it explains the first finding. Requires a scan "
+    },
+    {
+      "name": "check_deployment_receipt",
+      "descriptionHash": "849977a483c4afa2832739d62ac5f30483bfefc4e235b9498618f88281f135bc",
+      "description": "Check whether an owner-published ProofForge receipt exists for a URL and meets the current 30-day policy: grade B or better, zero Critical, High, or inconclusive findings, and complete coverage. This checks existing public proof only; it does not scan or contact the target.",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: scan_url, get_report, check_deployment_receipt · Private data: scan_url, get_report, get_paid_fixes, check_deployment_receipt · Public sink: get_paid_fixes · Destructive: get_paid_fixes.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: scan_url, get_report, check_deployment_receipt · Private data: scan_url, get_report, get_paid_fixes, check_deployment_receipt · Public sink: get_paid_fixes · Destructive: get_paid_fixes"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_report\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_report",
+        "snippet": "before: \"Get grade, score, severity counts, the first bounded finding, coverage and report_url for a scan_id. Also returns unlock.url and one-time tier prices. Scan and report URLs are private capabilities; only show them to the authorized user. No raw target URL, evidence, row contents or paid prompts are r\" → after: \"Get grade, score, whole-report severity counts, a page of sanitized findings, pagination, coverage, coverage_guidance and report_url for a scan_id. Repeat with offset=pagination.next_offset until null to retrieve every finding. Pages contain at most 100 findings within a 60 KiB JSON-string-encoded s\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"explain_finding\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:explain_finding",
+        "snippet": "before: \"Explain the first bounded finding in plain English with a safe verification step relevant to its check type. Requires a scan ID you already hold; it makes no additional target requests. Scan only apps you own or are authorized to test.\" → after: \"Explain any sanitized finding from get_report in plain English with a safe verification step relevant to its check type. Select its global zero-based finding_index (pagination.offset + array position), including findings beyond the first page; omitting it explains the first finding. Requires a scan \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 50,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 30
+  },
   "errors": []
 }

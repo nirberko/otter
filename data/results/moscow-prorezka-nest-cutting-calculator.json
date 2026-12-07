@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://nest.prorezka.moscow/quote-api/agent/v1/mcp"
+  },
+  "scannedAt": "2026-12-07T15:58:48.290Z",
+  "durationMs": 2772,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_capabilities",
+      "descriptionHash": "ce4a9f9bc6ddbfb58b370f4a7a5d91879597da0f37a31bb091bae027fac0aca2",
+      "description": "Read supported formats, units, limits, workflow and quotation conditions. No emails.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "list_materials",
+      "descriptionHash": "df4dca0efbfe869cb4f69357957411005cbb2495044cdfac17ac415783b6a0d3",
+      "description": "Read current approved material IDs, types, thicknesses, sheet sizes and cutting method. No emails.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "analyze_drawing",
+      "descriptionHash": "bac56f318308d4093303c4c3c8d2671bb797ae1e1a50ca432af3163a1f4a1063",
+      "description": "Upload one base64 DXF (5 MB max) or PDF/AI/EPS/CDR (30 MB max). Returns analysis ID and geometry. Files are sent to PROREZKA; use only with permission. Non-DXF needs manual dimensions for pricing. No emails.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "calculate_quote",
+      "descriptionHash": "6436f9b6ac3616dcbbb5d7552fbaf7ed428bb57c0ff905478c53a90f00a195f3",
+      "description": "Create a preliminary cutting estimate using a valid material ID and analysis ID, or no_drawing=true and manual width/height/cut_length in mm. No email or OTP. Quote expires after at most 10 minutes. Does not submit an order.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "submit_request",
+      "descriptionHash": "9dc0c824220696e39e84883be9fbe9ed5ababfc9f329d428a487df03155006a1",
+      "description": "Send a calculated quote, drawing and customer contacts to the PROREZKA manager. Requires previously granted customer authorization and its reference. No arbitrary recipient. Keep the same idempotency_key when retrying; never automatically resend unknown delivery. This is a request, not a binding ord",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_request_status",
+      "descriptionHash": "d17103aff09e8a4fb5c09127b0a508870c6a88b7ecd2058c0cd9ab57f0b750a3",
+      "description": "Read delivery state using private request ID. sent means SMTP accepted, not inbox delivery. Do not retry unknown delivery automatically.",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"submit_request\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:submit_request",
+        "snippet": "Send a calculated quote, drawing and customer contacts to the PROREZKA manager. Requires previously granted customer authorization and its reference. No arbitra…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_capabilities, list_materials, get_request_status · Private data: analyze_drawing, submit_request, get_request_status · Public sink: analyze_drawing, calculate_quote, submit_request.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_capabilities, list_materials, get_request_status · Private data: analyze_drawing, submit_request, get_request_status · Public sink: analyze_drawing, calculate_quote, submit_request"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

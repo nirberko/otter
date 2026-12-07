@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.emailverifyfast.com/mcp"
   },
-  "scannedAt": "2026-11-29T13:33:41.548Z",
-  "durationMs": 344,
+  "scannedAt": "2026-12-07T15:39:22.242Z",
+  "durationMs": 303,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,33 +17,41 @@
   "tools": [
     {
       "name": "verify_email",
-      "descriptionHash": "3fefcdea2965ea549b480c40f321226700e4327ab584add56815ebb5b3615394",
-      "description": "Check whether a single email address is deliverable using EmailVerifyFast (syntax, domain/MX and SMTP mailbox checks). Uses one verification credit. Waits up to wait_seconds for the result; if it is still running, returns a job_id to pass to get_results.",
+      "descriptionHash": "1a519b3326a0aac716f22e9f7b8799159b6f3081b1bd3c0b2aa85246de140e14",
+      "description": "Check whether a single email address is deliverable (syntax, domain/MX, and SMTP mailbox check). Uses one verification credit and creates a verification job. Does not send email to the address. The check contacts the recipient mail server. Waits up to wait_seconds; if it is still running, returns a ",
       "labels": [
         "untrusted-content",
+        "private-data",
         "public-sink"
       ]
     },
     {
       "name": "verify_list",
-      "descriptionHash": "7c8d14c5a3fe1a434fd31171175663e11c704e9ed26b7a9010d0368223bad701",
-      "description": "Submit up to 500 email addresses as one EmailVerifyFast job (duplicates are removed; uses one credit per unique address). Waits up to wait_seconds; returns results if finished, otherwise a job_id and progress counts to use with get_results. For larger lists, split into batches or upload a CSV at htt",
+      "descriptionHash": "04d58366a1c40a5aa856f3711ca2960232a7b49122cb33eca592184906317163",
+      "description": "Submit up to 500 email addresses as one EmailVerifyFast job. Duplicates are removed. Uses one credit per unique address and does not send email to any of them. Mailbox checks contact recipient mail servers. Waits up to wait_seconds; returns results if finished, otherwise a job_id and progress counts",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_results",
+      "descriptionHash": "3f8730f3b22d3fbe65732613a322badebf50ed8175b9e94b92cf0bd9e5fd6892",
+      "description": "Read progress and results for a job_id returned by verify_email or verify_list. Does not start a new check, spend credits, or send email. Results are paged (50 per page). Filter by status to separate confirmed addresses from ones that need review.",
       "labels": [
         "untrusted-content",
         "public-sink"
       ]
     },
     {
-      "name": "get_results",
-      "descriptionHash": "4b13f2c974e5ef82962811c17990cbdbbdece8f6b6eaf3b31b7a71d9f4108ddb",
-      "description": "Fetch progress and results for a job_id returned by verify_email or verify_list. Results are paged (50 per page); optionally filter by status."
-    },
-    {
       "name": "check_credits",
-      "descriptionHash": "898c7e98b09c2a0b476b1998ee32a76abca7dc1e83c3e9177533f390cd6e5179",
-      "description": "Confirm the EmailVerifyFast API key works and summarise recent usage (lists and addresses submitted). The EVF API does not yet expose an exact remaining-credit balance; free accounts include 100 checks once, and the dashboard shows the exact balance.",
+      "descriptionHash": "733dfee0bbcbbeb8893121d7f1c22f0f6f1ac865927e1a92a451b6bd4eba4636",
+      "description": "Confirm the EmailVerifyFast API key works and summarise recent usage (lists and addresses submitted). Does not verify addresses, spend credits, or send email. The EVF API does not yet expose an exact remaining-credit balance; free accounts include 100 checks once, and the dashboard shows the exact b",
       "labels": [
-        "private-data"
+        "untrusted-content",
+        "private-data",
+        "public-sink"
       ]
     }
   ],
@@ -53,18 +61,71 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: verify_email, verify_list · Private data: check_credits · Public sink: verify_email, verify_list.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: verify_email, verify_list, get_results, check_credits · Private data: verify_email, verify_list, check_credits · Public sink: verify_email, verify_list, get_results, check_credits.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: verify_email, verify_list · Private data: check_credits · Public sink: verify_email, verify_list"
+        "snippet": "Untrusted content: verify_email, verify_list, get_results, check_credits · Private data: verify_email, verify_list, check_credits · Public sink: verify_email, verify_list, get_results, check_credits"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"verify_email\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:verify_email",
+        "snippet": "before: \"Check whether a single email address is deliverable using EmailVerifyFast (syntax, domain/MX and SMTP mailbox checks). Uses one verification credit. Waits up to wait_seconds for the result; if it is still running, returns a job_id to pass to get_results.\" → after: \"Check whether a single email address is deliverable (syntax, domain/MX, and SMTP mailbox check). Uses one verification credit and creates a verification job. Does not send email to the address. The check contacts the recipient mail server. Waits up to wait_seconds; if it is still running, returns a \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"verify_list\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:verify_list",
+        "snippet": "before: \"Submit up to 500 email addresses as one EmailVerifyFast job (duplicates are removed; uses one credit per unique address). Waits up to wait_seconds; returns results if finished, otherwise a job_id and progress counts to use with get_results. For larger lists, split into batches or upload a CSV at htt\" → after: \"Submit up to 500 email addresses as one EmailVerifyFast job. Duplicates are removed. Uses one credit per unique address and does not send email to any of them. Mailbox checks contact recipient mail servers. Waits up to wait_seconds; returns results if finished, otherwise a job_id and progress counts\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_results\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_results",
+        "snippet": "before: \"Fetch progress and results for a job_id returned by verify_email or verify_list. Results are paged (50 per page); optionally filter by status.\" → after: \"Read progress and results for a job_id returned by verify_email or verify_list. Does not start a new check, spend credits, or send email. Results are paged (50 per page). Filter by status to separate confirmed addresses from ones that need review.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_credits\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_credits",
+        "snippet": "before: \"Confirm the EmailVerifyFast API key works and summarise recent usage (lists and addresses submitted). The EVF API does not yet expose an exact remaining-credit balance; free accounts include 100 checks once, and the dashboard shows the exact balance.\" → after: \"Confirm the EmailVerifyFast API key works and summarise recent usage (lists and addresses submitted). Does not verify addresses, spend credits, or send email. The EVF API does not yet expose an exact remaining-credit balance; free accounts include 100 checks once, and the dashboard shows the exact b\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 43,
   "scoreBreakdown": {
-    "toxic-flow": 20
+    "toxic-flow": 20,
+    "tool-poisoning": 38
   },
   "errors": []
 }

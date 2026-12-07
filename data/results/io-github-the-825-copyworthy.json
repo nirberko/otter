@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.counselordesk.app/gate/mcp"
   },
-  "scannedAt": "2026-12-03T04:18:21.891Z",
-  "durationMs": 1168,
+  "scannedAt": "2026-12-07T15:56:39.767Z",
+  "durationMs": 1057,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,35 +17,36 @@
   "tools": [
     {
       "name": "check_product_copy",
-      "descriptionHash": "7295569e7a0c5faae2b614584cd4ae07991e6e17df695c893bdc3e8d83e565e6",
-      "description": "Check an ecommerce or marketing draft (a product description, email or social post) against structured product facts you supply, and return the same status and findings as check_output plus an explicit source boundary and evidence basis. Use it when you hold approved fields such as price, size or ma",
+      "descriptionHash": "6989861582854653062926aef733fb1ca738dafd0ea74d3fa56ad70d1007d202",
+      "description": "Gate an ecommerce or marketing draft (product description, email, social post) against approved product fields you supply. Returns a status (ready_for_human_review, needs_review or blocked) with the same findings as check_output plus a source_boundary statement. Each product_facts entry is one field",
       "labels": [
         "untrusted-content",
+        "private-data",
         "public-sink"
       ]
     },
     {
       "name": "check_output",
-      "descriptionHash": "f8c02aadff0c06d15ec52fdd450f593392be5de3b4e28d6c39fd055cd4c6a09e",
-      "description": "Review generated text before a human sees it. Returns a status (ready_for_human_review, needs_review or blocked) and the findings behind it: listed vocabulary, structural tells such as em-dashes, PII-shaped patterns, and claim verdicts against the facts you supply. Use it as the gate on general pros",
+      "descriptionHash": "22a41b83d43dd652f1fb021695b6f06cb2eac88f8f7ae87127f0632431471acc",
+      "description": "Gate generated text before a human sees it: one status (ready_for_human_review, needs_review or blocked) plus findings for listed vocabulary, structural tells such as em-dashes, PII-shaped patterns, and each factual claim. Claims are judged only against facts you supply: source_facts for short lines",
       "labels": [
         "untrusted-content",
-        "destructive"
+        "private-data"
       ]
     },
     {
       "name": "fix_output",
-      "descriptionHash": "4e7f095766e1bcf94e948ded44b08ce0f0e58162a674c93205975b240a62c556",
-      "description": "Rewrite text to clear the findings check_output reports: it removes listed vocabulary and structural tells, then re-scans the patterns. Use it after check_output returns needs_review for pattern findings; to only inspect text without changing it, use check_output, which is cheaper. It does not re-ru",
+      "descriptionHash": "1ab7d99c586d0212aca89869c90ba8b01b585caffebeeb69f8fe76c9030f529b",
+      "description": "Rewrite text so it clears the pattern findings check_output reports: it removes listed vocabulary, em-dashes and other structural tells, changing as little as possible, then re-scans the result. The rewrite comes back in text; it never edits files or sends anything, and your original is untouched. C",
       "labels": [
-        "untrusted-content",
+        "private-data",
         "destructive"
       ]
     },
     {
       "name": "account_balance",
-      "descriptionHash": "ec527795afedae0bea99df7f0206c31f566d83812735c5ec7885610898e624af",
-      "description": "Free and read-only. Returns the credits left on this API key and a top_up_url for adding more. Call it before a long run of billed calls, or after an insufficient_credits error. To price one specific call instead of reading the whole balance, use quote_call.",
+      "descriptionHash": "87b94f7935f11656934f5474a851b50f6d37f56ed5a1139269783838d42c1338",
+      "description": "Returns the credits left on the API key you authenticate with, and a top_up_url a human can open to buy more. Costs no credits. It reports only the current balance: no spend history and no per-tool breakdown. Call it before a long run of billed calls, to decide whether to keep looping, or after an i",
       "labels": [
         "private-data",
         "destructive"
@@ -53,30 +54,109 @@
     },
     {
       "name": "quote_call",
-      "descriptionHash": "29670e7e78ed238519ac3cfa62add624ddf3696b70603b9484e2c308d9af7fbf",
-      "description": "Free and read-only. Validates the input you intend to send to one billed tool and returns the exact credit hold that call would take at your price, whether your balance covers it, and any validation errors, without running the tool. Use it to budget before an expensive call or to lint an input for f",
+      "descriptionHash": "5d0db3f0c934e9b1c89ea36c3c46d84cac755f1ddbda6611b125ee9fc7c4339e",
+      "description": "Prices one billed tool call without running it or spending credits. Validates the input you plan to send against that tool's schema and payload limit, then returns the credit hold a real call would place (a fixed estimate per tool, not sized to your input), whether your balance covers it, and up to ",
       "labels": [
+        "private-data",
         "public-sink"
       ]
     }
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"fix_output\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:fix_output",
+        "snippet": "Rewrite text so it clears the pattern findings check_output reports: it removes listed vocabulary, em-dashes and other structural tells, changing as little as p…"
+      },
+      "confidence": 0.3
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: check_product_copy, check_output, fix_output · Private data: account_balance · Public sink: check_product_copy, quote_call · Destructive: check_output, fix_output, account_balance.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: check_product_copy, check_output · Private data: check_product_copy, check_output, fix_output, account_balance, quote_call · Public sink: check_product_copy, quote_call · Destructive: fix_output, account_balance.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: check_product_copy, check_output, fix_output · Private data: account_balance · Public sink: check_product_copy, quote_call · Destructive: check_output, fix_output, account_balance"
+        "snippet": "Untrusted content: check_product_copy, check_output · Private data: check_product_copy, check_output, fix_output, account_balance, quote_call · Public sink: check_product_copy, quote_call · Destructive: fix_output, account_balance"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_product_copy\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_product_copy",
+        "snippet": "before: \"Check an ecommerce or marketing draft (a product description, email or social post) against structured product facts you supply, and return the same status and findings as check_output plus an explicit source boundary and evidence basis. Use it when you hold approved fields such as price, size or ma\" → after: \"Gate an ecommerce or marketing draft (product description, email, social post) against approved product fields you supply. Returns a status (ready_for_human_review, needs_review or blocked) with the same findings as check_output plus a source_boundary statement. Each product_facts entry is one field\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_output\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_output",
+        "snippet": "before: \"Review generated text before a human sees it. Returns a status (ready_for_human_review, needs_review or blocked) and the findings behind it: listed vocabulary, structural tells such as em-dashes, PII-shaped patterns, and claim verdicts against the facts you supply. Use it as the gate on general pros\" → after: \"Gate generated text before a human sees it: one status (ready_for_human_review, needs_review or blocked) plus findings for listed vocabulary, structural tells such as em-dashes, PII-shaped patterns, and each factual claim. Claims are judged only against facts you supply: source_facts for short lines\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"fix_output\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:fix_output",
+        "snippet": "before: \"Rewrite text to clear the findings check_output reports: it removes listed vocabulary and structural tells, then re-scans the patterns. Use it after check_output returns needs_review for pattern findings; to only inspect text without changing it, use check_output, which is cheaper. It does not re-ru\" → after: \"Rewrite text so it clears the pattern findings check_output reports: it removes listed vocabulary, em-dashes and other structural tells, changing as little as possible, then re-scans the result. The rewrite comes back in text; it never edits files or sends anything, and your original is untouched. C\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"account_balance\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:account_balance",
+        "snippet": "before: \"Free and read-only. Returns the credits left on this API key and a top_up_url for adding more. Call it before a long run of billed calls, or after an insufficient_credits error. To price one specific call instead of reading the whole balance, use quote_call.\" → after: \"Returns the credits left on the API key you authenticate with, and a top_up_url a human can open to buy more. Costs no credits. It reports only the current balance: no spend history and no per-tool breakdown. Call it before a long run of billed calls, to decide whether to keep looping, or after an i\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"quote_call\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:quote_call",
+        "snippet": "before: \"Free and read-only. Validates the input you intend to send to one billed tool and returns the exact credit hold that call would take at your price, whether your balance covers it, and any validation errors, without running the tool. Use it to budget before an expensive call or to lint an input for f\" → after: \"Prices one billed tool call without running it or spending credits. Validates the input you plan to send against that tool's schema and payload limit, then returns the credit hold a real call would place (a fixed estimate per tool, not sized to your input), whether your balance covers it, and up to \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 41,
   "scoreBreakdown": {
+    "tool-poisoning": 39,
     "toxic-flow": 20
   },
   "errors": []
