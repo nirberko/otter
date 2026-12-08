@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://agent.agiq.top/mcp"
+  },
+  "scannedAt": "2026-12-08T15:53:19.214Z",
+  "durationMs": 3428,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_books",
+      "descriptionHash": "dfb22ee9debac482d71ea03a522aa8a56af0cd100e817b090e6187b674ed41e1",
+      "description": "Return the 10-title catalog, simulated stock, and the selling price (the verified list price)."
+    },
+    {
+      "name": "get_book",
+      "descriptionHash": "c4e772bc85605447ea204a3ec70096e85d270756865d6ac2a070ead44a5b9c29",
+      "description": "Return one catalog record by ISBN-13 or by rank.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "search_books",
+      "descriptionHash": "fd07e20204c1ab939d85f65cd01aa407cd467b00959ebf07bcf8e5085483d214",
+      "description": "Case-insensitive match on title or author."
+    },
+    {
+      "name": "register_customer",
+      "descriptionHash": "c6b411408e1bb31817dcfa5a26a3232b1ded8476304be2df4f283dd481f35aa5",
+      "description": "Create a customer. Email must contain a name, a domain, and a dot. tax_id is optional and is not checked against a registry.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_customer",
+      "descriptionHash": "73208e7c46dc6f2ade4b863007fd77b5411f73f1ed55c0da9c0784ec624cebed",
+      "description": "Look up a customer by customer_id or email.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "create_cart",
+      "descriptionHash": "25885533a78b37544fb0500738eff734fe642e0aa6ba99477313522739cd7ee5",
+      "description": "Open a cart for a customer. The A2A contextId is stored when the caller omits context_id."
+    },
+    {
+      "name": "add_to_cart",
+      "descriptionHash": "e531d7af49ed8111796721ae91b49617f298fd9684479176f63907208f22ca85",
+      "description": "Add a priced title. A title with a null list price is not for sale. cart_id may be omitted when the A2A contextId already has an open cart."
+    },
+    {
+      "name": "view_cart",
+      "descriptionHash": "79b702dc0f38b528943b6b18b706c6d5e6e276217885fdb64e13aab8a3a1510c",
+      "description": "Return the open cart and line totals."
+    },
+    {
+      "name": "checkout",
+      "descriptionHash": "fea42796c2bb155de1af61db75c1f225a2b4fd2a3603b35e44cf74dea879ed3e",
+      "description": "Turn the cart into an order awaiting sandbox payment. Tax is a simulated 8 percent of the merchandise subtotal. Shipping is a flat 5.00 USD. Neither figure comes from the bestseller list. Simulated stock is reserved."
+    },
+    {
+      "name": "pay",
+      "descriptionHash": "680b3bc3c915e4725760bca5e00246565d951c79e6ca51b6f95558eea265af49",
+      "description": "SANDBOX payment simulator, not a live charge. 4242424242424242 succeeds (Visa). 4000000000000002 declines. The full card number is never stored or returned; only brand and last4. Set STRIPE_SECRET_KEY to send the same call to Stripe test mode instead. A successful sandbox charge creates the invoice ",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "generate_invoice",
+      "descriptionHash": "7bea420dd05f084adfd577fe667ef2732b4b1ef69961672fcc12ef16ba20c3bd",
+      "description": "Build a sequential UBL 2.1 / EN 16931-style XML invoice and a PDF for a paid order. The same invoice is returned if it already exists. Download URLs require an unguessable token.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_order_status",
+      "descriptionHash": "2eeeca2e4a3bb086d3a30e834da601cf4c75ce87ef2fbda94334d450cc370305",
+      "description": "Return the order, payment (last4 and brand only), invoice links, and email status.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "notify_order",
+      "descriptionHash": "425b8abe24fda475d7a7e9d680c3660ccfced7427303055c1eeb04040448e8fd",
+      "description": "Send the order confirmation and the invoice to the customer. If neither Resend nor SMTP is configured, the action still succeeds and the status is exactly \"not_sent: email provider not configured\". Pay already attempts this once.",
+      "labels": [
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"pay\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:pay",
+        "snippet": "SANDBOX payment simulator, not a live charge. 4242424242424242 succeeds (Visa). 4000000000000002 declines. The full card number is never stored or returned; onl…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_customer, get_order_status · Private data: get_book, generate_invoice · Public sink: register_customer, get_customer, pay, get_order_status, notify_order.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_customer, get_order_status · Private data: get_book, generate_invoice · Public sink: register_customer, get_customer, pay, get_order_status, notify_order"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

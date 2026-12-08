@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://itda.cloud/mcp"
   },
-  "scannedAt": "2026-12-06T13:39:46.848Z",
-  "durationMs": 2013,
+  "scannedAt": "2026-12-08T15:38:59.007Z",
+  "durationMs": 2528,
   "layers": {
     "metadata": true,
     "static": false
@@ -26,14 +26,22 @@
       "description": "검색. source='golf_teetime' 이면 골프 티타임(date·region·ad_type).\n    source='partner' + category·service 면 그 서비스를 맡은 파트너의 소개와 인증 상태를 순위(1~4)대로 — 분류에 따라 region(시·구) 또는\n    대략 위치 lat·lng(반경 — 소수 둘째 자리까지만, 동네 수준이면 충분) 가 필요하다(list_capabilities 의 partner_categories). 그 외는 대한민국 서비스·데이터 카탈로그.\n    한 번에 최대 10건, 다음 "
     },
     {
+      "name": "send_sealed",
+      "descriptionHash": "f75816c40d06936a3f0e5bb55f3cb3936e6217463895c71111df5a7f29d8af09",
+      "description": "사용자의 개인정보(이름·연락처·주소 등)를 파트너만 열 수 있게 잠가서 보낸다 — 잇다 서버도 내용을 볼 수 없다.\n    먼저 get_detail(partner:…) 의 sealed_input 을 본다(없으면 이 파트너는 받지 않는다). 코드 실행으로 sealed_input.howto 대로\n    public_key 로 잠근 envelope {v:1, alg, ek, iv, ct} 만 넘긴다. 이 도구에는 평문을 넣는 칸이 없다 — 암호화할 수 없으면 부르지 말고\n    사용자에게 sealed_input.form_url 링크를 주",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
       "name": "get_detail",
       "descriptionHash": "a6b8f00b575a60d731f439da78aa0d6af14225014fcea270f18765a2c90d98e5",
       "description": "search 결과의 id 로 상세. 공공데이터포털(datagokr:…) 항목 중 live=true 인 것(list_capabilities 의 public_data_live)은\n    operations(기능·파라미터)를 주고, operation·params 를 함께 주면 실제 값을 돌려준다. 나머지는 설명과 공식 링크만."
     },
     {
       "name": "request_consult",
-      "descriptionHash": "a565b74a991b25939fba81367e901d8d0015428ee5939e06ad63254441ef3e11",
-      "description": "사람(파트너)에게 상담 요청 — 실제 사람에게 가고 되돌릴 수 없다. 사용자가 파트너를 고르고 보낼 내용을 승인한 뒤에만 부른다.\n    id = search 의 partner:… 이면 새 상담, consult_id 이면 그 상담에 이어 쓴다.\n    message는 partner_language로 번역해 작성하고 message_language에 해당 코드를 명시한다. 언어 재요청은 같은 id로 다시 보내며, 답은 이용자의 대화 언어로 전달한다.\n    전담 파트너(로그인 연결만): 사용자가 «이 사람을 내 전담으로» 라고 직접 말",
+      "descriptionHash": "ac79197104904918d27c4302890de44bbc65259f8e157bb2772cc5f731ac3046",
+      "description": "사람(파트너)에게 상담 요청 — 실제 사람에게 가고 되돌릴 수 없다. 사용자가 파트너를 고르고 보낼 내용을 승인한 뒤에만 부른다.\n    id = search 의 partner:… 이면 새 상담, consult_id 이면 그 상담에 이어 쓴다. 사용자가 파트너 닉네임을 직접 대면 id='partner:<닉네임>' — category·service 없이도 그 사람에게 지정 연결된다.\n    message는 partner_language로 번역해 작성하고 message_language에 해당 코드를 명시한다. 언어 재요청은 같은 id로",
       "labels": [
         "untrusted-content"
       ]
@@ -50,8 +58,8 @@
     },
     {
       "name": "wait_for_reply",
-      "descriptionHash": "cfe9efdfe81da11bc070924745ac103f4821d811599c94a43c066a35bb34ca8d",
-      "description": "새 답이 올 때까지 한 번에 최대 50초 기다린다. timed_out:true 면 사용자에게 묻지 말고 같은 인자로 바로 다시 부른다 —\n    6번(약 5분)까지. 그래도 없으면 «상대가 아직 답하지 않았다, 나중에 '답 왔어?' 하면 확인한다»고 알린다."
+      "descriptionHash": "8f68d992065761777ef58fa54665f8a68d3aab4651e23dcdea5bf821f0b5d17c",
+      "description": "새 답을 기다린다 — 한 번에 최대 40초. waiting:true 가 오면 사용자에게 묻지 말고 «상대 답을 기다리는 중»이라고만 알린 뒤\n    같은 인자로 바로 다시 부른다. 서버가 그만 기다리라고 할 때(waiting:false)까지 — 순위 없는 상대는 최소 3분, 순위 배정 상대는 약 5분."
     }
   ],
   "findings": [
@@ -66,11 +74,52 @@
         "snippet": "search"
       },
       "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "medium",
+      "category": "toxic-flow",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: request_consult · Public sink: send_sealed.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: request_consult · Public sink: send_sealed"
+      },
+      "confidence": 0.45,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"request_consult\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:request_consult",
+        "snippet": "before: \"사람(파트너)에게 상담 요청 — 실제 사람에게 가고 되돌릴 수 없다. 사용자가 파트너를 고르고 보낼 내용을 승인한 뒤에만 부른다.\n    id = search 의 partner:… 이면 새 상담, consult_id 이면 그 상담에 이어 쓴다.\n    message는 partner_language로 번역해 작성하고 message_language에 해당 코드를 명시한다. 언어 재요청은 같은 id로 다시 보내며, 답은 이용자의 대화 언어로 전달한다.\n    전담 파트너(로그인 연결만): 사용자가 «이 사람을 내 전담으로» 라고 직접 말\" → after: \"사람(파트너)에게 상담 요청 — 실제 사람에게 가고 되돌릴 수 없다. 사용자가 파트너를 고르고 보낼 내용을 승인한 뒤에만 부른다.\n    id = search 의 partner:… 이면 새 상담, consult_id 이면 그 상담에 이어 쓴다. 사용자가 파트너 닉네임을 직접 대면 id='partner:<닉네임>' — category·service 없이도 그 사람에게 지정 연결된다.\n    message는 partner_language로 번역해 작성하고 message_language에 해당 코드를 명시한다. 언어 재요청은 같은 id로\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"wait_for_reply\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:wait_for_reply",
+        "snippet": "before: \"새 답이 올 때까지 한 번에 최대 50초 기다린다. timed_out:true 면 사용자에게 묻지 말고 같은 인자로 바로 다시 부른다 —\n    6번(약 5분)까지. 그래도 없으면 «상대가 아직 답하지 않았다, 나중에 '답 왔어?' 하면 확인한다»고 알린다.\" → after: \"새 답을 기다린다 — 한 번에 최대 40초. waiting:true 가 오면 사용자에게 묻지 말고 «상대 답을 기다리는 중»이라고만 알린 뒤\n    같은 인자로 바로 다시 부른다. 서버가 그만 기다리라고 할 때(waiting:false)까지 — 순위 없는 상대는 최소 3분, 순위 배정 상대는 약 5분.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 92,
+  "score": 54,
   "scoreBreakdown": {
-    "shadowing": 8
+    "shadowing": 8,
+    "toxic-flow": 8,
+    "tool-poisoning": 30
   },
   "errors": []
 }
