@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.sim.anlander.com/api/mcp"
+  },
+  "scannedAt": "2026-12-09T18:04:10.106Z",
+  "durationMs": 1258,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_shop_facts",
+      "descriptionHash": "8edd6aa5931186ba783bdcd72384c36a6146d3995eaf0fa3cad945ef4822e301",
+      "description": "Get canonical store facts for anlander SIM: supported currencies (HKD base + USD/EUR quotes), payment/login policy (no login needed via MCP), delivery timing, support contact, and doc URLs.",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "recommend_plans",
+      "descriptionHash": "0104c89b80e66f955b001f690ec0abc0f261b8098b9b212cc26a026a8e0d5742",
+      "description": "Recommend top eSIM plans for a destination (shortlisting up to one best match per plan_kind: daily, total, unlimited) based on trip days and optional max_price_hkd."
+    },
+    {
+      "name": "search_sim_plans",
+      "descriptionHash": "8b1d374d31595c6de25977cb6b5f78c41c7ccb98f47c6a6376d9a2ce2c5d63e2",
+      "description": "Search travel data plans after you know the customer's destination(s) and trip length. Filter by destination slug (e.g. 'japan', 'south-korea', 'europe'), max HKD price, and/or plan_kind. For recommendations, search with esim_only:true and compare plan_kind daily / total / unlimited when each exists"
+    },
+    {
+      "name": "list_destinations",
+      "descriptionHash": "bcbb3a898e0ea69b62324666d709ff94df62f42b8a97a75268b1fba482a608d9",
+      "description": "List destinations (slug, Chinese name, plan count, min HKD). Ask the customer which country/countries they will visit first (multi OK), then use each slug with search_sim_plans."
+    },
+    {
+      "name": "get_sim_plan",
+      "descriptionHash": "23003ba16bbd372fc29b5a16d98ad3574e49beb7e8d5c451138c84004eff189e",
+      "description": "Get one plan by SKU. Returns title, days, data, HKD + indicative USD/EUR prices, local networks, coverage countries and the product page URL.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "create_checkout",
+      "descriptionHash": "ae643189d113135e50709063ff7dc2c073db92fd3987b56299aca6a7cdcf1b7f",
+      "description": "Guest checkout for an eSIM (NO login / NO Google account). Requires only buyer email + SKU. Returns a Stripe Checkout payment_url the BUYER opens (agent never handles card data) plus order_id. After payment (~30s), call get_order_status or get_qr_code with order_id for QR image URL + LPA + ICCID (al",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_order_status",
+      "descriptionHash": "d17aec468323fabd8f46d05a25a54a465056ec0b2023a3dc88a60a15704f92e3",
+      "description": "Check an order by order_id (from create_checkout). Statuses: awaiting_payment, provisioning, ready (QR + LPA + ICCID), payment_failed, failed. Never assume payment succeeded — poll here. Alias: get_qr_code."
+    },
+    {
+      "name": "get_qr_code",
+      "descriptionHash": "09650c01de2e8d1af00c57c11f19ded19c04aecb3579da4fa837a1cd07137ab2",
+      "description": "Alias of get_order_status for AI agents. Pass order_id from create_checkout. When status is ready, returns each eSIM's qr_image_url, lpa (LPA:1$...), and iccid so you can hand them to the buyer directly (also emailed)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_shop_facts, get_sim_plan · Private data: get_shop_facts · Public sink: create_checkout.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_shop_facts, get_sim_plan · Private data: get_shop_facts · Public sink: create_checkout"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

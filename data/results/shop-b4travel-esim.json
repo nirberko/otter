@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.b4travel.shop/api/mcp"
+  },
+  "scannedAt": "2026-12-09T19:01:37.354Z",
+  "durationMs": 1252,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_shop_facts",
+      "descriptionHash": "730cc67fc01e28a02bbcf300461d61ea9f59b59d399cf66e20ac0fac1f5a5eab",
+      "description": "Shop rules for B4travel in the shop's own words: product model, currency (HKD), refund policy, payment/delivery, human vs MCP buy path, and how agents must quote prices/URLs. Call this before recommending or buying.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "list_destinations",
+      "descriptionHash": "9d6b1a53d27af1f25993df94cef646cb79fb76f29d8a92a58887fc8dae7ed6ab",
+      "description": "List all B4travel eSIM destinations (country/region slugs with English names and region). Use a slug as the 'country' argument for search_esim_plans / recommend_plans."
+    },
+    {
+      "name": "search_esim_plans",
+      "descriptionHash": "4a228dc1918bf1c5136577f3f51411388ba6239441574c1126de2ad4becf7c6d",
+      "description": "Search B4travel eSIM travel data plans. Filter by destination country slug (e.g. 'japan', 'south-korea', 'taiwan'), region, and/or max HKD price. Returns plans with sku, data amount, validity days, HKD price and coverage carriers. All prices are HKD (Hong Kong Dollars)."
+    },
+    {
+      "name": "recommend_plans",
+      "descriptionHash": "9e466d56e0647853da970a80026d6862f603e4cf52a819e43b7d660720174dc5",
+      "description": "Recommend up to a few real catalog plans for one destination. Ranks existing SKUs by trip days and usage (light≈0.5 / normal≈1.5 / heavy≈4 GB/day) — never invents prices or URLs. Prefer this for 'what should I buy?'. Prices are HKD."
+    },
+    {
+      "name": "get_esim_plan",
+      "descriptionHash": "c7534a12d0f9c546495457ff3d674404f205bc608ac34df902a677109fe12135",
+      "description": "Get one B4travel eSIM plan by its sku or id. Returns full details: title, data amount, validity days, HKD price, coverage carriers, product URL.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "create_checkout",
+      "descriptionHash": "ccf09ea01e94e2c494c8149bffb8cf4ca8267040daf0fdc0d1f1415a0f37d76c",
+      "description": "Create a secure Stripe payment link for a B4travel eSIM plan. Returns a payment URL the BUYER opens to pay (the agent never handles card details) AND a checkout_session_id (also usable as order_id). After the buyer pays, call get_order_status with that id to fetch status + eSIM activation (QR image ",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_order_status",
+      "descriptionHash": "200f144f6bc92cde36ae8641eb994adfd78c8cef6d9f03451d67ae44ad50895f",
+      "description": "Check an order by checkout_session_id / order_id (from create_checkout). Returns a clear status you MUST relay verbatim — never assume payment succeeded: 'awaiting_payment' (buyer has NOT paid — ask them to open the payment link), 'provisioning' (paid; eSIM still being issued — retry in ~30s; also a",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_qr_code",
+      "descriptionHash": "f3248a4a239c6e44218c7eddff0896a22a87bd62e2e3bbbf95101cd4836275b5",
+      "description": "Alias of get_order_status for AI agents. Pass checkout_session_id (or order_id) from create_checkout. When status is ready, returns each eSIM's qr_image_url, lpa (LPA:1$...), and iccid so you can hand them to the buyer directly (also emailed)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_shop_facts, get_esim_plan, create_checkout, get_order_status · Private data: get_order_status · Public sink: create_checkout, get_order_status.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_shop_facts, get_esim_plan, create_checkout, get_order_status · Private data: get_order_status · Public sink: create_checkout, get_order_status"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

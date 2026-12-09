@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.asn1click.com/mcp"
   },
-  "scannedAt": "2026-12-07T15:38:34.344Z",
-  "durationMs": 1313,
+  "scannedAt": "2026-12-09T18:05:27.576Z",
+  "durationMs": 1461,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "convert",
-      "descriptionHash": "e50c361e766657d8e68efc8b11c6c1974d4537049c96a683d124592406e1d22f",
-      "description": "Converts one V2X / ASN.1 message (CAM, DENM, CPM...) between ASN.1 encodings: UPER (binary, as hex or Base64), JER (JSON) and XER (XML); not for other data or units. Which schemas it accepts: ask list_messages (message types and versions) or list_modules (ASN.1 modules); your own ASN.1 definitions: "
+      "descriptionHash": "b156f164bc1be63b841f2c356a48d36e3644346e566adabe6f87bd8bd9e30a77",
+      "description": "Converts one V2X / ASN.1 message (CAM, DENM, CPM...) between ASN.1 encodings: UPER (binary, as hex or Base64), JER (JSON) and XER (XML); not for other data or units. Which schemas it accepts: ask list_messages (message types and versions) or list_modules (ASN.1 modules); signed in, also the user's o"
     },
     {
       "name": "validate",
@@ -41,8 +41,8 @@
     },
     {
       "name": "list_modules",
-      "descriptionHash": "84d933fea7209b16cb6522ee53674b2a41f94518cc9692423913f85cd37fa904",
-      "description": "Table of the public ASN.1 modules: moduleId (e.g. _cam_v2_3, _cdd_v4_1), the ASN.1 module name and its OID (dotted, e.g. 0.4.0.5.1.103900.2.3), what it is (with the standard) and how many elements (types) it defines. Use a moduleId in element refs (\"_cam_v2_3:CAM\") and in get_element / search_elemen"
+      "descriptionHash": "1665cec28b627866080bab2c481366e4f41ab1fd5dd80db8427b51e743ddd239",
+      "description": "Table of the ASN.1 modules: the public ones and, when the user is signed in, their own (marked \"yours\"): moduleId (e.g. _cam_v2_3, _cdd_v4_1), the ASN.1 module name and its OID (dotted, e.g. 0.4.0.5.1.103900.2.3), what it is (with the standard) and how many elements (types) it defines. Use a moduleI"
     },
     {
       "name": "get_element",
@@ -110,6 +110,41 @@
         "private-data",
         "public-sink"
       ]
+    },
+    {
+      "name": "get_profile",
+      "descriptionHash": "9fcc380e6fc3e384cc6feb2b6cc89f4f354e591bed0c63e5d7a53421fd34d5be",
+      "description": "Who the user is signed in as: email, name, plan, sign-in methods, organization, and the storage their own ASN.1 modules take (bytes, plan limit). Not signed in → says so. Use it when the user asks about their account, or before an upload to check the space left.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "upload_module",
+      "descriptionHash": "90221147270ad86c1400d23f4f25695bda43bf399e29fad1be312e64ced0327a",
+      "description": "Check the user's own ASN.1 module(s) before storing them (stores nothing yet). Not signed in: the first call makes a temporary user and the answer has its number (temporaryUser): pass it as user in every call after that (this tool too), or the modules are not found. content = the full ASN.1 text of ",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "confirm_upload",
+      "descriptionHash": "e7c031fbeb3068371160b35d746ab3120d8d3144a8c70c1fb8d5bad63681c874",
+      "description": "Store the modules checked with upload_module as the user's private modules (not signed in: pass user). Call it only after the user said yes. The answer has each module's ref: the user uses it in element refs, e.g. \"mymodule_v1:MyMessage\", and can rename it in the web tools (Modules).",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "discard_upload",
+      "descriptionHash": "45fb32798292956e1d146597814b84222815bbf7a0f3b408f0eed2fe3287acec",
+      "description": "Drop a module checked with upload_module and not stored yet (module = its ASN.1 module name), or the whole pending upload (no module). Not signed in: pass user.",
+      "labels": [
+        "public-sink",
+        "destructive"
+      ]
     }
   ],
   "findings": [
@@ -118,18 +153,45 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: read, get_element, diagnose, list_messages, list_message_versions · Private data: send_feedback · Public sink: send_feedback · Destructive: read, describe, modify.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: read, get_element, diagnose, list_messages, list_message_versions, get_profile · Private data: send_feedback, confirm_upload · Public sink: send_feedback, get_profile, upload_module, confirm_upload, discard_upload · Destructive: read, describe, modify, discard_upload.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: read, get_element, diagnose, list_messages, list_message_versions · Private data: send_feedback · Public sink: send_feedback · Destructive: read, describe, modify"
+        "snippet": "Untrusted content: read, get_element, diagnose, list_messages, list_message_versions, get_profile · Private data: send_feedback, confirm_upload · Public sink: send_feedback, get_profile, upload_module, confirm_upload, discard_upload · Destructive: read, describe, modify, discard_upload"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"convert\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:convert",
+        "snippet": "before: \"Converts one V2X / ASN.1 message (CAM, DENM, CPM...) between ASN.1 encodings: UPER (binary, as hex or Base64), JER (JSON) and XER (XML); not for other data or units. Which schemas it accepts: ask list_messages (message types and versions) or list_modules (ASN.1 modules); your own ASN.1 definitions: \" → after: \"Converts one V2X / ASN.1 message (CAM, DENM, CPM...) between ASN.1 encodings: UPER (binary, as hex or Base64), JER (JSON) and XER (XML); not for other data or units. Which schemas it accepts: ask list_messages (message types and versions) or list_modules (ASN.1 modules); signed in, also the user's o\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_modules\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_modules",
+        "snippet": "before: \"Table of the public ASN.1 modules: moduleId (e.g. _cam_v2_3, _cdd_v4_1), the ASN.1 module name and its OID (dotted, e.g. 0.4.0.5.1.103900.2.3), what it is (with the standard) and how many elements (types) it defines. Use a moduleId in element refs (\"_cam_v2_3:CAM\") and in get_element / search_elemen\" → after: \"Table of the ASN.1 modules: the public ones and, when the user is signed in, their own (marked \"yours\"): moduleId (e.g. _cam_v2_3, _cdd_v4_1), the ASN.1 module name and its OID (dotted, e.g. 0.4.0.5.1.103900.2.3), what it is (with the standard) and how many elements (types) it defines. Use a moduleI\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 50,
   "scoreBreakdown": {
-    "toxic-flow": 20
+    "toxic-flow": 20,
+    "tool-poisoning": 30
   },
   "errors": []
 }

@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.everymkr.com/mcp"
+  },
+  "scannedAt": "2026-12-09T18:06:39.209Z",
+  "durationMs": 2838,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_blanks",
+      "descriptionHash": "b44f574b7254c9948b3a09804b54df16b1e8cec0efcec28d1c87c081eaa39aec",
+      "description": "Search custom-manufacturable blanks across apparel, drinkware, stickers, prints, books, boxes, CNC, PCBs, and 3D parts, returning canonical_blank_id and floor prices in results[]. For a retail URL use analyze_listing_url; for one blank's zones or variants use get_maker_spec.\nFilters combine with AND",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "get_maker_spec",
+      "descriptionHash": "1c56760bb5c3916b6aa94da79e63618774b20ba51cff30cab1a0362740717d34",
+      "description": "Return the production spec for one canonical_blank_id: zones[] (px, mm, min_dpi, bleed_mm, safe_margin_mm), fabrication_tolerances (for 3D/CNC/PCB/packaging; null on print/POD), accepted_formats, spec_confidence, variants, and active_suppliers. For discovery use search_blanks; for file checks use pr",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "analyze_listing_url",
+      "descriptionHash": "6e512a8ef0404df135351192f9873d07fb553898c11c520b5ee2ad6ba0f17e0f",
+      "description": "Classify a public HTTPS product listing as original_art, generic_pod, or dropship_commodity, match a catalog matched_blank (null below match threshold), and estimate factory cost vs markup in cost_breakdown. For keyword search without a URL, use search_blanks.\ntitle_hint, listed_price_usd, and listi",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "preflight_design",
+      "descriptionHash": "5b2942a3953bdfb4d3b45e73c702b24df908f2a4a146073fa9037a479bae37be",
+      "description": "Check a design or CAD file (PNG/JPG/SVG/PDF/DXF/STEP/STL/OBJ/3MF) against one blank, returning status, diagnostics[], and preflight_id. For pre-dieline boxes use preflight_packaging; for zones use get_maker_spec.\nmethod defaults to the blank's primary method; placement matches get_maker_spec zones[]",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "compare_quotes",
+      "descriptionHash": "e5ca127c4938a2a48a3decc6377aa852b20895177c6728a573a4efff145d7d79",
+      "description": "Rank up to 8 suppliers for a canonical_blank_id by total, ETA, or hub with direct diy_supplier_url links (no checkout) and optional unit_econ_ledger (mkr.unit_econ.v3). For discovery use search_blanks.\nScoped inputs (others ignored): POD variant; 3D/CNC preflight_id overrides volume_cm3+bbox_mm (sol",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "report_spec_issue",
+      "descriptionHash": "99faae15dbf0c8de245f8488a76505abb5197f232cb074bf49d9e67c4de253ab",
+      "description": "File a correction ticket when get_maker_spec or compare_quotes output is wrong (price, MOQ, zone size or tolerance, discontinued variant, broken diy_supplier_url). Not for questions, design help, or quotes that are merely estimates (price_is_estimate=true is expected; re-run compare_quotes with ship",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "preflight_packaging",
+      "descriptionHash": "a27bc92a9132603c4c46b4f97a5e5cbd01a20a9a10e65beefc8b6ee0207610a3",
+      "description": "Engineer a corrugated box from internal_dims_in before dielines exist: outer dims, flat-sheet MSF, McKee BCT vs stack load, Ti-Hi, 2026 DIM/USPS cubic cliffs, UN 4G & PPPA flags. For dielines use preflight_design; for quotes use compare_quotes.\nflute sets outer dims/Ti-Hi/DIM; BCT needs flute+ect_lb"
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"compare_quotes\" stacks urgency/override words (never, ignore). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:compare_quotes",
+        "snippet": "Rank up to 8 suppliers for a canonical_blank_id by total, ETA, or hub with direct diy_supplier_url links (no checkout) and optional unit_econ_ledger (mkr.unit_e…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_blanks, analyze_listing_url, preflight_design · Private data: get_maker_spec, analyze_listing_url, preflight_design, report_spec_issue · Public sink: compare_quotes · Destructive: report_spec_issue.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: search_blanks, analyze_listing_url, preflight_design · Private data: get_maker_spec, analyze_listing_url, preflight_design, report_spec_issue · Public sink: compare_quotes · Destructive: report_spec_issue"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 77,
+  "scoreBreakdown": {
+    "tool-poisoning": 3,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

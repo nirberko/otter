@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://agentnative.dennery.ai/mcp/reference-data"
   },
-  "scannedAt": "2026-12-01T22:49:55.689Z",
-  "durationMs": 1597,
+  "scannedAt": "2026-12-09T18:05:59.219Z",
+  "durationMs": 1008,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "search_discovered_datasets",
-      "descriptionHash": "96ce058826d3eb26d92a5cbd311c4a8c19be7bc8147eaea34b400f33bfae6f2b",
-      "description": "Start here. Free. Searches hosted datasets, live feeds, then the wider catalog. Each hit gives queryable, rows, latest_record_date, checked_at, columns, price (null when no wallet purchase is possible), coverage (partial copies point to the full dataset), route (verified, unverified, failed) and a r",
+      "descriptionHash": "82b13249a02b810a02ead1df0ff5c11c021898ade8d7b7682a7a98f93c00c625",
+      "description": "Start here. Free. Searches hosted datasets, live feeds, then the wider catalog. Each hit gives queryable, rows, latest_record_date, columns, price (null if no wallet), coverage, route (verified, unverified, failed), publisher_type, licence and a ready mcp_call.",
       "labels": [
         "untrusted-content",
         "private-data"
@@ -65,6 +65,34 @@
       ]
     },
     {
+      "name": "get_dataset_changes",
+      "descriptionHash": "f7047420cd6b505539fc42371353e616b6713e274fe70186a8dfe59e3d761974",
+      "description": "Free. Which datasets were loaded or changed since a time or cursor, oldest first: version, loaded_at, rows before and after, rows added and removed (small datasets), column changes. Counts only, no rows. Pass dataset for one dataset. Follow next_cursor to continue or to poll."
+    },
+    {
+      "name": "create_watch",
+      "descriptionHash": "c9bb6542b8c97f5f95c41c8bb53084019fe8cc36f35bd9653d9d9269faeaf01b",
+      "description": "Free. Get a signed webhook when a dataset (dataset_id), series (series_id), /v1/current topic (topic) or the whole change feed (feed: changes) changes. Give exactly one target plus an https webhook_url. Returns watch_id, management_token and secret once; store them.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_watch",
+      "descriptionHash": "7b10d8d1df3fb9e702e38cc9cb51ddf4e37c1bcb9b197eee1f72faa90fe152e8",
+      "description": "Free. Status, last delivery and failures of a watch. Needs the management_token from create_watch."
+    },
+    {
+      "name": "delete_watch",
+      "descriptionHash": "ddc855846921c0793d6414a6a4c2851b97f7e66542c13eba15e55755ddaf52eb",
+      "description": "Free. Removes a watch and its queued deliveries. Needs the management_token.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
       "name": "query_court_cases",
       "descriptionHash": "be2d6be39ff49bda22a57d3de16ef308a9bd4314ca8bcc8c891f317fe7c81073",
       "description": "US Supreme Court and federal appellate cases (CourtListener bulk data) and Caribbean Court of Justice documents: keyword search with snippets, citation graph (cited by, cites, shortest path, counts by year), stated dispositions and time to decision, judges, docket activity. Counts and the court's ow",
@@ -75,21 +103,47 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"create_watch\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:create_watch",
+        "snippet": "Free. Get a signed webhook when a dataset (dataset_id), series (series_id), /v1/current topic (topic) or the whole change feed (feed: changes) changes. Give exa…"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"reference-data\" exposes tools that together enable an exfiltration flow. Untrusted content: search_discovered_datasets · Private data: search_discovered_datasets, query_imported_dataset, recover_dataset_page, query_court_cases · Public sink: recover_dataset_page · Destructive: query_any_dataset.",
+      "detail": "Server \"reference-data\" exposes tools that together enable an exfiltration flow. Untrusted content: search_discovered_datasets, create_watch · Private data: search_discovered_datasets, query_imported_dataset, recover_dataset_page, create_watch, query_court_cases · Public sink: recover_dataset_page, create_watch · Destructive: query_any_dataset, delete_watch.",
       "evidence": {
         "source": "server:reference-data",
-        "snippet": "Untrusted content: search_discovered_datasets · Private data: search_discovered_datasets, query_imported_dataset, recover_dataset_page, query_court_cases · Public sink: recover_dataset_page · Destructive: query_any_dataset"
+        "snippet": "Untrusted content: search_discovered_datasets, create_watch · Private data: search_discovered_datasets, query_imported_dataset, recover_dataset_page, create_watch, query_court_cases · Public sink: recover_dataset_page, create_watch · Destructive: query_any_dataset, delete_watch"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_discovered_datasets\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_discovered_datasets",
+        "snippet": "before: \"Start here. Free. Searches hosted datasets, live feeds, then the wider catalog. Each hit gives queryable, rows, latest_record_date, checked_at, columns, price (null when no wallet purchase is possible), coverage (partial copies point to the full dataset), route (verified, unverified, failed) and a r\" → after: \"Start here. Free. Searches hosted datasets, live feeds, then the wider catalog. Each hit gives queryable, rows, latest_record_date, columns, price (null if no wallet), coverage, route (verified, unverified, failed), publisher_type, licence and a ready mcp_call.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 50,
   "scoreBreakdown": {
+    "tool-poisoning": 30,
     "toxic-flow": 20
   },
   "errors": []

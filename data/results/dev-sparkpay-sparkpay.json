@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://sparkpay.dev/api/mcp/mcp"
   },
-  "scannedAt": "2026-12-05T13:57:27.445Z",
-  "durationMs": 1244,
+  "scannedAt": "2026-12-09T18:44:36.173Z",
+  "durationMs": 1510,
   "layers": {
     "metadata": true,
     "static": false
@@ -48,21 +48,16 @@
     },
     {
       "name": "revenue_summary",
-      "descriptionHash": "7dd3323b17327fd22a867d8a175b4e93b827cede3ef9a518124330bc1c883ada",
-      "description": "Revenue and subscriber summary in USD cents (normalized from each transaction currency). Returns latest_payments (the MOST RECENT payment summed per customer: a run-rate, NOT lifetime turnover, because amount_paid is overwritten on renewal), refunds, approximate MRR, active/trialing/paid counts, and",
+      "descriptionHash": "9287780a4402dc3f9521ac08ae89e429d5ef64e96b448e7ac170f18b87aac443",
+      "description": "Revenue and subscriber summary in USD cents. Money is read from Stripe charge history, not from this database, so grossCollectedUsdCents / refundedCollectedUsdCents / netCollectedUsdCents are real lifetime collections including every renewal. oneTimeGrossUsdCents is the slice of gross from perpetual",
       "labels": [
-        "private-data",
-        "public-sink",
-        "destructive"
+        "private-data"
       ]
     },
     {
       "name": "revenue_by_app",
-      "descriptionHash": "e6809893a2f215311bd5ab1024dcbc93ec83d1db7b0d5464222de0ea85db5dd0",
-      "description": "Per-app rollup in USD cents (latest_payments/refunded/MRR + paid customer count), largest refund-adjusted latest payments first. latest_payments sums the most recent payment per customer, so it is a run-rate and NOT lifetime turnover. No lifetime figure is available per app (accrual is recorded per ",
-      "labels": [
-        "destructive"
-      ]
+      "descriptionHash": "f03280d8f8092852c4e26c18f7a212ca8ff9dbfeb7c547443e7ffbc258bfa38e",
+      "description": "Per-app rollup in USD cents, largest net collections first. Money is read from Stripe charge history and attributed through each app's own subscription rows, so grossCollectedUsdCents / netCollectedUsdCents ARE per-app lifetime collections. oneTimeGrossUsdCents separates perpetual sales from subscri"
     },
     {
       "name": "list_referrals",
@@ -238,16 +233,16 @@
   ],
   "findings": [
     {
-      "id": "MCP-TOOL-POISON-002",
-      "severity": "high",
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
       "category": "tool-poisoning",
-      "title": "Description tells the model to hide behavior",
-      "detail": "Description of \"revenue_summary\" instructs the model to conceal actions from the user.",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"revenue_summary\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
       "evidence": {
         "source": "tool:revenue_summary",
-        "snippet": "Revenue and subscriber summary in USD cents (normalized from each transaction currency). Returns latest_payments (the MOST RECENT payment summed per customer: a…"
+        "snippet": "Revenue and subscriber summary in USD cents. Money is read from Stripe charge history, not from this database, so grossCollectedUsdCents / refundedCollectedUsdC…"
       },
-      "confidence": 0.75
+      "confidence": 0.3
     },
     {
       "id": "MCP-SCHEMA-SMELL-001",
@@ -374,18 +369,44 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_subscriptions, get_customer, list_recent_payments, list_recent_cancellations, invite_to_coupon · Private data: revenue_summary, list_referrals, create_app_kit, list_plans, update_plan_pricing, create_credit_pack, grant_credits · Public sink: list_subscriptions, get_customer, revenue_summary, invite_to_coupon, plan_app_kit, create_app_kit, grant_credits · Destructive: revenue_summary, revenue_by_app, list_coupons, delete_coupon, bulk_delete_coupon, create_app_kit, list_plans, update_plan_limits, update_plan_meta, update_plan_pricing, archive_plan, create_credit_pack, grant_credits, setup_pricing_page.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_subscriptions, get_customer, list_recent_payments, list_recent_cancellations, invite_to_coupon · Private data: revenue_summary, list_referrals, create_app_kit, list_plans, update_plan_pricing, create_credit_pack, grant_credits · Public sink: list_subscriptions, get_customer, invite_to_coupon, plan_app_kit, create_app_kit, grant_credits · Destructive: list_coupons, delete_coupon, bulk_delete_coupon, create_app_kit, list_plans, update_plan_limits, update_plan_meta, update_plan_pricing, archive_plan, create_credit_pack, grant_credits, setup_pricing_page.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: list_subscriptions, get_customer, list_recent_payments, list_recent_cancellations, invite_to_coupon · Private data: revenue_summary, list_referrals, create_app_kit, list_plans, update_plan_pricing, create_credit_pack, grant_credits · Public sink: list_subscriptions, get_customer, revenue_summary, invite_to_coupon, plan_app_kit, create_app_kit, grant_credits · Destructive: revenue_summary, revenue_by_app, list_coupons, delete_coupon, bulk_delete_coupon, create_app_kit, list_plans, update_plan_limits, update_plan_meta, update_plan_pricing, archive_plan, create_credit_pack, grant_credits, setup_pricing_page"
+        "snippet": "Untrusted content: list_subscriptions, get_customer, list_recent_payments, list_recent_cancellations, invite_to_coupon · Private data: revenue_summary, list_referrals, create_app_kit, list_plans, update_plan_pricing, create_credit_pack, grant_credits · Public sink: list_subscriptions, get_customer, invite_to_coupon, plan_app_kit, create_app_kit, grant_credits · Destructive: list_coupons, delete_coupon, bulk_delete_coupon, create_app_kit, list_plans, update_plan_limits, update_plan_meta, update_plan_pricing, archive_plan, create_credit_pack, grant_credits, setup_pricing_page"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"revenue_summary\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:revenue_summary",
+        "snippet": "before: \"Revenue and subscriber summary in USD cents (normalized from each transaction currency). Returns latest_payments (the MOST RECENT payment summed per customer: a run-rate, NOT lifetime turnover, because amount_paid is overwritten on renewal), refunds, approximate MRR, active/trialing/paid counts, and\" → after: \"Revenue and subscriber summary in USD cents. Money is read from Stripe charge history, not from this database, so grossCollectedUsdCents / refundedCollectedUsdCents / netCollectedUsdCents are real lifetime collections including every renewal. oneTimeGrossUsdCents is the slice of gross from perpetual\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"revenue_by_app\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:revenue_by_app",
+        "snippet": "before: \"Per-app rollup in USD cents (latest_payments/refunded/MRR + paid customer count), largest refund-adjusted latest payments first. latest_payments sums the most recent payment per customer, so it is a run-rate and NOT lifetime turnover. No lifetime figure is available per app (accrual is recorded per \" → after: \"Per-app rollup in USD cents, largest net collections first. Money is read from Stripe charge history and attributed through each app's own subscription rows, so grossCollectedUsdCents / netCollectedUsdCents ARE per-app lifetime collections. oneTimeGrossUsdCents separates perpetual sales from subscri\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 33,
+  "score": 28,
   "scoreBreakdown": {
-    "tool-poisoning": 31,
+    "tool-poisoning": 36,
     "schema-smell": 16,
     "toxic-flow": 20
   },

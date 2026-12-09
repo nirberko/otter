@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://cloud-bridge.ru/api/mcp"
   },
-  "scannedAt": "2026-11-23T15:10:33.949Z",
-  "durationMs": 2703,
+  "scannedAt": "2026-12-09T18:32:04.885Z",
+  "durationMs": 3559,
   "layers": {
     "metadata": true,
     "static": false
@@ -139,8 +139,8 @@
     },
     {
       "name": "create_scheduled_sync",
-      "descriptionHash": "61488f3791c6001d84ef58ef67e8962d7a22f007a194496f8c078f3f64126372",
-      "description": "Создать регулярную синхронизацию: каждый запуск — инкрементальный перенос новых/изменённых файлов. `frequency`: once|hourly|daily|weekly|monthly (every_5_min — только Pro); `schedule_time` — 'HH:MM', `schedule_day` — день недели 0-6 (weekly) или число месяца (monthly); `direction`: 'one_way'|'two_wa"
+      "descriptionHash": "81a4bcb52dfb24ccb713af6cb61225bf968a73133c2d8b93416d6e2fb67c9034",
+      "description": "Создать регулярную синхронизацию: каждый запуск — инкрементальный перенос новых/изменённых файлов. `frequency`: once|hourly|daily|weekly|monthly (every_5_min — только Pro); `schedule_time` — 'HH:MM', `schedule_day` — день недели 1-7 (weekly) или число месяца (monthly); `schedule_tz` — IANA-таймзона "
     },
     {
       "name": "update_scheduled_sync",
@@ -184,6 +184,32 @@
         "private-data",
         "destructive"
       ]
+    },
+    {
+      "name": "signup",
+      "descriptionHash": "07beb7d30bba10ad828358ab8b3d4444fa5e6d86d00ad0f0f7faec5ac935b69a",
+      "description": "Регистрация в CloudBridge прямо из AI-клиента — шаг 1. На email придёт код подтверждения; передайте его в verify_signup, чтобы получить API-ключ для настройки клиента. Не нужна, если ключ уже есть.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "verify_signup",
+      "descriptionHash": "a4c0be234baf2e90b8b6519860e855b9933ecbb44ed8874ce72f7eccbc04ce06",
+      "description": "Регистрация — шаг 2: email + код из письма → возвращает API-ключ cb_live_… (показывается ОДИН раз — сохраните и пропишите в клиенте как X-API-Key или Bearer).",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_billing_status",
+      "descriptionHash": "46ec3dcffc6bccc3b2ba4424ca1e0b9078e66ab48b1606fb43a6f262451ae9ba",
+      "description": "Статус платного API-доступа: активен ли, до какой даты, цена за месяц, число ключей. Работает и с истёкшим доступом — вызывайте, когда другие инструменты отвечают «требуется оплата»."
+    },
+    {
+      "name": "create_payment_link",
+      "descriptionHash": "cd272a83654ace131ec0102b660c8e3bc249a9522fd96ae1911a212087c5ef67",
+      "description": "Ссылка на страницу оплаты API-доступа (карта/СБП через платёжный провайдер — оплата в браузере, НЕ через MCP). `months` — 1..12 месяцев. После оплаты доступ включается автоматически — проверьте get_billing_status. Работает и с истёкшим доступом."
     }
   ],
   "findings": [
@@ -212,23 +238,48 @@
       "confidence": 0.65
     },
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"verify_signup\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:verify_signup",
+        "snippet": "Регистрация — шаг 2: email + код из письма → возвращает API-ключ cb_live_… (показывается ОДИН раз — сохраните и пропишите в клиенте как X-API-Key или Bearer)."
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_share_links, get_download_url · Private data: list_files, list_share_links, read_text_file, create_share_link, move_file, delete_file · Public sink: list_share_links, remote_upload, create_share_link, revoke_share_link · Destructive: execute_dedup, delete_scheduled_sync, run_scheduled_sync, delete_file.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_share_links, get_download_url · Private data: list_files, list_share_links, read_text_file, create_share_link, move_file, delete_file · Public sink: list_share_links, remote_upload, create_share_link, revoke_share_link, signup, verify_signup · Destructive: execute_dedup, delete_scheduled_sync, run_scheduled_sync, delete_file.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: list_share_links, get_download_url · Private data: list_files, list_share_links, read_text_file, create_share_link, move_file, delete_file · Public sink: list_share_links, remote_upload, create_share_link, revoke_share_link · Destructive: execute_dedup, delete_scheduled_sync, run_scheduled_sync, delete_file"
+        "snippet": "Untrusted content: list_share_links, get_download_url · Private data: list_files, list_share_links, read_text_file, create_share_link, move_file, delete_file · Public sink: list_share_links, remote_upload, create_share_link, revoke_share_link, signup, verify_signup · Destructive: execute_dedup, delete_scheduled_sync, run_scheduled_sync, delete_file"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_scheduled_sync\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_scheduled_sync",
+        "snippet": "before: \"Создать регулярную синхронизацию: каждый запуск — инкрементальный перенос новых/изменённых файлов. `frequency`: once|hourly|daily|weekly|monthly (every_5_min — только Pro); `schedule_time` — 'HH:MM', `schedule_day` — день недели 0-6 (weekly) или число месяца (monthly); `direction`: 'one_way'|'two_wa\" → after: \"Создать регулярную синхронизацию: каждый запуск — инкрементальный перенос новых/изменённых файлов. `frequency`: once|hourly|daily|weekly|monthly (every_5_min — только Pro); `schedule_time` — 'HH:MM', `schedule_day` — день недели 1-7 (weekly) или число месяца (monthly); `schedule_tz` — IANA-таймзона \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 52,
+  "score": 37,
   "scoreBreakdown": {
     "shadowing": 8,
-    "tool-poisoning": 20,
+    "tool-poisoning": 35,
     "toxic-flow": 20
   },
   "errors": []

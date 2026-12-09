@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.scribase.com/mcp"
   },
-  "scannedAt": "2026-11-18T13:15:07.808Z",
-  "durationMs": 1303,
+  "scannedAt": "2026-12-09T18:10:25.383Z",
+  "durationMs": 1503,
   "layers": {
     "metadata": true,
     "static": false
@@ -44,16 +44,17 @@
     },
     {
       "name": "sql_execute",
-      "descriptionHash": "b68d4805478d46d3c9e951376ddee6291ba73433918a5683c322acde0682c840",
-      "description": "Run SQL on a branch as the project's database role. Read-only by default; pass read_only: false to write (database:write). DROP, TRUNCATE and DELETE/UPDATE without WHERE need confirm: true and the destructive scope (production:destructive on production). Use migrations_apply for schema changes. Scop",
+      "descriptionHash": "c0b8c3ac888a9e116bcaf6e8dac0e331ba20461067f4aabf6f2b59e2be214e17",
+      "description": "Run SQL on a branch as the project's database role. Read-only by default; pass read_only: false to write (database:write). DROP, TRUNCATE and DELETE/UPDATE without WHERE need confirm: true and the destructive scope (production:destructive on production). Use migrations_apply for schema changes. On p",
       "labels": [
         "private-data",
+        "public-sink",
         "destructive"
       ]
     },
     {
       "name": "migrations_apply",
-      "descriptionHash": "b034f8f1b40365897aa299e62eadcb50604b3670a0eb946caf6641e98eef2d17",
+      "descriptionHash": "d7ac06a6c8573db84c1903952168511ad41da25e955a73bddf9e30894d0203c9",
       "description": "Record and apply one migration (name + SQL) in a single transaction, then reload the REST API's schema cache. It is linted first: a table without row level security is blocked. dry_run: true only lints. Destructive SQL needs confirm: true and the destructive scope (production:destructive on producti",
       "labels": [
         "private-data"
@@ -132,6 +133,15 @@
       ]
     },
     {
+      "name": "approvals_wait",
+      "descriptionHash": "3ca5d143d849e90208be204695d27fe3d10bd024bad57615843aa80a27c9baa4",
+      "description": "Wait for the project's production approver to decide a request that came back with status approval_required. Holds up to wait_seconds, then returns state: pending (call again with the same approval_id), executed (approved and run exactly as sent; result is the response the original call would have h",
+      "labels": [
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
       "name": "docs_search",
       "descriptionHash": "5e2db79f92765b55de3e6e594feae18abe49ac34b2a999775773b65d5bec416c",
       "description": "Search Scribase docs: how to connect an app, row level security, branching, migrations, functions, storage, auth, tokens. Returns short answers with links.",
@@ -186,11 +196,51 @@
         "snippet": "Start a real backend with no account and no bearer token: a temporary project (deleted after about 72h unless claimed). Returns connection details, an agent tok…"
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: keys_get, types_generate, auth_config_get · Private data: keys_get, projects_start, sql_execute, migrations_apply, tables_list, tables_describe, types_generate, functions_deploy, branches_create, docs_search, search_tools · Public sink: sql_execute, approvals_wait · Destructive: sql_execute, branches_merge, approvals_wait, search_tools, call_tool.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: keys_get, types_generate, auth_config_get · Private data: keys_get, projects_start, sql_execute, migrations_apply, tables_list, tables_describe, types_generate, functions_deploy, branches_create, docs_search, search_tools · Public sink: sql_execute, approvals_wait · Destructive: sql_execute, branches_merge, approvals_wait, search_tools, call_tool"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"sql_execute\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:sql_execute",
+        "snippet": "before: \"Run SQL on a branch as the project's database role. Read-only by default; pass read_only: false to write (database:write). DROP, TRUNCATE and DELETE/UPDATE without WHERE need confirm: true and the destructive scope (production:destructive on production). Use migrations_apply for schema changes. Scop\" → after: \"Run SQL on a branch as the project's database role. Read-only by default; pass read_only: false to write (database:write). DROP, TRUNCATE and DELETE/UPDATE without WHERE need confirm: true and the destructive scope (production:destructive on production). Use migrations_apply for schema changes. On p\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"migrations_apply\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:migrations_apply",
+        "snippet": "before: \"Record and apply one migration (name + SQL) in a single transaction, then reload the REST API's schema cache. It is linted first: a table without row level security is blocked. dry_run: true only lints. Destructive SQL needs confirm: true and the destructive scope (production:destructive on producti\" → after: \"Record and apply one migration (name + SQL) in a single transaction, then reload the REST API's schema cache. It is linted first: a table without row level security is blocked. dry_run: true only lints. Destructive SQL needs confirm: true and the destructive scope (production:destructive on producti\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 70,
+  "score": 43,
   "scoreBreakdown": {
-    "tool-poisoning": 30
+    "tool-poisoning": 38,
+    "toxic-flow": 20
   },
   "errors": []
 }

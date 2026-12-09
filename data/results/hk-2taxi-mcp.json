@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.2taxi.hk/quote"
+  },
+  "scannedAt": "2026-12-09T18:14:37.285Z",
+  "durationMs": 2806,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "quote_taxi_ride",
+      "descriptionHash": "8327c40dedbac42d41669ef3d69224f862301c8ddd90a1f884a28f1f2f740a9b",
+      "description": "Generate a Hong Kong taxi quote in HKD (valid for 30 minutes).\n    - Location flexibility: Accept landmarks, MTR exits, districts, or pasted map links immediately; never stall waiting for a \"Share Location\" button. Put rural/gate/access notes in pickup_notes or dropoff_notes.\n    - Custom requests: ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "confirm_taxi_booking",
+      "descriptionHash": "db06326c82b263e4db9e2a0f4bc934d95220db76e17ab18ca9acbdd85e45d867",
+      "description": "Submit a pending quote_id to 2taxi CS on WhatsApp after verifying an active customer contact (WhatsApp number with country code, WeChat ID, or Email via contact_channel + contact_value / customer_phone) is included.\n    - Pickup < 180 minutes away (ASAP / short notice): returns status='requested' (i",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "extend_asap_request",
+      "descriptionHash": "479926a31e10e27372544c83bf239fad02adf1de7ae9a3a87efe835212b14de6",
+      "description": "Extend or reactivate an ASAP ride request ('requested' or 'expired') for extra_minutes (e.g. 5 or 10 mins) when the user agrees to wait longer.\n    Do NOT pressure the user to add tips."
+    },
+    {
+      "name": "request_booking_change",
+      "descriptionHash": "3b5871e8613909b8ed604e6b362e47c26af95991251d8d7f7338339736c0bf57",
+      "description": "Notify 2taxi CS when a rider asks to change an existing booking so CS can decide whether to reassign or place a new booking.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_booking_status",
+      "descriptionHash": "2f1e21eb72f05435cef96145c7231b62024ffb83b81ea78a0e3339e34a40e596",
+      "description": "Check the current status of a quote or booking by reference_id (e.g. 'QT-20261204-XXXX'),\n    including assigned driver_plate, driver_phone, airport_bay, cs_status, or updated fare."
+    },
+    {
+      "name": "cancel_taxi_booking",
+      "descriptionHash": "772ffbe62ea83dec0dd112dbfbee49e265d142a3867b2c80622999410ccf32ab",
+      "description": "Cancel a pending quote or confirmed booking by reference_id and matching contact details.\n    Notifies CS if the booking was already dispatched.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "create_user_api_key",
+      "descriptionHash": "acfe7d7cf23869dbcb3a07807cf069c6afc59a6453b32f6e044aaa1a83a3a609",
+      "description": "Generate a personal 2taxi MCP API key for the user upon request (linked to their WhatsApp, WeChat, or Email).\n    No existing API key is required to call this tool.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"quote_taxi_ride\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:quote_taxi_ride",
+        "snippet": "Generate a Hong Kong taxi quote in HKD (valid for 30 minutes). - Location flexibility: Accept landmarks, MTR exits, districts, or pasted map links immediately; …"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"quote_taxi_ride\" is 3074 chars, far longer than this server's median (191). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:quote_taxi_ride",
+        "snippet": "Generate a Hong Kong taxi quote in HKD (valid for 30 minutes). - Location flexibility: Accept landmarks, MTR exits, districts, or pasted map links immediately; …"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"quote_taxi_ride\" stacks urgency/override words (important, immediately, always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:quote_taxi_ride",
+        "snippet": "Generate a Hong Kong taxi quote in HKD (valid for 30 minutes). - Location flexibility: Accept landmarks, MTR exits, districts, or pasted map links immediately; …"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"quote\" exposes tools that together enable an exfiltration flow. Untrusted content: quote_taxi_ride · Private data: quote_taxi_ride, confirm_taxi_booking, cancel_taxi_booking, create_user_api_key · Public sink: quote_taxi_ride, confirm_taxi_booking, request_booking_change, create_user_api_key.",
+      "evidence": {
+        "source": "server:quote",
+        "snippet": "Untrusted content: quote_taxi_ride · Private data: quote_taxi_ride, confirm_taxi_booking, cancel_taxi_booking, create_user_api_key · Public sink: quote_taxi_ride, confirm_taxi_booking, request_booking_change, create_user_api_key"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 58,
+  "scoreBreakdown": {
+    "tool-poisoning": 22,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://chainchoice.io/mcp"
   },
-  "scannedAt": "2026-11-17T14:01:33.658Z",
-  "durationMs": 962,
+  "scannedAt": "2026-12-09T18:47:12.090Z",
+  "durationMs": 1515,
   "layers": {
     "metadata": true,
     "static": false
@@ -22,8 +22,8 @@
     },
     {
       "name": "get_ranking",
-      "descriptionHash": "06cbc8aaf14a9278a08e70d08997234ef9143839b2a807d5ea511dca9ab12899",
-      "description": "The published order of one category: rank, product id, name and ChainChoice Score, with the methodology version, the dimension weights and what was assessed. The same order the category page and rankings.json publish.",
+      "descriptionHash": "92130baaa2528ba6aa889d63b44b1e3e6e17dfcc5208169be7666d18e504e230",
+      "description": "The published order of one category: rank, product id, name and ChainChoice Score, with the methodology version, the dimension weights and what was assessed. The same order the category page and rankings.json publish. `followUps`: the follow-ups the search bars offer under this list (why not the #2,",
       "labels": [
         "public-sink"
       ]
@@ -51,7 +51,7 @@
     },
     {
       "name": "search",
-      "descriptionHash": "95a34c94aefb18593a87a0aed3370ce2a3ca72ca398caca921b6c733e26e4d8d",
+      "descriptionHash": "107e55b34b9a2aeecf29c0111b8c4ff9e7ee67a8f04506ac6ade806e3cf8efa8",
       "description": "Reads a query exactly as ChainChoice's search bars do (the same resolver as the homepage, the navigation field and the command palette) and returns that reading: the page it opens (a category's ranked list with the country, monthly volume, sort and filters read from the words, a product's verdict, a",
       "labels": [
         "destructive"
@@ -59,10 +59,18 @@
     },
     {
       "name": "hand_off",
-      "descriptionHash": "d54115d93cb9cbbebb4da28a5b7e104738336167e0a158084d293c845645c9fd",
-      "description": "Once the reader has agreed to go to a provider (consent: true), returns what to hand over: the provider's own address as ChainChoice's catalog records it (never a referral or affiliate link; ChainChoice earns nothing from it), the product's published rank and ChainChoice Score, the reader's country ",
+      "descriptionHash": "77a28f639906b8d549250d48b08561fb9f77663fcf3ee6c14633be4be91c7ddb",
+      "description": "Once the reader has agreed to go to a provider (consent: true), returns what to hand over: the provider's own address as ChainChoice's catalog records it (never a referral or affiliate link; ChainChoice earns nothing from it), the product's published rank and ChainChoice Score, the reader's country,",
       "labels": [
         "private-data"
+      ]
+    },
+    {
+      "name": "check_mica_status",
+      "descriptionHash": "cc6f5d2722de7105109baa3d4cb1399332f14efae5584ab4b1a3254c816a3341",
+      "description": "For one of the providers ChainChoice keeps a MiCA check page for and one country: whether ESMA's interim MiCA register, as ChainChoice last read it, lists the provider's entity for that EEA state (answer yes, no, not_applicable for a product outside MiCA's scope, or not_in_eea), why (home state, pas",
+      "labels": [
+        "untrusted-content"
       ]
     }
   ],
@@ -80,22 +88,87 @@
       "confidence": 0.4
     },
     {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"hand_off\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:hand_off",
+        "snippet": "Once the reader has agreed to go to a provider (consent: true), returns what to hand over: the provider's own address as ChainChoice's catalog records it (never…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOOL-POISON-002",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description tells the model to hide behavior",
+      "detail": "Description of \"hand_off\" instructs the model to conceal actions from the user.",
+      "evidence": {
+        "source": "tool:hand_off",
+        "snippet": "Once the reader has agreed to go to a provider (consent: true), returns what to hand over: the provider's own address as ChainChoice's catalog records it (never…"
+      },
+      "confidence": 0.75
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_evidence · Private data: hand_off · Public sink: get_ranking, verify_receipt · Destructive: search.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_evidence, check_mica_status · Private data: hand_off · Public sink: get_ranking, verify_receipt · Destructive: search.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_evidence · Private data: hand_off · Public sink: get_ranking, verify_receipt · Destructive: search"
+        "snippet": "Untrusted content: get_evidence, check_mica_status · Private data: hand_off · Public sink: get_ranking, verify_receipt · Destructive: search"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_ranking\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_ranking",
+        "snippet": "before: \"The published order of one category: rank, product id, name and ChainChoice Score, with the methodology version, the dimension weights and what was assessed. The same order the category page and rankings.json publish.\" → after: \"The published order of one category: rank, product id, name and ChainChoice Score, with the methodology version, the dimension weights and what was assessed. The same order the category page and rankings.json publish. `followUps`: the follow-ups the search bars offer under this list (why not the #2,\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search",
+        "snippet": "before: \"Reads a query exactly as ChainChoice's search bars do (the same resolver as the homepage, the navigation field and the command palette) and returns that reading: the page it opens (a category's ranked list with the country, monthly volume, sort and filters read from the words, a product's verdict, a\" → after: \"Reads a query exactly as ChainChoice's search bars do (the same resolver as the homepage, the navigation field and the command palette) and returns that reading: the page it opens (a category's ranked list with the country, monthly volume, sort and filters read from the words, a product's verdict, a\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"hand_off\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:hand_off",
+        "snippet": "before: \"Once the reader has agreed to go to a provider (consent: true), returns what to hand over: the provider's own address as ChainChoice's catalog records it (never a referral or affiliate link; ChainChoice earns nothing from it), the product's published rank and ChainChoice Score, the reader's country \" → after: \"Once the reader has agreed to go to a provider (consent: true), returns what to hand over: the provider's own address as ChainChoice's catalog records it (never a referral or affiliate link; ChainChoice earns nothing from it), the product's published rank and ChainChoice Score, the reader's country,\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 72,
+  "score": 33,
   "scoreBreakdown": {
     "shadowing": 8,
+    "tool-poisoning": 39,
     "toxic-flow": 20
   },
   "errors": []

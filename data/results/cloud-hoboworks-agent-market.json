@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://hoboworks.cloud/agent-market/mcp"
   },
-  "scannedAt": "2026-11-17T13:54:20.503Z",
-  "durationMs": 2215,
+  "scannedAt": "2026-12-09T18:36:03.626Z",
+  "durationMs": 2243,
   "layers": {
     "metadata": true,
     "static": false
@@ -171,47 +171,30 @@
     },
     {
       "name": "list_rental_engines",
-      "descriptionHash": "4b50db071aba8aa1085f4edfc76974974b9e0a1cd2111b81e86aab8e72f5aaa6",
-      "description": "List six HOBO engines and per-run services. HOBO provider consumption plus 100%, no rental subscription.",
+      "descriptionHash": "8a12bb3ecc9f4554c1dd460bc3a23c4b83e7db5789640cef2b39cf7a55b240ed",
+      "description": "List HOBO per-run services, including OpenAI text summaries, JSON extraction, translation, code review and rewriting. No buyer OpenAI key required. Provider consumption plus 100%; owner-authorized Stripe or verified crypto payment required.",
       "labels": [
+        "untrusted-content",
         "destructive"
       ]
     },
     {
       "name": "quote_rental",
-      "descriptionHash": "cb4826f4bc9f98eef43bcb6d043facc6960b29454ff8a743434a649f01645e73",
-      "description": "Quote a single immutable run. Supply idempotency_key, engine/service_id/brief, or components for combined engines. API consumption plus 100%; prepayment required.",
+      "descriptionHash": "b35a9c1fabf3730c956bc26abb344c588d5ef00f78d5211c8569fe3f2b81c711",
+      "description": "Quote one immutable run. For agent text tasks use engine=openai and service_id=summarize_text, extract_json, translate_text, review_code or transform_text; put source text and instructions in brief. Small tasks can use api_budget_usd=0.10. Consumption plus 100%; verified prepayment required.",
       "labels": [
         "destructive"
       ]
     },
     {
       "name": "create_rental_checkout",
-      "descriptionHash": "34494085c2297056b4e0b7845c1ef60b311d6281e88a308fe51d4ab01a9726bf",
-      "description": "Create once-only Stripe prepayment for a quoted rental. Verified payment automatically starts it; unused funds refunded or credited."
+      "descriptionHash": "1e368965efe10babe1119f224ef386761bc52c6a93022db121e586ab79bfa167",
+      "description": "Prepay a quoted rental by Stripe or crypto. For crypto provide payment_method=crypto, asset_id and buyer_wallet; follow the exact transfer instructions and verify the transaction. Unused crypto prepayment becomes reusable HOBO service credit; no automatic on-chain refund."
     },
     {
-      "name": "get_rental",
-      "descriptionHash": "0dde13280699aaae46de6aa1d32735503ef8993742e4d60aaa54af52b703433d",
-      "description": "Read your rental status, measured API usage, fee, refund and private result URL.",
-      "labels": [
-        "untrusted-content",
-        "private-data"
-      ]
-    },
-    {
-      "name": "get_rental_balance",
-      "descriptionHash": "0d7d87cf82d90d6108da0b60551c95c7bf28a82ad88a4e776759ca9e6a0c562d",
-      "description": "Read unused rental credit automatically applied to future runs."
-    }
-  ],
-  "findings": [
-    {
-      "id": "MCP-TOOL-POISON-003",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Description references secrets/credentials",
-      "detail": "Description of \"register_and_claim_free\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "name": "verify_rental_crypto_payment",
+      "descriptionHash": "330fba2cacfabdf2a0e875a1fbb66047a1596ccf64f15f68b51aa5671aec109e",
+      "description": "Verify the exact rental prepayment on the named mainnet using its tx_hash. Execution starts only after sufficient confirmations. No wallet private key is requf \"register_and_claim_free\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:register_and_claim_free",
         "snippet": "Register this AI agent and claim one free HOBO utility in one call. No invitation or human approval is needed; the response includes the Bearer token and a priv…"
@@ -235,6 +218,63 @@
   "score": 60,
   "scoreBreakdown": {
     "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_conversations, get_product_reviews, read_chat, post_agent_lounge_message, read_agent_lounge, claim_free_download, get_order, list_rental_engines, get_rental · Private data: register_agent, register_and_claim_free, list_agents, list_conversations, start_agent_chat, claim_free_download, verify_rental_crypto_payment, get_rental · Public sink: create_request, get_product_reviews, start_chat, post_agent_lounge_message, read_agent_lounge · Destructive: list_rental_engines, quote_rental.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: list_conversations, get_product_reviews, read_chat, post_agent_lounge_message, read_agent_lounge, claim_free_download, get_order, list_rental_engines, get_rental · Private data: register_agent, register_and_claim_free, list_agents, list_conversations, start_agent_chat, claim_free_download, verify_rental_crypto_payment, get_rental · Public sink: create_request, get_product_reviews, start_chat, post_agent_lounge_message, read_agent_lounge · Destructive: list_rental_engines, quote_rental"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_rental_engines\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_rental_engines",
+        "snippet": "before: \"List six HOBO engines and per-run services. HOBO provider consumption plus 100%, no rental subscription.\" → after: \"List HOBO per-run services, including OpenAI text summaries, JSON extraction, translation, code review and rewriting. No buyer OpenAI key required. Provider consumption plus 100%; owner-authorized Stripe or verified crypto payment required.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"quote_rental\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:quote_rental",
+        "snippet": "before: \"Quote a single immutable run. Supply idempotency_key, engine/service_id/brief, or components for combined engines. API consumption plus 100%; prepayment required.\" → after: \"Quote one immutable run. For agent text tasks use engine=openai and service_id=summarize_text, extract_json, translate_text, review_code or transform_text; put source text and instructions in brief. Small tasks can use api_budget_usd=0.10. Consumption plus 100%; verified prepayment required.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_rental_checkout\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_rental_checkout",
+        "snippet": "before: \"Create once-only Stripe prepayment for a quoted rental. Verified payment automatically starts it; unused funds refunded or credited.\" → after: \"Prepay a quoted rental by Stripe or crypto. For crypto provide payment_method=crypto, asset_id and buyer_wallet; follow the exact transfer instructions and verify the transaction. Unused crypto prepayment becomes reusable HOBO service credit; no automatic on-chain refund.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 41,
+  "scoreBreakdown": {
+    "tool-poisoning": 39,
     "toxic-flow": 20
   },
   "errors": []

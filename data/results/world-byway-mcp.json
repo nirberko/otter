@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://www.byway.world/api/mcp"
   },
-  "scannedAt": "2026-11-25T14:51:26.151Z",
-  "durationMs": 813,
+  "scannedAt": "2026-12-09T18:33:25.092Z",
+  "durationMs": 792,
   "layers": {
     "metadata": true,
     "static": false
@@ -64,8 +64,37 @@
     },
     {
       "name": "plan_drive",
-      "descriptionHash": "95f5174f1b16c332f5e3959a6cf77ab966a2a4b8617115c944755c5e2b3f268e",
-      "description": "Plan a scenic drive with the Byway engine: real verified stops, honest timing, official scenic byways. Origin and destination are place names — the tool resolves each to the closest matching real place. budget_min is the whole time window (driving plus stops, default 240): a long drive needs a budge"
+      "descriptionHash": "2c4cdde96047579e19c809d2877a62606ac6ca88c29ebf8c282db059d63ed809",
+      "description": "Build a real routed plan through the Byway engine. Every stop is a verified place with an explanation, timing is honest, official scenic byways are used. destination (and optional origin) is a place name or a {lat, lon} point. Omitted origin uses the supplied current location when available, otherwi"
+    },
+    {
+      "name": "revise_drive",
+      "descriptionHash": "357b7de6b5d7e80dfca3ab34e375d576c30d63db9e5e82951fec3b6608d5333b",
+      "description": "Modify the active plan: replace_stop/remove_stop (stop_id, optional replacement_id from the pool), pin_stop (keep a stop through future revisions), add_stop (include a place by poi_id — find candidates with pool_suggestions first), set_window (budget_min and/or depart_at_ms), set_constraints (dog_fr",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "save_drive",
+      "descriptionHash": "a4e27cb76091a53475d080eeb424bf5eeff130fa6ae1718d7ad3e407dab8e6cf",
+      "description": "Save the active plan to the user's account. A day plan becomes a drive (openable in Drive and on their phone); a multi-day trip is already saved when built. Call only when the user asks to save, share, send to phone, or open in Drive. Saves the plan named by plan_id to the traveler's account as a dr",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "share_drive",
+      "descriptionHash": "bb4e89f1e2e77baf2f631fbe2810726d25463921734e246418b54d387837f17e",
+      "description": "Make the active plan shareable and return its public link. Saves it first if it isn't saved yet. Call only when the user asks to share, send, or get a link. This makes the route PUBLIC: anyone with the link can open it. Ask the traveler first, and pass confirm_public: true only after they say yes.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_my_trips",
+      "descriptionHash": "76d54eb7f210f54efb4170cf772ad3b4913fafe5fbd84e324e1a86d367dcef77",
+      "description": "List the traveler's saved drives and multi-day trips, newest first (up to 25): id, title, date, stop count and where to open each. Read-only. Requires a connected Byway account."
     },
     {
       "name": "places_along_route",
@@ -76,8 +105,50 @@
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"revise_drive\" stacks urgency/override words (never, ignore). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:revise_drive",
+        "snippet": "Modify the active plan: replace_stop/remove_stop (stop_id, optional replacement_id from the pool), pin_stop (keep a stop through future revisions), add_stop (in…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_place · Private data: search_places, get_place, places_along_route · Public sink: save_drive, share_drive · Destructive: revise_drive.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_place · Private data: search_places, get_place, places_along_route · Public sink: save_drive, share_drive · Destructive: revise_drive"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"plan_drive\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:plan_drive",
+        "snippet": "before: \"Plan a scenic drive with the Byway engine: real verified stops, honest timing, official scenic byways. Origin and destination are place names — the tool resolves each to the closest matching real place. budget_min is the whole time window (driving plus stops, default 240): a long drive needs a budge\" → after: \"Build a real routed plan through the Byway engine. Every stop is a verified place with an explanation, timing is honest, official scenic byways are used. destination (and optional origin) is a place name or a {lat, lon} point. Omitted origin uses the supplied current location when available, otherwi\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 59,
+  "scoreBreakdown": {
+    "tool-poisoning": 22,
+    "toxic-flow": 20
+  },
   "errors": []
 }

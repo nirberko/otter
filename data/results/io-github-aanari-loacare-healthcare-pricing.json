@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://www.loacare.com/api/mcp"
   },
-  "scannedAt": "2026-11-17T14:01:44.494Z",
-  "durationMs": 1375,
+  "scannedAt": "2026-12-09T18:47:22.618Z",
+  "durationMs": 1730,
   "layers": {
     "metadata": true,
     "static": false
@@ -27,13 +27,13 @@
     },
     {
       "name": "get_pricing_estimate",
-      "descriptionHash": "2d866d04e6007af720a1c465ab5713afdcde39ca63b9cc5af37143bf334de25d",
-      "description": "U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Estimate median cash prices and typical ranges (25th–75th percentile) for CPT codes, statewide by ZIP or nationally. Report missingCodes and insufficient_data without invent"
+      "descriptionHash": "f5e213991ded8086ee0898bd7994582c1b064f22551bda3b215d81cdc455a591",
+      "description": "U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Estimate median cash prices and typical ranges (25th–75th percentile) for CPT codes, statewide by ZIP or nationally. Show extraction dates and scope limitations. Report miss"
     },
     {
       "name": "get_market_pricing",
-      "descriptionHash": "0cab71c566537a5c8ab00da29ead842dd2d31bf2ca11593035e795a351380eda",
-      "description": "U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Check whether comparable hospital prices support a state or national benchmark. Currently returns insufficient_data because reviewed service scope and source freshness are m"
+      "descriptionHash": "a655fe29232856aa71343a339018d69b1e2fdcedd93ecb202fafcb67ee792466",
+      "description": "U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Compare state or national benchmarks of published code-level cash, list and insurer amounts; each hospital counts once. Show medians, ranges, extraction dates and limitation"
     },
     {
       "name": "search_hospitals",
@@ -45,13 +45,13 @@
     },
     {
       "name": "get_hospital_pricing",
-      "descriptionHash": "35bf1426b868ad7930e715574f5f6dcb7a62c9e8db26527288e53a684282c02b",
-      "description": "U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Get source-labeled Published MRF prices and Loa Verified Provider Price overlays for named hospitals and CPT codes. Cash is self-pay, list is the gross charge before discoun"
+      "descriptionHash": "ef675e03d1aa13e2ede83d12375c1fa3ca2e4fe16f123982c19f2b3030dfcc77",
+      "description": "U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Get source-labeled Published MRF prices and Loa-reviewed provider price overlays for named hospitals and CPT codes. Cash is self-pay, list is the gross charge before discoun"
     },
     {
       "name": "compare_local_prices",
-      "descriptionHash": "bec10fda3c981c807e2a0fd094b188c2b8706b70d98123a214cfda9862f38abb",
-      "description": "U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Find nearby hospitals and individual published prices for a code from search_cpt_codes. Results are ordered by distance. Comparisons are unavailable until service scope and ",
+      "descriptionHash": "858aa23e300d5755131239ddf5ba9dd73d960705c2732ea4acad4ba228ddb384",
+      "description": "U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Compare published amounts near a ZIP for a code from search_cpt_codes, by price or distance. Lead with the lowest published cash amount, matching insurer rates and condition",
       "labels": [
         "public-sink"
       ]
@@ -84,6 +84,24 @@
         "private-data",
         "public-sink"
       ]
+    },
+    {
+      "name": "get_my_price_draft",
+      "descriptionHash": "5248d9cd362c4ac4da6d429b2f47a8e9f07b1cb46c82b93cd714cd008551a53c",
+      "description": "For staff who manage a Loa listing. Without entity_page_id, lists the listings this account manages. With one, returns draft_items (the prices this person is reviewing) and listed_prices (current prices from the listing's price files that are not in the draft, paged and searchable with listed_query)",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "save_price_draft",
+      "descriptionHash": "ea63af46533b8c9f0de16f181bf9bbfef2b76eb860ed820446e0d61542b76710",
+      "description": "Replace the price draft for a listing this account manages. Send the complete draft: draft_items rows to keep (id plus any fields you change), new rows from the person's own price list, and listed prices to review (just their source from listed_prices). A listed price left out stays on the listing a",
+      "labels": [
+        "untrusted-content",
+        "public-sink",
+        "destructive"
+      ]
     }
   ],
   "findings": [
@@ -98,11 +116,77 @@
         "snippet": "Find procedures by everyday name or billing code. Follow decision: clarify important variants before pricing; never choose a clinical default."
       },
       "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: save_price_draft · Private data: search_hospitals, submit_entity_update_request, get_my_price_draft · Public sink: compare_local_prices, submit_entity_update_request, save_price_draft · Destructive: save_price_draft.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: save_price_draft · Private data: search_hospitals, submit_entity_update_request, get_my_price_draft · Public sink: compare_local_prices, submit_entity_update_request, save_price_draft · Destructive: save_price_draft"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_pricing_estimate\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_pricing_estimate",
+        "snippet": "before: \"U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Estimate median cash prices and typical ranges (25th–75th percentile) for CPT codes, statewide by ZIP or nationally. Report missingCodes and insufficient_data without invent\" → after: \"U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Estimate median cash prices and typical ranges (25th–75th percentile) for CPT codes, statewide by ZIP or nationally. Show extraction dates and scope limitations. Report miss\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_market_pricing\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_market_pricing",
+        "snippet": "before: \"U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Check whether comparable hospital prices support a state or national benchmark. Currently returns insufficient_data because reviewed service scope and source freshness are m\" → after: \"U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Compare state or national benchmarks of published code-level cash, list and insurer amounts; each hospital counts once. Show medians, ranges, extraction dates and limitation\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_hospital_pricing\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_hospital_pricing",
+        "snippet": "before: \"U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Get source-labeled Published MRF prices and Loa Verified Provider Price overlays for named hospitals and CPT codes. Cash is self-pay, list is the gross charge before discoun\" → after: \"U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Get source-labeled Published MRF prices and Loa-reviewed provider price overlays for named hospitals and CPT codes. Cash is self-pay, list is the gross charge before discoun\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"compare_local_prices\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:compare_local_prices",
+        "snippet": "before: \"U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Find nearby hospitals and individual published prices for a code from search_cpt_codes. Results are ordered by distance. Comparisons are unavailable until service scope and \" → after: \"U.S. care only, for users anywhere. For non-U.S. care, explain coverage without calling this tool or substituting U.S. prices. Compare published amounts near a ZIP for a code from search_cpt_codes, by price or distance. Lead with the lowest published cash amount, matching insurer rates and condition\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 97,
+  "score": 42,
   "scoreBreakdown": {
-    "tool-poisoning": 3
+    "tool-poisoning": 38,
+    "toxic-flow": 20
   },
   "errors": []
 }

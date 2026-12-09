@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://ottocalls.co/mcp"
+  },
+  "scannedAt": "2026-12-09T18:03:08.906Z",
+  "durationMs": 813,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "make_call",
+      "descriptionHash": "abc7c8fdf23b87cfad5913986550edae62a822ea32ae2967e5a136ab57858eb7",
+      "description": "Order a phone call to a business. Returns the exact price and a payment link for the user; nothing happens until the user pays.\nBefore calling: ask the user for their email and US/Canadian mobile, and confirm they're the account holder or authorized by them and that this is a business. Never assume ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_call",
+      "descriptionHash": "8369b51f9d7305e26480370687f4dd36c556ecfb45b7eece27dcc472b25a423c",
+      "description": "Status and result of a call ordered with make_call: awaiting_payment, in_progress (with the current stage and any question from the business), completed (with confirmation number and notes) or not_completed (with the reason; the user isn't charged)."
+    },
+    {
+      "name": "answer_question",
+      "descriptionHash": "15112249e0271f4c181c754a1075213283c158cb94467dd989e7bc4ee4c467e8",
+      "description": "When get_call shows a question from the business, send the user's answer here. Only send what the user actually said.",
+      "labels": [
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"make_call\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:make_call",
+        "snippet": "Order a phone call to a business. Returns the exact price and a payment link for the user; nothing happens until the user pays. Before calling: ask the user for…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"make_call\" is 1433 chars, far longer than this server's median (249). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:make_call",
+        "snippet": "Order a phone call to a business. Returns the exact price and a payment link for the user; nothing happens until the user pays. Before calling: ask the user for…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: make_call · Private data: make_call · Public sink: make_call, answer_question.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: make_call · Private data: make_call · Public sink: make_call, answer_question"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 59,
+  "scoreBreakdown": {
+    "tool-poisoning": 22,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

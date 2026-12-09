@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.b2bprofileapi.com/mcp"
   },
-  "scannedAt": "2026-11-20T13:04:40.584Z",
-  "durationMs": 592,
+  "scannedAt": "2026-12-09T18:05:33.772Z",
+  "durationMs": 1081,
   "layers": {
     "metadata": true,
     "static": false
@@ -32,16 +32,16 @@
     },
     {
       "name": "b2b_get_person_posts",
-      "descriptionHash": "e938b766f276467cdfcdde27f9714275a6ed7b2aa4490e357066b761ed96c907",
-      "description": "Retrieve recent public LinkedIn posts, commentary, and engagement metrics (likes, comments, reposts) for an executive handle (10 Credits per call).",
+      "descriptionHash": "33e015fc8f0f82a5bcfc5ce59e41ffdacf07abb0c2a1e1cfe5a8936c0ce74275",
+      "description": "Retrieve recent public LinkedIn posts, commentary, and engagement metrics (likes, comments, reposts) for an executive handle (10 Credits per call, 0 Credits when empty).",
       "labels": [
         "untrusted-content"
       ]
     },
     {
       "name": "b2b_get_company_posts",
-      "descriptionHash": "30705a3b4e36052331cb062cd4a5fc1f5d878aa1e835c44f26f0fee2c02f14db",
-      "description": "Retrieve official LinkedIn company feed posts, product launches, and engagement metrics for a target company (10 Credits per call).",
+      "descriptionHash": "d8ee3692526446c722b11cf33d8d505cb749c3b43c4570c8caee016671ef4d0c",
+      "description": "Retrieve official LinkedIn company feed posts, product launches, and engagement metrics for a target company (10 Credits per call, 0 Credits when empty).",
       "labels": [
         "untrusted-content"
       ]
@@ -59,6 +59,38 @@
       "name": "b2b_search_hiring_signals",
       "descriptionHash": "d1c9e8cd923187fb898fb43643f0dd1995b914b9446993418d05878467fdcbed",
       "description": "Search active LinkedIn company job openings by company, role keyword, location, and remote flag to detect hiring velocity and technographic intent (2 Credits per job returned, 0 Credits when empty)."
+    },
+    {
+      "name": "b2b_crunchbase_company",
+      "descriptionHash": "4ebb4d0576e8c5b51b1b847c86e4aaa2df5cd759ffe2741db388242ea926d55c",
+      "description": "Retrieve Crunchbase venture profile, total funding, equity funding, post-money valuation, round counts, lead investors, employee range, and growth/heat scores by organization slug or corporate domain (10 Credits per call, 0 Credits on 404).",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "b2b_crunchbase_funding_rounds",
+      "descriptionHash": "6a92cd7078503d3fa0084ecb40cf9e3801c617a9757e1470b45289fd34fe0c0c",
+      "description": "Browse global venture funding rounds by page or inspect a specific 28-field funding_round detail with round_type, amount, valuation, and lead investors (10 Credits on detail or min 10 / 2 Credits per round on search, 0 Credits on 404/empty)."
+    },
+    {
+      "name": "b2b_crunchbase_similar",
+      "descriptionHash": "ed7434bb61e41830b880b03ea5177db845864eee15c71f1501503793f321ccd4",
+      "description": "Discover competing companies and peer startups on Crunchbase for any organization slug with side-by-side funding and headcount comparison metrics (2 Credits per item, min 10 Credits on hit, 0 Credits when empty)."
+    },
+    {
+      "name": "b2b_kyb_registry",
+      "descriptionHash": "1061671048481f14c8e7c66b3231df3d3204ee26b5b4c715b43fb2804daf2970",
+      "description": "Query official European government KYB company registries — Switzerland Federal Zefix (CH, LINDAS SPARQL) and Ireland Companies Registration Office (IE, CRO Open Data CC BY 4.0) — with strict GDPR natural-person stripping, official attribution, 24h caching, and zero fabricated records (2 Credits per",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "report_api_issue",
+      "descriptionHash": "10f2853790f82c8b5acc84cd927a4b5298ffd03f59a56dd7bf3c266265b8c3dc",
+      "description": "Report an empty, incomplete, stale, or unexpected API response by request_id for engineering replay (0 credits charged)."
     }
   ],
   "findings": [
@@ -76,22 +108,48 @@
     },
     {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: b2b_get_person_posts, b2b_get_company_posts, b2b_search_posts · Public sink: b2b_search_posts.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: b2b_get_person_posts, b2b_get_company_posts, b2b_search_posts, b2b_crunchbase_company · Private data: b2b_kyb_registry · Public sink: b2b_search_posts, b2b_crunchbase_company.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: b2b_get_person_posts, b2b_get_company_posts, b2b_search_posts · Public sink: b2b_search_posts"
+        "snippet": "Untrusted content: b2b_get_person_posts, b2b_get_company_posts, b2b_search_posts, b2b_crunchbase_company · Private data: b2b_kyb_registry · Public sink: b2b_search_posts, b2b_crunchbase_company"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"b2b_get_person_posts\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:b2b_get_person_posts",
+        "snippet": "before: \"Retrieve recent public LinkedIn posts, commentary, and engagement metrics (likes, comments, reposts) for an executive handle (10 Credits per call).\" → after: \"Retrieve recent public LinkedIn posts, commentary, and engagement metrics (likes, comments, reposts) for an executive handle (10 Credits per call, 0 Credits when empty).\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"b2b_get_company_posts\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:b2b_get_company_posts",
+        "snippet": "before: \"Retrieve official LinkedIn company feed posts, product launches, and engagement metrics for a target company (10 Credits per call).\" → after: \"Retrieve official LinkedIn company feed posts, product launches, and engagement metrics for a target company (10 Credits per call, 0 Credits when empty).\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 72,
+  "score": 45,
   "scoreBreakdown": {
-    "tool-poisoning": 20,
-    "toxic-flow": 8
+    "tool-poisoning": 35,
+    "toxic-flow": 20
   },
   "errors": []
 }
