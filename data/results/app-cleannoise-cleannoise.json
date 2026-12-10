@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://www.cleannoise.app/api/mcp"
+  },
+  "scannedAt": "2026-12-10T20:19:57.739Z",
+  "durationMs": 803,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_account",
+      "descriptionHash": "efafbd563ab6c4a35e3c1e1bd99a7510d0e2c7574f4e55b16921b0dd5924614c",
+      "description": "Show the account behind this API key: plan (free or pro), remaining credit balance (in seconds and human time), when the plan credit resets, upload and duration limits and the supported input formats. Credit is spent per second of audio or video cleaned. Call this first to check there is enough cred",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "create_upload",
+      "descriptionHash": "d844f30d6a59b344e50c919d66052c8e7d9be9f5d7e39e8ea0c325458a0a2bd1",
+      "description": "Step 1 of cleaning a file. Returns a presigned URL; upload the raw file bytes to it with an HTTP PUT, then pass the returned file_id to estimate or clean_audio. The file is private to you and kept for 48 hours.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "import_url",
+      "descriptionHash": "8b5a9ae3b6e7d13a48d612626954b3d7f4adcb356c7884186b535288f5d91090",
+      "description": "Alternative to create_upload for files that are already online: CleanNoise downloads a public http(s) URL into private storage and returns a file_id for estimate or clean_audio (max 500 MB). The URL must be a direct link to the audio or video file, not a web page; Dropbox share links and small Googl",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "estimate",
+      "descriptionHash": "6e2f05d583d3414c487c95ec59fa9d11efd3d2dc921a7f215582cb6ab14fbdff",
+      "description": "Measure an uploaded file (file_id) or a public URL (source_url, downloaded first) and report its duration, the credit it would cost, your balance and whether you can afford it. Spends nothing. For a file_id, call after the PUT upload has finished. With source_url the returned file_id can be passed t",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "clean_audio",
+      "descriptionHash": "368358c93cc30f54b9a0f05edc56ca8b68210a349c54fa39759049ed593a1010",
+      "description": "Start cleaning an uploaded file (file_id) or a public URL (source_url) with AI noise removal. SPENDS CREDIT (one second of credit per second of media, charged now, refunded automatically if the job fails). Returns a job_id at once; the render runs in the background, so call get_job with wait_seconds",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_job",
+      "descriptionHash": "3025f0e3f951d681ed17b63cc07346acbd73dafab44f842e70fc3cd2119391e4",
+      "description": "Check a cleaning job started by clean_audio. With wait_seconds (0 to 50) the call waits up to that long for the job to finish, so you need few calls: call it repeatedly with wait_seconds 50 until status is \"ready\" or \"failed\". When ready it returns download URLs (plain HTTPS GET, no auth), the other",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "list_jobs",
+      "descriptionHash": "c94974e980a5eeff338a3276a4305800a3653970af1cab9f32af94d8fc2a20ad",
+      "description": "List your most recent cleaning jobs (newest first) with job_id, file name, time, duration and status. Use get_job for download links.",
+      "labels": [
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: clean_audio, get_job · Private data: get_account, create_upload, import_url, estimate, clean_audio, list_jobs · Public sink: get_account, create_upload, import_url, estimate.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: clean_audio, get_job · Private data: get_account, create_upload, import_url, estimate, clean_audio, list_jobs · Public sink: get_account, create_upload, import_url, estimate"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

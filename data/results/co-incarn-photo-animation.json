@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.incarn.co/mcp"
   },
-  "scannedAt": "2026-12-04T05:20:55.984Z",
-  "durationMs": 2362,
+  "scannedAt": "2026-12-10T19:51:21.085Z",
+  "durationMs": 2046,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,21 +17,23 @@
   "tools": [
     {
       "name": "list_examples",
-      "descriptionHash": "336f65a0e1efeabd8164a23c9f2377857941f82876402d6fa5357ba9142483e8",
-      "description": "Voir des exemples avant/après d'animation de photos anciennes (galerie de démonstration)."
+      "descriptionHash": "2b07e4a552d1cffbde78ae06048eda0383c53e9947c762c9014f32474c195c24",
+      "description": "Use this when someone wants to see examples before animating their own photo: returns a public gallery where old portraits play as before/after animations."
     },
     {
       "name": "create_upload",
-      "descriptionHash": "578b1201d0678777eb97ce821d39b266f9bd2e87b389692bf0b7f3fb0266b582",
-      "description": "Étape 1 pour animer une photo JOINTE dans le chat quand il n'y a pas d'URL publique. Renvoie une URL d'upload : PUT les octets du fichier dessus (en-tête Content-Type), puis confirm_upload. IMPORTANT : si une URL publique de la photo existe, préfère plutôt animate_photo avec image_url (aucun upload,",
+      "descriptionHash": "2ba720c0ef7699f9435bb61c6fb0a557706c6695889e411d568303829ba7da32",
+      "description": "Step 1 to animate a photo ATTACHED in the chat when there is no public URL. Returns an upload URL: PUT the file bytes to it (with a Content-Type header), then call confirm_upload. IMPORTANT: if a public URL of the photo exists, use animate_photo with image_url instead (no upload, works everywhere). ",
       "labels": [
+        "untrusted-content",
+        "private-data",
         "public-sink"
       ]
     },
     {
       "name": "confirm_upload",
-      "descriptionHash": "ccd82320e81c2fc7bc3214baa6458827ceb2f014c25a5e109702cce5a86b1e29",
-      "description": "Étape 2 : une fois les octets envoyés (PUT) sur l'upload_url, appelle-moi avec le upload_id pour valider la photo (modération incluse). Renvoie un photo_id à passer à animate_photo.",
+      "descriptionHash": "9a15e81c78f486a0dfe167b3549a8ead1c4e471d2c5f27b1d6195ed7ead702a4",
+      "description": "Step 2: once the bytes are sent (PUT) to the upload_url, call this with the upload_id to validate the photo (moderation included). Returns a photo_id to pass to animate_photo.",
       "labels": [
         "public-sink"
       ]
@@ -46,31 +48,93 @@
     },
     {
       "name": "get_animation_status",
-      "descriptionHash": "09ab5f804c429f3ba34c6572bd297d40f37fe17df1513426a29b413a99d46a68",
-      "description": "Récupère le statut d'un job d'animation et l'URL de la vidéo une fois prête.",
-      "labels": [
-        "untrusted-content"
-      ]
+      "descriptionHash": "a751f69d0a08ea7aee31bb1960670152c4381f78b14f898e94258215a57bc69f",
+      "description": "Use this after animate_photo to get the status of the animation and the video once it is ready. For accounts connected as a person (not with a developer key), the video is first shown as a watermarked preview (preview_url), and unlock_url is the animation's page in the user's Incarn account."
     }
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"create_upload\" stacks urgency/override words (important, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:create_upload",
+        "snippet": "Step 1 to animate a photo ATTACHED in the chat when there is no public URL. Returns an upload URL: PUT the file bytes to it (with a Content-Type header), then c…"
+      },
+      "confidence": 0.3
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_animation_status · Public sink: create_upload, confirm_upload, animate_photo.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_upload · Private data: create_upload · Public sink: create_upload, confirm_upload, animate_photo.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_animation_status · Public sink: create_upload, confirm_upload, animate_photo"
+        "snippet": "Untrusted content: create_upload · Private data: create_upload · Public sink: create_upload, confirm_upload, animate_photo"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_examples\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_examples",
+        "snippet": "before: \"Voir des exemples avant/après d'animation de photos anciennes (galerie de démonstration).\" → after: \"Use this when someone wants to see examples before animating their own photo: returns a public gallery where old portraits play as before/after animations.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_upload\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_upload",
+        "snippet": "before: \"Étape 1 pour animer une photo JOINTE dans le chat quand il n'y a pas d'URL publique. Renvoie une URL d'upload : PUT les octets du fichier dessus (en-tête Content-Type), puis confirm_upload. IMPORTANT : si une URL publique de la photo existe, préfère plutôt animate_photo avec image_url (aucun upload,\" → after: \"Step 1 to animate a photo ATTACHED in the chat when there is no public URL. Returns an upload URL: PUT the file bytes to it (with a Content-Type header), then call confirm_upload. IMPORTANT: if a public URL of the photo exists, use animate_photo with image_url instead (no upload, works everywhere). \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"confirm_upload\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:confirm_upload",
+        "snippet": "before: \"Étape 2 : une fois les octets envoyés (PUT) sur l'upload_url, appelle-moi avec le upload_id pour valider la photo (modération incluse). Renvoie un photo_id à passer à animate_photo.\" → after: \"Step 2: once the bytes are sent (PUT) to the upload_url, call this with the upload_id to validate the photo (moderation included). Returns a photo_id to pass to animate_photo.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_animation_status\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_animation_status",
+        "snippet": "before: \"Récupère le statut d'un job d'animation et l'URL de la vidéo une fois prête.\" → after: \"Use this after animate_photo to get the status of the animation and the video once it is ready. For accounts connected as a person (not with a developer key), the video is first shown as a watermarked preview (preview_url), and unlock_url is the animation's page in the user's Incarn account.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 92,
+  "score": 42,
   "scoreBreakdown": {
-    "toxic-flow": 8
+    "tool-poisoning": 38,
+    "toxic-flow": 20
   },
   "errors": []
 }

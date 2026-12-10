@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://llmapiprice.com/mcp"
+  },
+  "scannedAt": "2026-12-10T20:41:05.661Z",
+  "durationMs": 1209,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_models",
+      "descriptionHash": "87561859c64df0d499818e4a6925bbb6d208c76fdcb21cc699088d16ee87ac0d",
+      "description": "Search the live official model catalogue by name/id, provider, capability, context window, blended price or free tier. Returns official USD per 1M tokens plus source_url and checked_at.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_model_offers",
+      "descriptionHash": "e94b25368a906ead1743b54b191dbfe7a2a13d42b967f7b8d81d3a1d54fc7809",
+      "description": "Official price plus up to 10 trusted non-risky relay offers for one model, sorted by 3:1 blended price and with savings versus the official list. Falls back to a fuzzy name/id match."
+    },
+    {
+      "name": "get_best_prices",
+      "descriptionHash": "47d4f08c0527ab35ecfc3615be718e51e6ceab4c46ec6b2eaea3b4b399809b88",
+      "description": "For each model, the cheapest trusted non-risky relay offer, the relay name, the 3:1 blended price and the discount versus the official list. Sorted by discount, highest first. Use get_model_offers for every offer of one model."
+    },
+    {
+      "name": "get_providers",
+      "descriptionHash": "1e667f24a2bd2639c398f9efe042759f69227020f1af7e359e629e81f6fd6ac5",
+      "description": "Providers (relays and gateways) we track: price rank by median gap to the market's cheapest offer, models and offers, how many models each is cheapest on, uptime and last check. Use get_best_prices for model-level best offers."
+    },
+    {
+      "name": "get_best_by_job",
+      "descriptionHash": "03f0c9ee168f703e5ba0e9efabed1245bb32750efdc93168b8954e483dcba5e8",
+      "description": "List the available jobs, or rank models for one job (coding-agents, cheap-chat, vision, reasoning, long-context, free) with the cheapest trusted relay offer for each model.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "estimate_cost",
+      "descriptionHash": "62f83a7bbe721aaf996a86546ddd52ee4ca2938eeeec5ea130415aaf559b333b",
+      "description": "Estimate monthly USD cost from input/output tokens and daily requests, optionally using cache-hit pricing, then rank the cheapest official models first.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_price_changes",
+      "descriptionHash": "8e568c419f48477b68878abd7cd82287ca4bd6304c53c2f87d7237332528f5b5",
+      "description": "Recent official input/output price changes with old and new USD per 1M tokens, direction, percent change and changed_at. Defaults to the last 7 days.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "submit_feedback",
+      "descriptionHash": "993d09bc72d4758d572f8a342932d499fb10e1ac2d2f0ff1358528afce355d91",
+      "description": "Log a wrong price, a missing model or relay, a feature request or another correction. Ask the user before calling this. Stores the message, optional model key, client, country and email, and notifies the operator when email is configured.",
+      "labels": [
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"submit_feedback\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:submit_feedback",
+        "snippet": "Log a wrong price, a missing model or relay, a feature request or another correction. Ask the user before calling this. Stores the message, optional model key, …"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_best_by_job · Private data: search_models, estimate_cost, get_price_changes · Public sink: submit_feedback.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_best_by_job · Private data: search_models, estimate_cost, get_price_changes · Public sink: submit_feedback"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

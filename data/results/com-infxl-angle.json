@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.angle.app.infxl.com/mcp"
   },
-  "scannedAt": "2026-12-08T15:42:12.853Z",
-  "durationMs": 805,
+  "scannedAt": "2026-12-10T19:54:33.985Z",
+  "durationMs": 878,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,10 +17,11 @@
   "tools": [
     {
       "name": "check_company",
-      "descriptionHash": "b8c97f20f21698ce8dd82a4c76e296ba58aaf50fb3c6fb5e974775adf5c5823b",
+      "descriptionHash": "0245f2b1705cbc448734739ae86698b514828555ff8b8a5ffa4069dea0a8fc7f",
       "description": "Check that a company's website is usable for a brief, before spending anything. Pass the domain (acme.com) or any URL on it. Returns the normalised domain, the company name if this company has been seen before (otherwise null), and the credits available. Free: no credit is spent and no brief is star",
       "labels": [
-        "untrusted-content"
+        "untrusted-content",
+        "private-data"
       ]
     },
     {
@@ -34,7 +35,7 @@
     },
     {
       "name": "get_brief",
-      "descriptionHash": "30e44e956eec1810d20f3c112279ebda36ff908444ac6502130bb8c23b5f4310",
+      "descriptionHash": "4afc3e1ef5a880ada5d4abe7802884d48486034ac7072ce1e101e055ac4d44fd",
       "description": "Get the status of a brief started with request_brief and, once it is ready, the brief. While it is queued or generating, wait poll_after_seconds (30, or 60 once queued 5 minutes) and call again; waiting_seconds is the time since the request. A brief normally takes 3 to 6 minutes, and waiting in the ",
       "labels": [
         "untrusted-content",
@@ -69,6 +70,19 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"get_brief\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:get_brief",
+        "snippet": "Get the status of a brief started with request_brief and, once it is ready, the brief. While it is queued or generating, wait poll_after_seconds (30, or 60 once…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
       "id": "MCP-TOOL-POISON-007",
       "severity": "low",
       "category": "tool-poisoning",
@@ -97,18 +111,44 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: check_company, get_brief, get_sample_brief · Private data: request_brief, get_account, get_sample_brief · Public sink: request_brief, get_brief, get_sample_brief · Destructive: get_brief, get_sample_brief.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: check_company, get_brief, get_sample_brief · Private data: check_company, request_brief, get_account, get_sample_brief · Public sink: request_brief, get_brief, get_sample_brief · Destructive: get_brief, get_sample_brief.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: check_company, get_brief, get_sample_brief · Private data: request_brief, get_account, get_sample_brief · Public sink: request_brief, get_brief, get_sample_brief · Destructive: get_brief, get_sample_brief"
+        "snippet": "Untrusted content: check_company, get_brief, get_sample_brief · Private data: check_company, request_brief, get_account, get_sample_brief · Public sink: request_brief, get_brief, get_sample_brief · Destructive: get_brief, get_sample_brief"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_company\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_company",
+        "snippet": "before: \"Check that a company's website is usable for a brief, before spending anything. Pass the domain (acme.com) or any URL on it. Returns the normalised domain, the company name if this company has been seen before (otherwise null), and the credits available. Free: no credit is spent and no brief is star\" → after: \"Check that a company's website is usable for a brief, before spending anything. Pass the domain (acme.com) or any URL on it. Returns the normalised domain, the company name if this company has been seen before (otherwise null), and the credits available. Free: no credit is spent and no brief is star\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_brief\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_brief",
+        "snippet": "before: \"Get the status of a brief started with request_brief and, once it is ready, the brief. While it is queued or generating, wait poll_after_seconds (30, or 60 once queued 5 minutes) and call again; waiting_seconds is the time since the request. A brief normally takes 3 to 6 minutes, and waiting in the \" → after: \"Get the status of a brief started with request_brief and, once it is ready, the brief. While it is queued or generating, wait poll_after_seconds (30, or 60 once queued 5 minutes) and call again; waiting_seconds is the time since the request. A brief normally takes 3 to 6 minutes, and waiting in the \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 76,
+  "score": 44,
   "scoreBreakdown": {
-    "tool-poisoning": 5,
+    "tool-poisoning": 36,
     "toxic-flow": 20
   },
   "errors": []

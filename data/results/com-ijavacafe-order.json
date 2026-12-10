@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://ijavacafe.com/api/mcp"
+  },
+  "scannedAt": "2026-12-10T19:54:32.668Z",
+  "durationMs": 1001,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_locations",
+      "descriptionHash": "57a63aba7bbcdbbc3e6fdf0321b07f862f3a1dd5e59a52c267ffb10bfb5d4d97",
+      "description": "iJava cafe locations with address, phone, weekly hours, and whether online pickup orders are open right now."
+    },
+    {
+      "name": "search_menu",
+      "descriptionHash": "68d897f62438f165464d65b0dce365fec50ee54f465a6f5ad2474fe6488b656c",
+      "description": "Search one cafe's orderable menu. Returns item_id, price, sizes and modifiers, which create_order needs. Prices are in USD before tax."
+    },
+    {
+      "name": "create_order",
+      "descriptionHash": "566f38cc34749bc1b3e5b8808adc37d4d62d27262f5e7bba351c4d2585386ee0",
+      "description": "Prices a pickup order and returns a secure Stripe payment link. Show payment_url to the customer yourself; set notify_email or notify_sms only if the customer asks to get the link by email or text. Nothing is charged until the customer opens the link and pays. The kitchen gets the order once payment",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_order_status",
+      "descriptionHash": "57a150512c182ad0967cf4e6ad1e83b934506fe9aa581c0626157041ee5cb80a",
+      "description": "Status, pickup time, items and total for an order. Needs the order number and the email it was placed with.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"create_order\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:create_order",
+        "snippet": "Prices a pickup order and returns a secure Stripe payment link. Show payment_url to the customer yourself; set notify_email or notify_sms only if the customer a…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "medium",
+      "category": "toxic-flow",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_order, get_order_status · Public sink: create_order, get_order_status.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: create_order, get_order_status · Public sink: create_order, get_order_status"
+      },
+      "confidence": 0.45,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 72,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 8
+  },
+  "errors": []
+}

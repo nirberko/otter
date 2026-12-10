@@ -73,6 +73,27 @@
     {
       "name": "close_evidence_case",
       "descriptionHash": "935dca018d816c9bf0b0e7041ad5e89f31481b979e039774dac7c2bf0be09fa2",
+      "description": "Free; requires an API key. Closes the case and returns the orchestrator-signed manifest: all steps, the reference verification of each, and the evidence gaps found. Gaps are stated, never filled in. When you reportree, no key on the public MCP endpoint. Read public release history and distinguish available cloud tools, experimental local tools and blocked confidential processing. No execution or purchase.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "verify_evidence_package",
+      "descriptionHash": "2ed1c0dd1f2597e726614a29d868af03da6afbb0eaa103cf55015a8181dc0407",
+      "description": "Free. Independently verifies an AUN evidence package (signatures, hashes, temporal binding, recomputation) and applies the governance policy. Reports each dimension separately; never a single trust score. The same check runs offline with the open-source verifier (MIT) – see the AUN-EP/0.1 specificat"
+    },
+    {
+      "name": "open_evidence_case",
+      "descriptionHash": "0951b2563c5bbb979d19b2c09c5194aed409cfb30a11b6492f4ddcb6a8efe07e",
+      "description": "Free; requires an API key. Opens a case for one piece of work. Pass the case_id to each call; close with close_evidence_case for the signed manifest and gaps. New cases are private by default. Explicit visibility 'link' makes title, purpose and step digests accessible to link holders.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "close_evidence_case",
+      "descriptionHash": "935dca018d816c9bf0b0e7041ad5e89f31481b979e039774dac7c2bf0be09fa2",
       "description": "Free; requires an API key. Closes the case and returns the orchestrator-signed manifest: all steps, the reference verification of each, and the evidence gaps found. Gaps are stated, never filled in. When you report the work to a person, include case_url.",
       "labels": [
         "private-data"
@@ -106,6 +127,14 @@
       "labels": [
         "private-data"
       ]
+    },
+    {
+      "name": "buy_credits",
+      "descriptionHash": "8c35f46d6a9822798b7d0a690a591fadfa112455ac831e92d8469ac38a0a7c8a",
+      "description": "Free; requires an API key. Creates a Stripe Checkout link for a credit pack. A PERSON must pay on that page (card); you cannot pay autonomously. Give checkout_url / message_for_user to your user; credits are added to the same API key's account automatically after payment, then check get_account_bala",
+      "labels": [
+        "private-data"
+      ]
     }
   ],
   "findings": [
@@ -134,6 +163,19 @@
       "confidence": 0.65
     },
     {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: state_observe, evidence_table, record_capture, get_release_feed · Private data: calc_decimal, hash_sha256_verify, json_schema_validate, claim_source_check, state_observe, evidence_table, record_capture, open_evidence_case, close_evidence_case, request_human_approval, get_approval_status, get_account_balance, buy_credits · Public sink: calc_decimal, hash_sha256_verify, json_schema_validate, claim_source_check, record_capture · Destructive: json_schema_validate.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: state_observe, evidence_table, record_capture, get_release_feed · Private data: calc_decimal, hash_sha256_verify, json_schema_validate, claim_source_check, state_observe, evidence_table, record_capture, open_evidence_case, close_evidence_case, request_human_approval, get_approval_status, get_account_balance, buy_credits · Public sink: calc_decimal, hash_sha256_verify, json_schema_validate, claim_source_check, record_capture · Destructive: json_schema_validate"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
       "id": "MCP-RUGPULL-001",
       "severity": "high",
       "category": "tool-poisoning",
@@ -141,7 +183,7 @@
       "detail": "Tool \"calc_decimal\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:calc_decimal",
-        "snippet": "before: \"Exact sum or product of decimal strings with banker's rounding (half-even) to a requested scale. No floating point. For invoices, ledgers, tax and unit conversions where 0.1 + 0.2 must be exactly 0.30. Costs 1 credit(s) per call. Returns the output plus a signed evidence package reference that anyon\" → after: \"Exact sum or product of decimal strings with banker's rounding (half-even) to a requested scale. No floating point. For invoices, ledgers, tax and unit conversions where 0.1 + 0.2 must be exactly 0.30. Costs 1 credit(s) per call. TRY IT WITHOUT A KEY: up to 10 free calls per day with a real signed r\""
+        "snippet": "before: \"Exact sum or product of decimal strings with banker's rounding (half-even) to a requested scale. No floating point. For invoices, ledgers, tax and unit conversions where 0.1 + 0.2 must be exactly 0.30. Costs 1 credit(s) per call. TRY IT WITHOUT A KEY: up to 10 free calls per day with a real signed r\" → after: \"Exact sum or product of decimal strings with banker's rounding (half-even) to a requested scale. No floating point. For invoices, ledgers, tax and unit conversions where 0.1 + 0.2 must be exactly 0.30. Costs 1 credit(s) per call. TRY IT WITHOUT A KEY: real signed result, no setup. Optional random UU\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -154,7 +196,7 @@
       "detail": "Tool \"hash_sha256_verify\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:hash_sha256_verify",
-        "snippet": "before: \"Computes the SHA-256 digest of content (utf8 or base64) and compares it with an expected digest. A match proves byte identity only — not authorship, not truth of the content. Costs 1 credit(s) per call. Returns the output plus a signed evidence package reference that anyone can verify with verify_ev\" → after: \"Computes the SHA-256 digest of content (utf8 or base64) and compares it with an expected digest. A match proves byte identity only — not authorship, not truth of the content. Costs 1 credit(s) per call. TRY IT WITHOUT A KEY: up to 10 free calls per day with a real signed result (no setup). For more,\""
+        "snippet": "before: \"Computes the SHA-256 digest of content (utf8 or base64) and compares it with an expected digest. A match proves byte identity only — not authorship, not truth of the content. Costs 1 credit(s) per call. TRY IT WITHOUT A KEY: up to 10 free calls per day with a real signed result (no setup). For more,\" → after: \"Computes the SHA-256 digest of content (utf8 or base64) and compares it with an expected digest. A match proves byte identity only — not authorship, not truth of the content. Costs 1 credit(s) per call. TRY IT WITHOUT A KEY: real signed result, no setup. Optional random UUID trial_id: 10 calls per d\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -167,7 +209,7 @@
       "detail": "Tool \"json_schema_validate\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:json_schema_validate",
-        "snippet": "before: \"Validates a JSON instance against a JSON Schema using a documented keyword subset. Unsupported keywords are listed and mark the result INCOMPLETE instead of silently passing. Costs 2 credit(s) per call. Returns the output plus a signed evidence package reference that anyone can verify with verify_ev\" → after: \"Validates a JSON instance against a JSON Schema using a documented keyword subset. Unsupported keywords are listed and mark the result INCOMPLETE instead of silently passing. Costs 2 credit(s) per call. Requires an API key (free trial for business users); without one the call returns UNAUTHENTICATED\""
+        "snippet": "before: \"Validates a JSON instance against a JSON Schema using a documented keyword subset. Unsupported keywords are listed and mark the result INCOMPLETE instead of silently passing. Costs 2 credit(s) per call. Requires an API key (free trial for business users); without one the call returns UNAUTHENTICATED\" → after: \"Validates a JSON instance against a JSON Schema using a documented keyword subset. Unsupported keywords are listed and mark the result INCOMPLETE instead of silently passing. Costs 2 credit(s) per call. TRY IT WITHOUT A KEY: real signed result, no setup. Optional random UUID trial_id: 10 calls per d\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -177,10 +219,10 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"verify_evidence_package\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"claim_source_check\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:verify_evidence_package",
-        "snippet": "before: \"Free. Independently verifies an AUN evidence package (signatures, hashes, temporal binding, recomputation) and applies the governance policy. Reports each dimension separately; never a single trust score.\" → after: \"Free. Independently verifies an AUN evidence package (signatures, hashes, temporal binding, recomputation) and applies the governance policy. Reports each dimension separately; never a single trust score. The same check runs offline with the open-source verifier (MIT) – see the AUN-EP/0.1 specificat\""
+        "source": "tool:claim_source_check",
+        "snippet": "before: \"Checks whether each quote an agent cites actually occurs verbatim in the source text it names, and binds every source by SHA-256. Catches invented citations (QUOTE_NOT_FOUND) and unsourced claims (NO_SOURCE). It does not judge whether a source is true or whether a quote supports its claim. Costs 1 c\" → after: \"Checks whether each quote an agent cites actually occurs verbatim in the source text it names, and binds every source by SHA-256. Catches invented citations (QUOTE_NOT_FOUND) and unsourced claims (NO_SOURCE). It does not judge whether a source is true or whether a quote supports its claim. Costs 1 c\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -190,18 +232,19 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_account_balance\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"open_evidence_case\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:get_account_balance",
-        "snippet": "before: \"Returns the remaining trial and paid credits of the calling API key.\" → after: \"Returns the remaining trial and paid credits of the calling API key. Requires an API key.\""
+        "source": "tool:open_evidence_case",
+        "snippet": "before: \"Free; requires an API key. Opens a case for one piece of work (e.g. 'Update DNS for example.com'). Pass the returned case_id to every tool call of that work: each becomes the next hash-chained step. Use state_observe before an action (pre-state) and after it (readback). Close with close_evidence_cas\" → after: \"Free; requires an API key. Opens a case for one piece of work. Pass the case_id to each call; close with close_evidence_case for the signed manifest and gaps. New cases are private by default. Explicit visibility 'link' makes title, purpose and step digests accessible to link holders.\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 59,
+  "score": 39,
   "scoreBreakdown": {
-    "tool-poisoning": 41
+    "tool-poisoning": 41,
+    "toxic-flow": 20
   },
   "errors": []
 }
