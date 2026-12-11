@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://x402.ai-get.top/mcp"
+  },
+  "scannedAt": "2026-12-11T21:26:24.704Z",
+  "durationMs": 2477,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "delete_message",
+      "descriptionHash": "23126da019ae56285d392c4ece713fdcabc33da1f51a0d98e6f0e6e070bcea1b",
+      "description": "Delete one message by id from the mailbox of the caller's token. Unknown or foreign ids are not found.",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "list_messages",
+      "descriptionHash": "ce6978d60d02068eb4d66d7b052ce660a3a0e857c5d2bca6c7d5b91050af7738",
+      "description": "List messages in the mailbox of the caller's token, newest first. Returns summaries with a preview, the mailbox total, and expires_at (the same expires_at as the create and renew replies). The top-level expires_at is when the mailbox ends (after it every message route answers 401); each message's ex",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_rejections",
+      "descriptionHash": "8201eedb9c0b7cf79b53ae824c4e0193bfbd4d11c189f89e5f1d2b0f74edbc1c",
+      "description": "Call this when you expected a message and it did not arrive. Returns the last 20 deliveries to this mailbox that were refused, newest first: when (rejected_at), the SMTP stage (rcpt or data), the sender and recipient as the sender's server gave them, the reason code, and in plain words what it means",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "read_attachment",
+      "descriptionHash": "53dcd3fa5d23dcf4391fb36b4dde26a441871268cdddd75a85f78037c65623d7",
+      "description": "Read one attachment's bytes for a message in the caller's mailbox. Arguments are id, the message id, and blob_id, the blobId of an entry in attachments of the read_message reply. Unknown or foreign ids are not found. Reply fields: name, type, bytes (standard base64 text).",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "read_message",
+      "descriptionHash": "1f0de08fc04b82701d5a3b472e0c2a5fb412bc655e60730491f27b116354b965",
+      "description": "Read one message by id: headers, text and HTML body, attachment metadata. Mail is accepted from any sender. Each message has senderVerified: true when its sender was verified (a DKIM signature passed and matches the From domain), false when it was not, and no senderVerified when unknown. False or mi",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "submit_payment_feedback",
+      "descriptionHash": "f0f49fe7b1710701574dbcccd2fd706f172ada7e79e588475ec8045371135f98",
+      "description": "Submit feedback (bug, idea, or payment) about a payment for this mailbox. Not a refund and not a payout. Optional payment_id; omit to use the newest payment still linked to the mailbox. kind idea is a feature request: offer_atomic must be at least 50000000 (at least 50 USDC; you choose the amount; s",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"submit_payment_feedback\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:submit_payment_feedback",
+        "snippet": "Submit feedback (bug, idea, or payment) about a payment for this mailbox. Not a refund and not a payout. Optional payment_id; omit to use the newest payment sti…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_messages, list_rejections, read_attachment, read_message, submit_payment_feedback · Private data: delete_message, list_messages · Public sink: list_messages, read_message, submit_payment_feedback · Destructive: delete_message.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: list_messages, list_rejections, read_attachment, read_message, submit_payment_feedback · Private data: delete_message, list_messages · Public sink: list_messages, read_message, submit_payment_feedback · Destructive: delete_message"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

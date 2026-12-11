@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://products.datamainstay.com/mcp"
   },
-  "scannedAt": "2026-12-06T13:43:07.223Z",
-  "durationMs": 908,
+  "scannedAt": "2026-12-11T21:06:14.850Z",
+  "durationMs": 1088,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,25 +17,35 @@
   "tools": [
     {
       "name": "search_products",
-      "descriptionHash": "a6de947dc93e99c855e392d4b246e38b2972aa7700c46a94a353572db4284125",
-      "description": "Search approved local public products and, for eligible queries, separate live supplier MCP results. Eligible queries may be sent to an independent supplier; set include_external=false for local-only search. Use supplier_id and share_query=true to explicitly select a newly approved supplier; otherwi"
+      "descriptionHash": "cfb3fc03dc3dac9307ebaefa242672ef6bd8b79cccf6c22588e240e05991180d",
+      "description": "Search published local public products. External results are separate and not locally approved. External search requires include_external=true, a specific supplier_id and share_query=true after authorization to share a nonconfidential query. No pricing, stock or compliance guarantee.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "find_technical_products",
+      "descriptionHash": "6b8e93b18e4d11a249b65d5314d97e837797b5adb476d9eb7a030ff483eb2535",
+      "description": "Evaluate explicit technical requirements against published source facts. Returns matches, missing specifications, mismatches and evidence; no engineering suitability guarantee or unit conversion."
     },
     {
       "name": "get_product",
-      "descriptionHash": "0f65d1758e0a9072278710af7fff408c093d420da27eef7b8656691ffaff8d49",
-      "description": "Get a published product, its original manufacturer-sourced labels/values and evidence; do not infer compliance or convert units."
+      "descriptionHash": "d9213ff0d6df087a7f00860a980996d188ae71f5a1a0ae2933bf62d16e7d6040",
+      "description": "Get a published product by its catalog UUID, including original source labels, values, provenance and evidence. No compliance or unit-conversion inference."
     },
     {
       "name": "get_product_evidence",
-      "descriptionHash": "24055b39ba1a2833b1c18e06ec85b8d62f4693a3e6ed6c48e0b9b099064b0018",
-      "description": "Get bounded source-linked evidence for approved product facts. Sources can change after observation."
+      "descriptionHash": "b76a777b4c59edf5331fdd6dba1f290899e9e2d3e4cee6b7971e678d938ae620",
+      "description": "Get bounded source-linked evidence for published product facts. Sources can change after observation."
     },
     {
       "name": "get_supplier_contact",
-      "descriptionHash": "1797a2eac625a5b3cf989c347f3de4586ace11b38c02c0bf9e478ba5917fc0bb",
-      "description": "Get only the verified official manufacturer sales/RFQ link. Not a completed inquiry, quote or purchase.",
+      "descriptionHash": "4217bddc0a6bdd6128487e9554150d02ce020fb83c61dc4fc80d255a37061311",
+      "description": "Get authorized public business email or phone when available, or an official manufacturer contact link for a published product. Not a completed inquiry, quote or purchase.",
       "labels": [
-        "private-data"
+        "untrusted-content",
+        "private-data",
+        "public-sink"
       ]
     },
     {
@@ -120,12 +130,37 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Description references secrets/credentials",
+      "detail": "Description of \"search_products\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:search_products",
+        "snippet": "Search published local public products. External results are separate and not locally approved. External search requires include_external=true, a specific suppl…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
       "detail": "Description of \"search_external_supplier\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:search_external_supplier",
         "snippet": "Search exactly one approved external supplier. Explicit share_query=true permits forwarding this nonconfidential query to that supplier. Never send private requ…"
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_supplier_contact · Private data: get_supplier_contact, verify_product_claims, find_product_documents, check_product_risk, find_product_incentives, get_procurement_readiness, get_product_change_history, list_external_suppliers, search_external_supplier · Public sink: search_products, get_supplier_contact, search_external_supplier.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_supplier_contact · Private data: get_supplier_contact, verify_product_claims, find_product_documents, check_product_risk, find_product_incentives, get_procurement_readiness, get_product_change_history, list_external_suppliers, search_external_supplier · Public sink: search_products, get_supplier_contact, search_external_supplier"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     },
     {
       "id": "MCP-RUGPULL-001",
@@ -135,15 +170,55 @@
       "detail": "Tool \"search_products\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:search_products",
-        "snippet": "before: \"Search independently approved PUBLIC manufacturer product specifications. No pricing, stock or technical-compliance guarantee.\" → after: \"Search approved local public products and, for eligible queries, separate live supplier MCP results. Eligible queries may be sent to an independent supplier; set include_external=false for local-only search. Use supplier_id and share_query=true to explicitly select a newly approved supplier; otherwi\""
+        "snippet": "before: \"Search approved local public products and, for eligible queries, separate live supplier MCP results. Eligible queries may be sent to an independent supplier; set include_external=false for local-only search. Use supplier_id and share_query=true to explicitly select a newly approved supplier; otherwi\" → after: \"Search published local public products. External results are separate and not locally approved. External search requires include_external=true, a specific supplier_id and share_query=true after authorization to share a nonconfidential query. No pricing, stock or compliance guarantee.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_product\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_product",
+        "snippet": "before: \"Get a published product, its original manufacturer-sourced labels/values and evidence; do not infer compliance or convert units.\" → after: \"Get a published product by its catalog UUID, including original source labels, values, provenance and evidence. No compliance or unit-conversion inference.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_product_evidence\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_product_evidence",
+        "snippet": "before: \"Get bounded source-linked evidence for approved product facts. Sources can change after observation.\" → after: \"Get bounded source-linked evidence for published product facts. Sources can change after observation.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_supplier_contact\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_supplier_contact",
+        "snippet": "before: \"Get only the verified official manufacturer sales/RFQ link. Not a completed inquiry, quote or purchase.\" → after: \"Get authorized public business email or phone when available, or an official manufacturer contact link for a published product. Not a completed inquiry, quote or purchase.\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 70,
+  "score": 40,
   "scoreBreakdown": {
-    "tool-poisoning": 30
+    "tool-poisoning": 40,
+    "toxic-flow": 20
   },
   "errors": []
 }

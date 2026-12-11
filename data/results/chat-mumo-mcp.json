@@ -18,7 +18,7 @@
     {
       "name": "create_deliberation",
       "descriptionHash": "f44facb87872eca55e1f4b54532fde128be53cb47b6706115d79562abc598691",
-      "description": "Start a multi-model AI deliberation on a question or decision.\n\nRuns the prompt through multiple frontier AI models in parallel and collects each model's typed reactions (KEEP/EXPLORE/CHALLENGE/CORE/SHIFT) to the others' claims, showing where they agree and diverge.\n\n**Returns immediately (async).**",
+      "description": "Start a multi-model AI deliberation on a question or decision.\n\nRuns the prompt through multiple frontier AI models in pparallel and collects each model's typed reactions (KEEP/EXPLORE/CHALLENGE/CORE/SHIFT) to the others' claims, showing where they agree and diverge.\n\nUse when a decision, plan or des",
       "labels": [
         "untrusted-content",
         "destructive"
@@ -26,16 +26,16 @@
     },
     {
       "name": "ask_a_model",
-      "descriptionHash": "8445a71a521975a69bec04918a48b752979ff34c5fa25f5904a7c8fddf0fad43",
-      "description": "Send a question to one model the user chooses. Use this when the user asks for a single model's answer or a second opinion from a specific model.\n\nThis is not a deliberation: there are no other models, so there are no cross-model reactions. For structured disagreement between 2–3 models, use `create",
+      "descriptionHash": "01f080752feee5dd0ff8659d7b28942da45a2aee9cc76dcaf79ce5c0531395cb",
+      "description": "Send a question to one model the user chooses. Use this when the user asks for a single model's answer or a second opinion from a specific model.\n\nThis is not a deliberation: with one model there are no cross-model reactions. For a panel of 2–3 models that answer and react to each other, use `create",
       "labels": [
         "public-sink"
       ]
     },
     {
       "name": "append_round",
-      "descriptionHash": "ec8f649b467c6d73c701dc10c8e1dc8ebb303ab7cab30ec966dab91ef139478a",
-      "description": "Add a follow-up round to an existing deliberation session.\n\nUse after you have summarized the previous round for the user and they have agreed to another round. Suggest one when a contested point could change the answer; do not append on your own. The `snippets` array carries your own reactions: spe",
+      "descriptionHash": "e1d66a7af873a508b5a1898dc5c5c9fddc328d78fcc80044320680e3ff4b2e6a",
+      "description": "Add a follow-up round to an existing deliberation session.\n\nUse after you have summarized the previous round for the user. When an open point or tradeoff is worth pressing, offer another round, and wait for the user's go-ahead before calling this tool. The `snippets` array carries your own reactions",
       "labels": [
         "untrusted-content",
         "public-sink"
@@ -61,12 +61,12 @@
     },
     {
       "name": "list_sessions",
-      "descriptionHash": "bb9fbe280c108979c88b0957ca5485abbc00b161cb3fd89dc82ed74c18fcf5fc",
-      "description": "List the caller's deliberation sessions, optionally filtered by status.\n\nMost useful for agents managing multiple concurrent sessions — use `status: 'ready'` to find sessions awaiting your next round. Returns a lightweight list (no response bodies); call `get_session` for full content."
+      "descriptionHash": "dc43594c5fd49728a40896b7ffa80d6a59aafa3ac479547d7565e3b45dc17ca2",
+      "description": "List the caller's deliberation sessions, optionally filtered by status.\n\nUse to find recent sessions, recover a lost `session_id`, or check active rounds (`status: 'streaming'` lists sessions with a round running). Returns a lightweight list (no response bodies); call `get_session` for full content."
     },
     {
       "name": "list_models",
-      "descriptionHash": "fa0db70fea7bb3c0046e2fcc864decaef879ea65546766922997d7330d3188d1",
+      "descriptionHash": "905b8579131e633ff09690afc7974f58b1f16c5a590803a8808cc566a6e65c8f",
       "description": "List the full model catalog, sorted by what your account can use: available on your plan, available on a higher plan, and unavailable right now (with the reason). Each model shows its id, provider, context window, max output tokens and pricing. Nothing is filtered out. It also shows your plan, how m",
       "labels": [
         "private-data"
@@ -84,7 +84,7 @@
     },
     {
       "name": "get_credit",
-      "descriptionHash": "dbd5ac947a3599fe0a2378319274cf217b4623fc48af09bb35b67bc3c758f810",
+      "descriptionHash": "0b4dfd3eae0b1401385085af07525c5253e095a3c9ab29fa94465a8dbab21f36",
       "description": "Fetch the caller's current credit wallet balance.\n\nReturns the balance left to spend. At or below zero, every new round is refused until the balance is replenished. Above zero, a round is admitted when the balance also covers that round's minimum (each model's reserved output plus input and the post",
       "labels": [
         "untrusted-content",
@@ -95,6 +95,19 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"append_round\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:append_round",
+        "snippet": "Add a follow-up round to an existing deliberation session. Use after you have summarized the previous round for the user. When an open point or tradeoff is wort…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
       "id": "MCP-TOOL-POISON-007",
       "severity": "low",
       "category": "tool-poisoning",
@@ -102,7 +115,7 @@
       "detail": "Description of \"append_round\" stacks urgency/override words (immediately, never, attention). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
       "evidence": {
         "source": "tool:append_round",
-        "snippet": "Add a follow-up round to an existing deliberation session. Use after you have summarized the previous round for the user and they have agreed to another round. …"
+        "snippet": "Add a follow-up round to an existing deliberation session. Use after you have summarized the previous round for the user. When an open point or tradeoff is wort…"
       },
       "confidence": 0.3
     },
@@ -118,11 +131,89 @@
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_deliberation\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_deliberation",
+        "snippet": "before: \"Start a multi-model AI deliberation on a question or decision.\n\nRuns the prompt through multiple frontier AI models in parallel and collects each model's typed reactions (KEEP/EXPLORE/CHALLENGE/CORE/SHIFT) to the others' claims, showing where they agree and diverge.\n\n**Returns immediately (async).**\" → after: \"Start a multi-model AI deliberation on a question or decision.\n\nRuns the prompt through multiple frontier AI models in parallel and collects each model's typed reactions (KEEP/EXPLORE/CHALLENGE/CORE/SHIFT) to the others' claims, showing where they agree and diverge.\n\nUse when a decision, plan or des\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"ask_a_model\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:ask_a_model",
+        "snippet": "before: \"Send a question to one model the user chooses. Use this when the user asks for a single model's answer or a second opinion from a specific model.\n\nThis is not a deliberation: there are no other models, so there are no cross-model reactions. For structured disagreement between 2–3 models, use `create\" → after: \"Send a question to one model the user chooses. Use this when the user asks for a single model's answer or a second opinion from a specific model.\n\nThis is not a deliberation: with one model there are no cross-model reactions. For a panel of 2–3 models that answer and react to each other, use `create\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"append_round\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:append_round",
+        "snippet": "before: \"Add a follow-up round to an existing deliberation session.\n\nUse after you have summarized the previous round for the user and they have agreed to another round. Suggest one when a contested point could change the answer; do not append on your own. The `snippets` array carries your own reactions: spe\" → after: \"Add a follow-up round to an existing deliberation session.\n\nUse after you have summarized the previous round for the user. When an open point or tradeoff is worth pressing, offer another round, and wait for the user's go-ahead before calling this tool. The `snippets` array carries your own reactions\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_sessions\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_sessions",
+        "snippet": "before: \"List the caller's deliberation sessions, optionally filtered by status.\n\nMost useful for agents managing multiple concurrent sessions — use `status: 'ready'` to find sessions awaiting your next round. Returns a lightweight list (no response bodies); call `get_session` for full content.\" → after: \"List the caller's deliberation sessions, optionally filtered by status.\n\nUse to find recent sessions, recover a lost `session_id`, or check active rounds (`status: 'streaming'` lists sessions with a round running). Returns a lightweight list (no response bodies); call `get_session` for full content.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_models\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_models",
+        "snippet": "before: \"List the full model catalog, sorted by what your account can use: available on your plan, available on a higher plan, and unavailable right now (with the reason). Each model shows its id, provider, context window, max output tokens and pricing. Nothing is filtered out. It also shows your plan, how m\" → after: \"List the full model catalog, sorted by what your account can use: available on your plan, available on a higher plan, and unavailable right now (with the reason). Each model shows its id, provider, context window, max output tokens and pricing. Nothing is filtered out. It also shows your plan, how m\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_credit\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_credit",
+        "snippet": "before: \"Fetch the caller's current credit wallet balance.\n\nReturns the balance left to spend. At or below zero, every new round is refused until the balance is replenished. Above zero, a round is admitted when the balance also covers that round's minimum (each model's reserved output plus input and the post\" → after: \"Fetch the caller's current credit wallet balance.\n\nReturns the balance left to spend. At or below zero, every new round is refused until the balance is replenished. Above zero, a round is admitted when the balance also covers that round's minimum (each model's reserved output plus input and the post\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 77,
+  "score": 39,
   "scoreBreakdown": {
-    "tool-poisoning": 3,
+    "tool-poisoning": 41,
     "toxic-flow": 20
   },
   "errors": []

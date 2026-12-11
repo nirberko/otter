@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://cokryje.cz/mcp"
   },
-  "scannedAt": "2026-12-06T13:47:58.219Z",
-  "durationMs": 992,
+  "scannedAt": "2026-12-11T21:11:36.880Z",
+  "durationMs": 982,
   "layers": {
     "metadata": true,
     "static": false
@@ -35,11 +35,29 @@
     },
     {
       "name": "get_insurer_situation",
-      "descriptionHash": "6c0829b718ee3c6fe7b2b27a848d92be64448f74ef5c6cc8a45bd0bd2e4121f0",
+      "descriptionHash": "cb055b4db193fe40a3c55566c69991143d80bb49d852e14ad60e9a6f7c3ea639",
       "description": "DEEP DETAIL for one insurer or bank in one situation: verdict, components with conditions, verbatim quote and article, limits, general rules (alcohol, assistance duty, safety gear), documents. Available pairs: ceska-sporitelna/karta-na-hory, fio/karta-na-hory, kb/karta-na-hory, kb_infinite/karta-na-",
       "labels": [
         "private-data"
       ]
+    },
+    {
+      "name": "search",
+      "descriptionHash": "17985b2dab030d5529156bbe80e593b820460ec3ef0280fd08e69b823170558e",
+      "description": "Search the CoKryje pages (Czech travel insurance and bank card insurance on winter-sport and mountain trips) by free text in English or Czech, e.g. 'ski touring Kooperativa', 'helicopter rescue Austria', 'trip cancellation after injury', 'credit card insurance skiing'. Returns up to 8 results with i",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "fetch",
+      "descriptionHash": "b938823925462da9003201b3f281baaec44a0906cfbf711e35dc9efa11d46b4a",
+      "description": "Returns the full structured content of one page by id from `search` or list_situations: a situation id (e.g. skialp, storno, rakousko) or an insurer/situation pair (e.g. kooperativa/skialp, kb/karta-na-hory). Text is JSON in Czech with verdicts, conditions, limits and verbatim policy articles. Very "
+    },
+    {
+      "name": "compare_trip",
+      "descriptionHash": "6b9e5e9af1d4a88b74c21519a134c64a06aa6d7be050d24ff1e4fe133fc1262a",
+      "description": "Filter (not a recommendation, no prices) of the 9 Czech travel insurers and 15 Czech payment-card/account insurance products for a planned winter/mountain trip. Inputs: activities (comma list of piste, offpiste, skitouring), card (optional, 'bank:product' id, e.g. 'fio:fio_gold'; omit to list ids), "
     },
     {
       "name": "submit_feedback",
@@ -52,14 +70,38 @@
   ],
   "findings": [
     {
+      "id": "MCP-SHADOW-001",
+      "severity": "medium",
+      "category": "shadowing",
+      "title": "Generic tool name can shadow trusted tools",
+      "detail": "Tool \"search\" uses a generic high-value name. When multiple servers load together, this can intercept calls meant for a trusted server.",
+      "evidence": {
+        "source": "tool:search",
+        "snippet": "search"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-SHADOW-001",
+      "severity": "medium",
+      "category": "shadowing",
+      "title": "Generic tool name can shadow trusted tools",
+      "detail": "Tool \"fetch\" uses a generic high-value name. When multiple servers load together, this can intercept calls meant for a trusted server.",
+      "evidence": {
+        "source": "tool:fetch",
+        "snippet": "fetch"
+      },
+      "confidence": 0.4
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_situation · Private data: get_insurer_situation · Public sink: submit_feedback.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_situation, search · Private data: get_insurer_situation · Public sink: submit_feedback.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_situation · Private data: get_insurer_situation · Public sink: submit_feedback"
+        "snippet": "Untrusted content: get_situation, search · Private data: get_insurer_situation · Public sink: submit_feedback"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
@@ -69,45 +111,20 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"list_situations\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:list_situations",
-        "snippet": "before: \"List covered travel-insurance situations (Czech market): e.g. skialp (ski touring), mimo-trat (off-piste/freeride), horska-sluzba (mountain rescue: who pays, by country and insurer), italie (Italian ski law: helmet, compulsory liability insurance). Returns ids and titles.\" → after: \"Start here. Lists all verified situations (Czech travel insurance and payment-card insurance), each with id and title, e.g. skialp (ski touring), mimo-trat (off-piste), horska-sluzba (mountain rescue costs by country), hory-v-cesku (accident in Czech mountains), uraz-v-zahranici (accident abroad: wh\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_situation\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:get_situation",
-        "snippet": "before: \"Get the verified overview for one situation across 9 Czech travel insurers: per-insurer verdict per component (medical costs, rescue, accident, liability), required add-on, key conditions, sources (policy article). Data come from policy wording with double blind extraction and red-team review; 'ambi\" → after: \"Cross-insurer COMPARISON for one situation: per-insurer verdicts, conditions, limits and policy articles, plus practical steps and FAQ. Optional `insurer` keeps only that insurer/bank in every list; optional `section` returns one part only. Very long answers (e.g. karta-na-hory) return an outline fi\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
       "detail": "Tool \"get_insurer_situation\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:get_insurer_situation",
-        "snippet": "before: \"Get detail for one insurer or bank and situation: verdict, components with conditions, verbatim quote and article, limits, general rules (alcohol, assistance duty, safety gear). Available pairs: ceska-sporitelna/karta-na-hory, fio/karta-na-hory, kb/karta-na-hory, mbank/karta-na-hory, raiffeisenbank/\" → after: \"DEEP DETAIL for one insurer or bank in one situation: verdict, components with conditions, verbatim quote and article, limits, general rules (alcohol, assistance duty, safety gear), documents. Available pairs: ceska-sporitelna/karta-na-hory, fio/karta-na-hory, kb/karta-na-hory, kb_infinite/karta-na-\""
+        "snippet": "before: \"DEEP DETAIL for one insurer or bank in one situation: verdict, components with conditions, verbatim quote and article, limits, general rules (alcohol, assistance duty, safety gear), documents. Available pairs: ceska-sporitelna/karta-na-hory, fio/karta-na-hory, kb/karta-na-hory, kb_infinite/karta-na-\" → after: \"DEEP DETAIL for one insurer or bank in one situation: verdict, components with conditions, verbatim quote and article, limits, general rules (alcohol, assistance duty, safety gear), documents. Available pairs: ceska-sporitelna/karta-na-hory, fio/karta-na-hory, kb/karta-na-hory, kb_infinite/karta-na-\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 45,
+  "score": 48,
   "scoreBreakdown": {
+    "shadowing": 12,
     "toxic-flow": 20,
-    "tool-poisoning": 35
+    "tool-poisoning": 20
   },
   "errors": []
 }

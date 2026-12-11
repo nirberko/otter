@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://ein.llc/mcp"
   },
-  "scannedAt": "2026-11-28T13:18:00.454Z",
-  "durationMs": 729,
+  "scannedAt": "2026-12-11T21:16:01.426Z",
+  "durationMs": 1515,
   "layers": {
     "metadata": true,
     "static": false
@@ -38,7 +38,7 @@
     {
       "name": "get_formation_contract",
       "descriptionHash": "4afa314d64ef51ce13c2c45d79c7a37d72ab830bd2ad8540ca8e00c25381e392",
-      "description": "Get the current OpenAPI document with  input fields and response schemas for formation assessment, application preparation and status.",
+      "description": "Get the current OpenAPI document with input fields and response schemas for formation assessment, application preparation and status.",
       "labels": [
         "private-data"
       ]
@@ -60,118 +60,81 @@
       "labels": [
         "untrusted-content"
       ]
+    },
+    {
+      "name": "open_paid_intake",
+      "descriptionHash": "ba60e0f8d73224207354ff64af116c34f973e1c1be76d54b7fbbf4ecc0a166c5",
+      "description": "Get the frozen USD quote, exact Base USDC payment resource and private owner link for formation or EIN-only. Confirm the quote and your spending authority before using x402 or MPP on the returned resource.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "read_paid_intake",
+      "descriptionHash": "39bcb224783f5c35f76105cf92dcbc15ec90f487e65d3a1c67a0d95ac97241c3",
+      "description": "Recover the original quote, finalized payment receipt and owner action using the same operation key and scoped credential. For pending settlement, GET the original payment resource without payment credentials to ask for reconciliation.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "draft_authority_letter",
+      "descriptionHash": "eb99de67b8d969d50db0aa74bc0de2eb3ae7243a545036b8a1ad9227f0043cd5",
+      "description": "Prepare an unsigned letter and give its review link to the person who will sign. The link contains only the supplied draft in its fragment. Saving and signing require the person's verified account on the letter page."
+    },
+    {
+      "name": "check_authority_letter",
+      "descriptionHash": "dd1d391a5065a830cea64a35cc347b692fc707df69e90019f88b907344f03d6d",
+      "description": "Read a signed letter's current status by number. Send a separately received confidential key in the X-Letter-Key HTTP header to read the original terms. The response does not echo that key.",
+      "labels": [
+        "public-sink"
+      ]
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"open_paid_intake\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:open_paid_intake",
+        "snippet": "Get the frozen USD quote, exact Base USDC payment resource and private owner link for formation or EIN-only. Confirm the quote and your spending authority befor…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"read_paid_intake\" references sensitive artifacts (credentials). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:read_paid_intake",
+        "snippet": "Recover the original quote, finalized payment receipt and owner action using the same operation key and scoped credential. For pending settlement, GET the origi…"
+      },
+      "confidence": 0.65
+    },
     {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: prepare_application, get_compliance_deadlines · Private data: prepare_application, get_formation_contract · Public sink: prepare_application.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: prepare_application, get_compliance_deadlines · Private data: prepare_application, get_formation_contract, open_paid_intake, read_paid_intake · Public sink: prepare_application, check_authority_letter.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: prepare_application, get_compliance_deadlines · Private data: prepare_application, get_formation_contract · Public sink: prepare_application"
+        "snippet": "Untrusted content: prepare_application, get_compliance_deadlines · Private data: prepare_application, get_formation_contract, open_paid_intake, read_paid_intake · Public sink: prepare_application, check_authority_letter"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"assess_formation\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:assess_formation",
-        "snippet": "before: \"Assess formation need without checkout. Anonymous. An SSN-shaped or ITIN-shaped field is refused and nothing is stored.\" → after: \"Get a formation assessment and its assessmentId from non-sensitive business facts, free. Stores the assessment for a later application. Use when the customer wants to form a US company.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"prepare_application\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:prepare_application",
-        "snippet": "before: \"Prepare a provisional application and return the human claim URL. A human must claim and pay. This does not file, charge, or approve. An explicit operator request for existing formation assistance can attach a provisional non-actionable review to an eligible insufficient_information assessment. It d\" → after: \"Get a private claimUrl for the customer to review and pay, free to prepare. Stores a provisional application. Use the qualifying assessmentId, the intended recipient email and a stable operationId to recover the same application after a lost reply.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_application_status\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:get_application_status",
-        "snippet": "before: \"Read redacted application status. Pass AgentGrant exactly as the HTTP route expects: Authorization bearer of the opaque application grant, not a Firebase ID token.\" → after: \"Get the application stage and next action using an owner-issued, expiring status grant. Requires applicationId and AgentGrant; the grant is scoped to that application. Returns redacted status.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_formation_contract\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:get_formation_contract",
-        "snippet": "before: \"Return the live agent OpenAPI document.\" → after: \"Get the current OpenAPI document with input fields and response schemas for formation assessment, application preparation and status.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"compare_states\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:compare_states",
-        "snippet": "before: \"Read-only rows for Wyoming, Delaware, New Mexico, Florida, Texas, and California. Each row has the formation fee, the annual fee or report, franchise-tax notes, and the registered-agent requirement. Every figure has a government source URL and a retrieved date. This does not give legal advice, file,\" → after: \"Get filing fees, annual costs and registered-agent requirements for Wyoming, Delaware, New Mexico, Florida, Texas and California, with government sources and retrieval dates.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"explain_ein_route\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:explain_ein_route",
-        "snippet": "before: \"Read-only IRS EIN channels for whether the applicant has an SSN or ITIN and whether the principal business is in the United States, plus EIN.LLC's qualified timing. A principal business outside the United States is offered phone, fax, and mail only. It does not state another vendor's day count. It d\" → after: \"Get IRS EIN application channels for the applicant's SSN or ITIN status and principal business location, plus EIN.LLC's qualifying 2 to 3 business day delivery route.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_compliance_deadlines\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:get_compliance_deadlines",
-        "snippet": "before: \"Read-only dated obligations. Form 5472 with pro forma Form 1120 is conditional on reportable transactions and entity status, not an automatic yearly filing for every foreign-owned SMLLC. Unknown transaction facts are unknown/needs-review. The $25,000 figure is the IRS failure-to-file penalty quote, \" → after: \"Get dated filing obligations for the supplied company facts, with government sources. Form 5472 depends on entity status and reportable transactions; missing facts return a review-needed result. The calendar is available through the HTTP contract.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 39,
+  "score": 50,
   "scoreBreakdown": {
-    "toxic-flow": 20,
-    "tool-poisoning": 41
+    "tool-poisoning": 30,
+    "toxic-flow": 20
   },
   "errors": []
 }

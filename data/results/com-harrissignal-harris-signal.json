@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://harrissignal.com/mcp"
+  },
+  "scannedAt": "2026-12-11T21:06:59.229Z",
+  "durationMs": 593,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_services_and_pricing",
+      "descriptionHash": "f9869ef898f291eaed3ce7eba3ad987f77255c69e192a72de02c724b9d7331ad",
+      "description": "Everything Harris Signal offers, with current prices: the free post remix, the one-time Remix Pack, the monthly social video plans and add-ons, plus links to book a call and see the portfolio.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "request_free_remix",
+      "descriptionHash": "5c81f2c428461da4ae9d27bad6c34e3c1783c0bebc07b2b9ac8ea223389feb28",
+      "description": "Asks Harris Signal for a free remix of 1 or 2 of the person's already-published public posts. They receive each post back by email, refreshed in their brand, in every size, with captions, within 5 business days, free and with no obligation. Links only: no files can be sent here. The request is accep",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_checkout_link",
+      "descriptionHash": "22ace253cd94ea69c1b8d515e97d443ef51fb995474c17450a9acb58c8ff22ea",
+      "description": "Returns the secure Stripe checkout link for the one-time Remix Pack or a monthly plan. The person opens it and pays on Stripe themselves; nothing is charged by this tool. Plans with a 6-month minimum (Starter) can take a 12-month term for a discount."
+    },
+    {
+      "name": "send_client_verification_code",
+      "descriptionHash": "4271c14f484f9954fecd9220a29594b0ef43c38988e3ebd60372bc9b4ac53321",
+      "description": "For existing Harris Signal clients only. Emails a 6-digit code to the client's email address and returns a challenge. The code and challenge are what get_client_status takes. The answer is the same whether or not the email belongs to a client.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_client_status",
+      "descriptionHash": "75f573434fc51cb55dc438f1a69a49f772c7d1837c691dca752697bb429ab6b5",
+      "description": "For existing clients. Shows their plan, account status, upcoming and recent deliveries (batches for approval, Remix Pack delivery, reports) and their last payment. Needs the email, the 6-digit code they received, and the challenge.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "resend_upload_link",
+      "descriptionHash": "68e8dbdd2a561de711880c8730cd28654091d1e2538677c8a9ceaae58bf65ac2",
+      "description": "For existing clients (monthly plans and Remix Pack buyers). Emails their private upload link to the address on their account. The link is never shown in the chat. Same answer whether or not the email is a client's.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"get_client_status\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:get_client_status",
+        "snippet": "email, code, challenge"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_services_and_pricing, request_free_remix, get_client_status · Private data: request_free_remix, resend_upload_link · Public sink: get_services_and_pricing, request_free_remix, send_client_verification_code, get_client_status, resend_upload_link.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_services_and_pricing, request_free_remix, get_client_status · Private data: request_free_remix, resend_upload_link · Public sink: get_services_and_pricing, request_free_remix, send_client_verification_code, get_client_status, resend_upload_link"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 72,
+  "scoreBreakdown": {
+    "schema-smell": 8,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://pdfprefill.com/mcp"
+  },
+  "scannedAt": "2026-12-11T21:35:43.175Z",
+  "durationMs": 771,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_forms",
+      "descriptionHash": "9cd8c99b0292d4946d951fa59b9864071b00b686b748ea10d3777cad7a9f7af3",
+      "description": "Lists the PDF forms PDF Prefill hosts, ready to fill without any file: current blank IRS forms (1099-NEC, 1099-MISC, W-2, W-9, W-4, 1098, 1095-C and more), USCIS I-9, some state forms, and free templates (certificates, invoices, receipts, pay stubs, HR letters). Use one with describe_form and fill_f",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "describe_form",
+      "descriptionHash": "e018a0551d624a41abc25b8f0d468265c9a186888da4a6853c90e503de99f8ca",
+      "description": "Reads a fillable PDF form and lists its fields with readable keys (labels such as \"Payer's TIN\" instead of internal names like f1_02[0]), types, checkbox and choice options and length limits. Call this before fill_form to know which keys to use. Also says whether the PDF has no fields (a flat or sca"
+    },
+    {
+      "name": "fill_form",
+      "descriptionHash": "3e2cba30c202eb2a7083d711bf2c3427f6335274f79e1698e601e884bd117c7e",
+      "description": "Fills a PDF form once per row and returns download links: one PDF for one row, a ZIP of PDFs for several rows, or all rows in one PDF with combine. Handles what scripts often get wrong: checkbox and radio values, choice lists, length limits, characters outside Latin-1, forms with several copies of t",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_upload_url",
+      "descriptionHash": "7de64ba882d5ce7d915eb5794991962a9fec61f4cd05c0067287d69993a1dec0",
+      "description": "For assistants that can run shell commands, such as Claude Code or Cursor: returns a one-time link to upload a local PDF or spreadsheet (HTTP PUT of the raw file, up to 25 MB, valid 1 hour) and the upload_id to pass to describe_form or fill_form. Use this instead of pasting file contents.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "unlock_form",
+      "descriptionHash": "b97d81e6ef9f5d6bc1131dad328d47ba606088c4a92538d96be35bc9ca9da2c2",
+      "description": "Spends account credits to unlock a form for unlimited rows, for good: 1 credit per started 100 pages, once per form. Needs an API key. Ask the user before calling it. A form already unlocked on the website or here costs nothing again.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "make_fillable",
+      "descriptionHash": "f64587559c607da511c650311e83c52c6d6aebdd43d6d21793cf23be19b1ee50",
+      "description": "Turns a flat or scanned PDF (one with no fillable fields, which describe_form reports) into a fillable form: AI finds the blanks and places text fields and checkboxes on them, named by the form's own labels. Returns a download link to the fillable PDF and its field keys; the form is saved in the acc",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "account_status",
+      "descriptionHash": "84d37125bbbb4f9fb2e40a9e7ff97741230161cc22c605938e3f0a84472540ca",
+      "description": "Says whether an API key is in use, the account's credits, and how to get a key or buy credits.",
+      "labels": [
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"fill_form\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:fill_form",
+        "snippet": "Fills a PDF form once per row and returns download links: one PDF for one row, a ZIP of PDFs for several rows, or all rows in one PDF with combine. Handles what…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"unlock_form\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:unlock_form",
+        "snippet": "Spends account credits to unlock a form for unlimited rows, for good: 1 credit per started 100 pages, once per form. Needs an API key. Ask the user before calli…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"make_fillable\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:make_fillable",
+        "snippet": "Turns a flat or scanned PDF (one with no fillable fields, which describe_form reports) into a fillable form: AI finds the blanks and places text fields and chec…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_upload_url · Private data: list_forms, fill_form, get_upload_url, unlock_form, make_fillable, account_status · Public sink: get_upload_url · Destructive: get_upload_url.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_upload_url · Private data: list_forms, fill_form, get_upload_url, unlock_form, make_fillable, account_status · Public sink: get_upload_url · Destructive: get_upload_url"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 45,
+  "scoreBreakdown": {
+    "tool-poisoning": 35,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

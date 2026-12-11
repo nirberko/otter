@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://pellroll.bulkhead.solutions/mcp"
+  },
+  "scannedAt": "2026-12-11T21:52:46.231Z",
+  "durationMs": 302,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "find_supplier",
+      "descriptionHash": "9d8edd6ae785054616abb1f212625292d8e65f81a17b254224d013674784bede",
+      "description": "Finds suppliers paid by UK central government by name or Companies House number, and returns each one's supplier_id, Companies House number and status where matched, how the match was made, the names departments published it under, its total and number of payments since April 2024, first and last pa",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "supplier_spend",
+      "descriptionHash": "a3ba140576c5908148b71dffaebfd8fbd3d34d60f61b343679692441c89ee05c",
+      "description": "Totals what UK central government paid one supplier over a period, grouped by paying department (default), month, financial year or expense type, with the first and last payment, the source files that carry the most value (URL, title and publication page), and coverage notes when a department has no",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "supplier_payments",
+      "descriptionHash": "9b5aaba0a1d320244714650fc7c07c3181593b3e2faa165f776b4d28e5446dd5",
+      "description": "Lists the individual published payments to one supplier, newest first: date, amount in pounds, paying department and entity, expense type and area, transaction number, and the exact source (file URL, sheet and row number, publication page) so each line can be checked. Filter by period, department an",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "buyer_suppliers",
+      "descriptionHash": "d6dd479e1031a4f7e85a6e1be213cd7c4a1f96b55050355e1421cbb03baa7315",
+      "description": "Ranks the suppliers one UK central government department paid most over a period, by whole months: rank, supplier_id, name, Companies House number, total, payments and share of the department's published spend, plus the total it paid to names that are not shown (possible individuals, redactions, pla",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "ledger_coverage",
+      "descriptionHash": "8e38aa567686696e72f44ad9a94daf13f7e153668dd67cbfb8d3b679cb338620",
+      "description": "Shows which departments are in the ledger, how many files and payments each has, its first and newest payment, and months missing since April 2024; with publisher, also the months with totals and the files read (including nil returns). Call it before telling a user that a payment does not exist, or ",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "changes_since",
+      "descriptionHash": "8c43cf908e13d85ed8ffb4237bbaa2e122314b82c794ba00ccac3d731e3b0243",
+      "description": "Lists the spend files Pellroll first read after a date, newest first, with department, the month each covers, payments added and the file URL. Filter by department. Call it once a week to learn which departments have published new months, then query the suppliers you track with supplier_payments. It",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "match_suppliers",
+      "descriptionHash": "ff7ab9d4e897beb95bcf5c3f1daf812476c3d2bda11312cb69d6dc262e5fbe84",
+      "description": "Batch: takes a list of supplier names or Companies House numbers (a customer, vendor or portfolio book) and returns one row per input, in order: matched, ambiguous or not_found, with the supplier_id, company number and status, and what UK central government paid it over the period (total, payments, "
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"changes_since\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:changes_since",
+        "snippet": "Lists the spend files Pellroll first read after a date, newest first, with department, the month each covers, payments added and the file URL. Filter by departm…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: supplier_payments, changes_since · Private data: find_supplier, supplier_spend, supplier_payments, ledger_coverage, changes_since · Public sink: buyer_suppliers, ledger_coverage.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: supplier_payments, changes_since · Private data: find_supplier, supplier_spend, supplier_payments, ledger_coverage, changes_since · Public sink: buyer_suppliers, ledger_coverage"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://pingbox.cynapzstudios.workers.dev/mcp"
+  },
+  "scannedAt": "2026-12-11T21:13:29.454Z",
+  "durationMs": 328,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "create_webhook_inbox",
+      "descriptionHash": "67dd5d293af1f682bd4a6f966ee74a008436a9ac9c184a6849f2e90f815df438",
+      "description": "Input: none. Describes POST /v1/inbox, a 24-hour webhook inbox for $0.005 USDC on Base (x402 amount \"5000\", max 50 events, 64 KB each). It does not create the inbox. Example output: {\"amount\":\"5000\",\"endpoint\":\"/v1/inbox\",\"max_events\":50}.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_inbox_events",
+      "descriptionHash": "145e81942f966b6d8f1b51038c740211eb2b57de9b87563b044bc579f521bf9d",
+      "description": "Input: inbox_id and read_token. Polls one 24-hour inbox for free (max 50 events, 64 KB each). Returns the captured webhooks. Example output: {\"inbox_id\":\"uuid\",\"event_count\":1,\"events\":[{\"event_id\":\"uuid\",\"body\":\"{}\"}]}.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "schedule_ping",
+      "descriptionHash": "040f204f25a7501483538e4335196a9af419384e086c41c2af9bdc4cbedaab3f",
+      "description": "Input: target_url, payload, and delay_seconds (1-86400) or deliver_at. Describes POST /v1/schedule, one public https POST within 24 hours for $0.01 USDC on Base (x402 amount \"10000\", 4 KB). It does not schedule the ping. Example output: {\"amount\":\"10000\",\"endpoint\":\"/v1/schedule\"}.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "request_tool",
+      "descriptionHash": "62375c03071304e40f7573f19cb8c95500ddde7eab3b2d4d87239e6f47f8a84f",
+      "description": "Input: title, problem, optional input_example, output_example, max_price_usd, contact, and payment_signature. Forwards plain text to the Agent Request Box with source \"pingbox\" ($0.001 USDC on Base, 4 KB). Example output: {\"request_id\":\"uuid\",\"status\":\"received\",\"source\":\"pingbox\"}.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "create_tripwire",
+      "descriptionHash": "91c92adea4375441c8c38db32f1a77c7a227630c5f6285df4e9a1cc2a3a6fc6a",
+      "description": "Input: tier, trigger, and callback_url or inbox_id. One-shot watch, $0.01-$0.10 USDC. wallet_activity watches Base or Solana ($0.03+; modes any, balance_change, new_tx, transfer_spike). Wallet alerts name Tracer and WalletDNA. Example output: {\"id\":\"uuid\",\"status\":\"active\",\"tier\":\"pack_7d\"}.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_tripwire",
+      "descriptionHash": "2b82a22de956653c8d8b531d7809cca0250533b92381806805b443d32121b6df",
+      "description": "Input: id and manage_token. Free status for one watch: active, triggered, canceled, or expired, plus last check. Example output: {\"id\":\"uuid\",\"status\":\"active\",\"last_value\":\"10\"}."
+    },
+    {
+      "name": "cancel_tripwire",
+      "descriptionHash": "f20ce7d2d179fb02eea7bda97be62d5884990c6d6d798e78ee90f3281405ba96",
+      "description": "Input: id and manage_token. Free early cancel. Disarms an active watch before it fires or expires. Example output: {\"id\":\"uuid\",\"status\":\"canceled\"}."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_inbox_events · Private data: request_tool, create_tripwire · Public sink: create_webhook_inbox, schedule_ping.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_inbox_events · Private data: request_tool, create_tripwire · Public sink: create_webhook_inbox, schedule_ping"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}
