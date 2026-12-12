@@ -6,10 +6,10 @@
   },
   "target": {
     "kind": "url",
-    "ref": "https://tnt-audit.com/api/mcp"
+    "ref": "https://www.tnt-audit.com/api/mcp"
   },
-  "scannedAt": "2026-10-27T10:02:01.546Z",
-  "durationMs": 1570,
+  "scannedAt": "2026-12-12T20:04:16.626Z",
+  "durationMs": 846,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,24 @@
   "tools": [
     {
       "name": "check_token_risk",
-      "descriptionHash": "d8fb1f43af2ff7cf2123952e6f96bd8f0038a3f729b5b129cb9a0c12e7c0f1fc",
-      "description": "Returns a 0-100 safety score, on-chain insider wallet clusters (wallets sharing a first funder), mint/freeze authority status, holder concentration, and live price/liquidity/volume for a single Solana token mint. Use before recommending or executing a trade on any Solana token. 5 free MCP calls/day,",
+      "descriptionHash": "2a46879b30d4ed2d9308133784e46ba83e8a2db970a6ca86f10127ca889622d2",
+      "description": "Returns a 0-100 safety score, on-chain insider wallet clusters (wallets sharing a first funder), mint/freeze authority status, holder concentration, and live price/liquidity/volume for a single Solana token mint. Use before recommending or executing a trade on any Solana token. 5 free anonymous call",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "check_token_risk_batch",
+      "descriptionHash": "8c5cfe0d189ed37d319d38a15a4d42fd56dec255c0133f46aaf81c52fe3cd694",
+      "description": "Same as check_token_risk but for up to 25 mints in one call — N mints charged as N calls, same per-call economics as check_token_risk, no bulk discount. All-or-nothing: if the batch can't be fully covered by remaining quota/credit, the whole batch is rejected rather than partially processed. Needs a",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_free_api_key",
+      "descriptionHash": "cf409eca7ae128cb9756babf56e2e9d2aa1a077710a2f44564c707cd0c6a612a",
+      "description": "Issues a free RiskDataApi key for an email address (15 checks/day instead of 5 anonymous calls/day). No email verification. One active key per email; the key is returned once and also emailed. Use it when you hit the anonymous daily limit.",
       "labels": [
         "untrusted-content",
         "private-data",
@@ -26,43 +42,19 @@
       ]
     },
     {
-      "name": "check_token_risk_batch",
-      "descriptionHash": "f89e9daa21aa27adcf80ab87c7a18e9b9bebdac18f67109996533a24d2399288",
-      "description": "Same as check_token_risk but for up to 25 mints in one call — N mints charged as N calls, same per-call economics as check_token_risk, no bulk discount. All-or-nothing: if the batch can't be fully covered by remaining quota/credit, the whole batch is rejected rather than partially processed.",
+      "name": "create_topup_invoice",
+      "descriptionHash": "effc4df00684282bdff752aed545298f7385c1b2ad77f63b49662dafdeb9eca1",
+      "description": "Creates a Solana payment invoice for your API key: kind \"topup\" adds call credit ($5-$500, usd_amount, default $5); kind \"subscription\" buys 30 days. Returns payment_id, the exact pay_amount and wallet_address. Send exactly pay_amount, then call check_payment. Max 3 pending invoices per key.",
       "labels": [
-        "private-data"
+        "private-data",
+        "public-sink"
       ]
     },
     {
-      "name": "get_token_risk_history",
-      "descriptionHash": "7d5de16264c82b81087375a97c6cdfdfdfb94df51ee4e0620193bc819810fb52",
-      "description": "Returns hourly historical data points (safety_score, insider_cluster_count, holder_count, price, liquidity, volume) for a mint over the last N days (max 90). Free and unmetered — no quota, works with or without an API key — pure read from stored history, no live upstream call.",
-      "labels": [
-        "private-data"
-      ]
-    }
-  ],
-  "findings": [
-    {
-      "id": "MCP-TOXIC-FLOW-001",
-      "severity": "high",
-      "category": "toxic-flow",
-      "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: check_token_risk · Private data: check_token_risk, check_token_risk_batch, get_token_risk_history · Public sink: check_token_risk.",
-      "evidence": {
-        "source": "server:mcp",
-        "snippet": "Untrusted content: check_token_risk · Private data: check_token_risk, check_token_risk_batch, get_token_risk_history · Public sink: check_token_risk"
-      },
-      "confidence": 0.6,
-      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
-    }
-  ],
-  "score": 80,
-  "scoreBreakdown": {
-    "toxic-flow": 20
-  },
-  "errors": []
-}  },
+      "name": "check_payment",
+      "descriptionHash": "fb7d8ad2b31fa9077cd24997b269477e7bce05fee788c64e38441e95727c7352",
+      "description": "Checks on-chain whether an invoice from create_topup_invoice has been paid and, if so, credits your key. Safe to call repeatedly (idempotent), at most once every 5 seconds per payment_id (after 30 checks per hour per key, once a minute); if throttled it returns error_code verify_rate_limited with re"
+    },
     {
       "name": "get_token_risk_history",
       "descriptionHash": "7d5de16264c82b81087375a97c6cdfdfdfb94df51ee4e0620193bc819810fb52",
@@ -109,37 +101,11 @@
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"check_token_risk\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:check_token_risk",
-        "snippet": "before: \"Returns a 0-100 safety score, on-chain insider wallet clusters (wallets sharing a first funder), mint/freeze authority status, holder concentration, and live price/liquidity/volume for a single Solana token mint. Use before recommending or executing a trade on any Solana token. 5 free MCP calls/day,\" → after: \"Returns a 0-100 safety score, on-chain insider wallet clusters (wallets sharing a first funder), mint/freeze authority status, holder concentration, and live price/liquidity/volume for a single Solana token mint. Use before recommending or executing a trade on any Solana token. 5 free anonymous call\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"check_token_risk_batch\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:check_token_risk_batch",
-        "snippet": "before: \"Same as check_token_risk but for up to 25 mints in one call — N mints charged as N calls, same per-call economics as check_token_risk, no bulk discount. All-or-nothing: if the batch can't be fully covered by remaining quota/credit, the whole batch is rejected rather than partially processed.\" → after: \"Same as check_token_risk but for up to 25 mints in one call — N mints charged as N calls, same per-call economics as check_token_risk, no bulk discount. All-or-nothing: if the batch can't be fully covered by remaining quota/credit, the whole batch is rejected rather than partially processed. Needs a\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 43,
+  "score": 50,
   "scoreBreakdown": {
-    "tool-poisoning": 38,
+    "tool-poisoning": 30,
     "toxic-flow": 20
   },
   "errors": []

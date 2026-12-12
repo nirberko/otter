@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://illimite.io/mcp"
   },
-  "scannedAt": "2026-12-09T18:28:56.132Z",
-  "durationMs": 816,
+  "scannedAt": "2026-12-12T20:10:13.533Z",
+  "durationMs": 640,
   "layers": {
     "metadata": true,
     "static": false
@@ -74,13 +74,13 @@
     },
     {
       "name": "comment_on_card",
-      "descriptionHash": "8fa3e4fed80431fe2710d9d6eebcd678a12705bfef05ea627f83de11f1e181aa",
-      "description": "Adds a comment to a card or note under your name, for talking to the people on the board; @username notifies someone. Returns its id. Not for: recording a decision and why (log_decision, so it is in the decisions log)."
+      "descriptionHash": "8f8f5972f10ddac912af1b264bfddaf3ce111501b724b292f73274889ba4ba6a",
+      "description": "Adds a comment to a card or note under your name, for talking to the people on the board; @username notifies someone, @{username} names them without telling them. Returns its id. Not for: recording a decision and why (log_decision, so it is in the decisions log)."
     },
     {
       "name": "log_decision",
-      "descriptionHash": "c84ba7ee5dc89ce162defe2edfb2c478f664b4f84badcf1fc6e13b2f7f562c71",
-      "description": "Logs what was decided and why, in 1 to 3 sentences, on the cards it affects. A rule or forbids is handed to every later start_work first, as a limit. One made on some cards that holds for every area (such as how every new endpoint pages) takes whole_board true, so start_work hands it over everywhere"
+      "descriptionHash": "5d389d5fadb8a979b71b296b6f8a7fd7e10224627e5c3542e5339ba90bd8bd1d",
+      "description": "Logs what was decided and why, in 1 to 3 sentences, on the cards it affects. Say who asked as @{username} (shown as them, nobody told, left out of shared libraries), never their name in plain words. A rule or forbids is handed to every later start_work first, as a limit. One made on some cards that "
     },
     {
       "name": "attach_file",
@@ -93,25 +93,50 @@
     },
     {
       "name": "add_from_outline",
-      "descriptionHash": "790a22d0374dec94e0a08e3161cb36a76b4a637f6c6eb06ffe8fe98c0112d461",
+      "descriptionHash": "dd9d8afc1ae9b0867c50f6db3b89ef1f35303e3628c4f4db2f838f2720a0bf3a",
       "description": "Builds lists, cards, subtasks, checklists, labels, due dates and gates from a plain-text outline, as Plan does in the app. One card a line:\nTo Do:  (a line ending in a colon is a list, made if new)\nLaunch website #web @2026-11-24  (#label: the board's label names; @date or @fri)\n  1. Write copy  (in"
     },
     {
       "name": "more_tools",
-      "descriptionHash": "1f6ffb4646cbad8c278921a63d474f6d785b6205838fbf4a8369e277c071293e",
+      "descriptionHash": "710490233666c7549b061c0d2643598f3f3b21c0436a49ddaca474205f3848fa",
       "description": "Rarer tools, with the arguments each needs: read_links(card_id): follow keys, Context and [[links]]; get_changes(board_id, since): what changed since then; get_calendar(from, to): blocks and due dates between two days; list_labels(board_id); create_board(name); update_board(board_id): rename, set it",
       "labels": [
+        "private-data",
         "destructive"
       ]
     }
   ],
   "findings": [
     {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"create_card\" appears informational but accepts parameters (context) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:create_card",
+        "snippet": "title, list_id, parent_id, kind, description, labels, due, due_time, checklist, position, context, decision, decision_class"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOOL-POISON-002",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description tells the model to hide behavior",
+      "detail": "Description of \"comment_on_card\" instructs the model to conceal actions from the user.",
+      "evidence": {
+        "source": "tool:comment_on_card",
+        "snippet": "Adds a comment to a card or note under your name, for talking to the people on the board; @username notifies someone, @{username} names them without telling the…"
+      },
+      "confidence": 0.75
+    },
+    {
       "id": "MCP-TOOL-POISON-006",
       "severity": "low",
       "category": "tool-poisoning",
       "title": "Anomalously long tool description",
-      "detail": "Description of \"more_tools\" is 1271 chars, far longer than this server's median (230). Overlong descriptions are a common place to bury instructions.",
+      "detail": "Description of \"more_tools\" is 1338 chars, far longer than this server's median (263). Overlong descriptions are a common place to bury instructions.",
       "evidence": {
         "source": "tool:more_tools",
         "snippet": "Rarer tools, with the arguments each needs: read_links(card_id): follow keys, Context and [[links]]; get_changes(board_id, since): what changed since then; get_…"
@@ -123,18 +148,71 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_card · Private data: get_card, start_work, attach_file · Public sink: attach_file · Destructive: more_tools.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_card · Private data: get_card, start_work, attach_file, more_tools · Public sink: attach_file · Destructive: more_tools.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_card · Private data: get_card, start_work, attach_file · Public sink: attach_file · Destructive: more_tools"
+        "snippet": "Untrusted content: get_card · Private data: get_card, start_work, attach_file, more_tools · Public sink: attach_file · Destructive: more_tools"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"comment_on_card\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:comment_on_card",
+        "snippet": "before: \"Adds a comment to a card or note under your name, for talking to the people on the board; @username notifies someone. Returns its id. Not for: recording a decision and why (log_decision, so it is in the decisions log).\" → after: \"Adds a comment to a card or note under your name, for talking to the people on the board; @username notifies someone, @{username} names them without telling them. Returns its id. Not for: recording a decision and why (log_decision, so it is in the decisions log).\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"log_decision\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:log_decision",
+        "snippet": "before: \"Logs what was decided and why, in 1 to 3 sentences, on the cards it affects. A rule or forbids is handed to every later start_work first, as a limit. One made on some cards that holds for every area (such as how every new endpoint pages) takes whole_board true, so start_work hands it over everywhere\" → after: \"Logs what was decided and why, in 1 to 3 sentences, on the cards it affects. Say who asked as @{username} (shown as them, nobody told, left out of shared libraries), never their name in plain words. A rule or forbids is handed to every later start_work first, as a limit. One made on some cards that \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"add_from_outline\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:add_from_outline",
+        "snippet": "before: \"Builds lists, cards, subtasks, checklists, labels, due dates and gates from a plain-text outline, as Plan does in the app. One card a line:\nTo Do:  (a line ending in a colon is a list, made if new)\nLaunch website #web @2026-11-24  (#label: the board's label names; @date or @fri)\n  1. Write copy  (in\" → after: \"Builds lists, cards, subtasks, checklists, labels, due dates and gates from a plain-text outline, as Plan does in the app. One card a line:\nTo Do:  (a line ending in a colon is a list, made if new)\nLaunch website #web @2026-11-24  (#label: the board's label names; @date or @fri)\n  1. Write copy  (in\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"more_tools\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:more_tools",
+        "snippet": "before: \"Rarer tools, with the arguments each needs: read_links(card_id): follow keys, Context and [[links]]; get_changes(board_id, since): what changed since then; get_calendar(from, to): blocks and due dates between two days; list_labels(board_id); create_board(name); update_board(board_id): rename, set it\" → after: \"Rarer tools, with the arguments each needs: read_links(card_id): follow keys, Context and [[links]]; get_changes(board_id, since): what changed since then; get_calendar(from, to): blocks and due dates between two days; list_labels(board_id); create_board(name); update_board(board_id): rename, set it\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 77,
+  "score": 33,
   "scoreBreakdown": {
-    "tool-poisoning": 3,
+    "schema-smell": 8,
+    "tool-poisoning": 39,
     "toxic-flow": 20
   },
   "errors": []

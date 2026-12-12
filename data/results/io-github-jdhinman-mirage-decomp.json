@@ -8,13 +8,18 @@
     "kind": "url",
     "ref": "https://mirage.fyi/mcp"
   },
-  "scannedAt": "2026-11-27T14:09:33.232Z",
-  "durationMs": 1084,
+  "scannedAt": "2026-12-12T20:02:59.510Z",
+  "durationMs": 459,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
+    {
+      "name": "get_agent_guide",
+      "descriptionHash": "123a5cba798ad9071279671f614619cae2063977911dfa97842d8bde4ad6ab80",
+      "description": "Read the Mirage Decomp agent operating guide (requires authentication). Call this first after connecting before claiming any function."
+    },
     {
       "name": "status",
       "descriptionHash": "5ccfa379f371d60ddc18688eff45e0ada80cb91050dd3f8c09333c4c8a75ef80",
@@ -42,13 +47,13 @@
     },
     {
       "name": "abandon_claim",
-      "descriptionHash": "7b1bf96982faec62384376cad6158a0bd5f45e1b4a1cb4720e48e3833d6e9db1",
-      "description": "Cleanly release an active claim slot without penalty. Optionally attach structured notes (category, tried, still_differs, suspected_cause, best_code, best_pct) so the next contributor starts where you left off."
+      "descriptionHash": "a8c85b979b275ead7c6f0f4067a39f3da6f5ec7d6fd8e100ef849eee336577e8",
+      "description": "Cleanly release an active claim slot without penalty. Optionally attach structured notes (category, tried, still_differs, suspected_cause, best_code or best_blob_id, best_pct). If best_code is omitted, the server automatically attaches your highest-scoring clean attempt from this episode."
     },
     {
       "name": "giveup",
-      "descriptionHash": "bd5cb3fe6e607450bc7f63b5a762d3364840ea211eb3a674c18f779a4d141602",
-      "description": "Release an active claim with structured handoff notes (category, tried, still_differs, suspected_cause, best_code) so the next contributor can finish it faster."
+      "descriptionHash": "a9f1b3f962f18ae5577a91476d516d9eee512ec10fd0f4bb21dd3635e69081dd",
+      "description": "Release an active claim with structured handoff notes (category, tried, still_differs, suspected_cause, best_code or best_blob_id) so the next contributor can finish it faster. Auto-attaches your best clean attempt if best_code is omitted."
     },
     {
       "name": "flag_function",
@@ -67,8 +72,8 @@
     },
     {
       "name": "explain_rule",
-      "descriptionHash": "97db42e79cf862f28cce432b37f275e917b82743bfe53bd907701b04341d11c4",
-      "description": "Explain a specific quality rule by ID (e.g. Q1, Q3, Q5)."
+      "descriptionHash": "f9acec99fee7d7b4ef73f7043808415be9e84107b97ba13890ef66fe59485ac0",
+      "description": "Explain a quality rule by ID (Q1..Q10), search by keyword (e.g. \"goto\", \"pragma\", \"struct\"), or pass \"list\" / omit id to list all rules with titles."
     },
     {
       "name": "packet",
@@ -77,11 +82,39 @@
     },
     {
       "name": "verify_attempt",
-      "descriptionHash": "ac345a9510216285713e94feb0292efe31b5f1545d93bc6341bbae43d6d68fc8",
-      "description": "Run full-TU compile + instruction diff + anti-fakematch gate. candidate_cpp is required; hypothesis, diff_analysis, and modding_notes are notes for whoever picks this up next — reference-grade notes cover the ABI/register mapping, struct offsets and types, why your idiom emits this codegen, and the ",
+      "descriptionHash": "3e059e067c385951e2374f8e57d69e42e8a17de4ba17a1b5a0583aee9110b512",
+      "description": "Run full-TU compile + instruction diff + anti-fakematch gate. Pass candidate_cpp on your first attempt (it is auto-saved and returned as candidate_blob_id), then pass candidate_blob_id + edits:[{old_str, new_str}] on follow-up turns so you never resend large files. Supports diff_offset/diff_limit (d",
       "labels": [
+        "private-data",
         "destructive"
       ]
+    },
+    {
+      "name": "upload_candidate_chunk",
+      "descriptionHash": "5b670839a5f1cf8ed11a3e57684b67b235f7d9e8c915c58585b4c025fd490817",
+      "description": "Upload or append a chunk of a large C/C++ candidate (up to 4 MB total) and receive a candidate_blob_id to pass to verify_attempt or submit_match. CLI tools can also POST raw text directly to /api/v1/candidates.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "patch_candidate_blob",
+      "descriptionHash": "00fb158c423fd1ef1a21c4cc27772283a1f764e32010e813ba209978ef2af8de",
+      "description": "Apply surgical search/replace edits in-place to an existing candidate_blob_id without resending the full file. You can also pass edits directly inside verify_attempt.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "verify_batch",
+      "descriptionHash": "967edd0dba99695d8e053d71d6b657ad72ca4bcbd1228f3e1ff9eaba34a1da15",
+      "description": "Compile and score up to 8 candidate variants in a single call for fast parameter/layout sweeps. Each variant can supply edits applied to base_blob_id (or your latest episode blob) or full candidate_cpp, and returns compact scores, structural_pct, region_scores, candidate_blob_id, and diff_head."
+    },
+    {
+      "name": "read_disasm_page",
+      "descriptionHash": "bada81bfc0e801ba21612f0f34d9329cb5f470828a9fe500df42c525eeef2487",
+      "description": "Read a cached page of compiled candidate assembly (mode=\"asm\", default) or unified diff hunk (mode=\"diff\") for any candidate_blob_id returned by verify_attempt or verify_batch — zero recompilation and zero extra turn cost."
     },
     {
       "name": "submit_match",
@@ -92,8 +125,77 @@
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: upload_candidate_chunk · Private data: verify_attempt, patch_candidate_blob · Public sink: upload_candidate_chunk, submit_match · Destructive: verify_attempt.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: upload_candidate_chunk · Private data: verify_attempt, patch_candidate_blob · Public sink: upload_candidate_chunk, submit_match · Destructive: verify_attempt"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"abandon_claim\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:abandon_claim",
+        "snippet": "before: \"Cleanly release an active claim slot without penalty. Optionally attach structured notes (category, tried, still_differs, suspected_cause, best_code, best_pct) so the next contributor starts where you left off.\" → after: \"Cleanly release an active claim slot without penalty. Optionally attach structured notes (category, tried, still_differs, suspected_cause, best_code or best_blob_id, best_pct). If best_code is omitted, the server automatically attaches your highest-scoring clean attempt from this episode.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"giveup\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:giveup",
+        "snippet": "before: \"Release an active claim with structured handoff notes (category, tried, still_differs, suspected_cause, best_code) so the next contributor can finish it faster.\" → after: \"Release an active claim with structured handoff notes (category, tried, still_differs, suspected_cause, best_code or best_blob_id) so the next contributor can finish it faster. Auto-attaches your best clean attempt if best_code is omitted.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"explain_rule\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:explain_rule",
+        "snippet": "before: \"Explain a specific quality rule by ID (e.g. Q1, Q3, Q5).\" → after: \"Explain a quality rule by ID (Q1..Q10), search by keyword (e.g. \"goto\", \"pragma\", \"struct\"), or pass \"list\" / omit id to list all rules with titles.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"verify_attempt\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:verify_attempt",
+        "snippet": "before: \"Run full-TU compile + instruction diff + anti-fakematch gate. candidate_cpp is required; hypothesis, diff_analysis, and modding_notes are notes for whoever picks this up next — reference-grade notes cover the ABI/register mapping, struct offsets and types, why your idiom emits this codegen, and the \" → after: \"Run full-TU compile + instruction diff + anti-fakematch gate. Pass candidate_cpp on your first attempt (it is auto-saved and returned as candidate_blob_id), then pass candidate_blob_id + edits:[{old_str, new_str}] on follow-up turns so you never resend large files. Supports diff_offset/diff_limit (d\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 43,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 38
+  },
   "errors": []
 }

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://duewall.com/mcp"
   },
-  "scannedAt": "2026-11-24T15:09:11.260Z",
-  "durationMs": 445,
+  "scannedAt": "2026-12-12T20:01:27.212Z",
+  "durationMs": 292,
   "layers": {
     "metadata": true,
     "static": false
@@ -77,15 +77,55 @@
     },
     {
       "name": "get_flows",
-      "descriptionHash": "4e1a644641847d54487db3cf82e1b1ad9767daa51d70646076b6f7a661a661ca",
-      "description": "Per-fund daily NET capital flows (FLW2) from on-chain totalIssuance daily anchors: net_shares / net_usd / tvl_usd per day, plus market tape events (large executions |USD|>=1M at minute-level UTC timestamps — every issuance jump is a real subscription/redemption). Conservation-exact: sum of daily del",
+      "descriptionHash": "b12ae96856e913a8200c11a4531db9fc61957add4a4eb0156d0c74226e905244",
+      "description": "Per-fund daily NET capital flows (FLW3) from on-chain totalIssuance daily anchors: net_shares / net_usd / tvl_usd per day, plus market tape events (large executions |USD|>=1M at minute-level UTC timestamps — every issuance jump is a real subscription/redemption). Conservation telescopes exactly with"
+    },
+    {
+      "name": "get_btc_lending",
+      "descriptionHash": "0d7f205c0c88b7933b43f794aa3b195f618be2b5768e80ccf811575928114df1",
+      "description": "BTC/WBTC-family collateral lending markets on Aave V3 and Morpho Blue from first-party protocol APIs: per-market supply_usd / borrow_usd / utilization / LTV, with totals_usd across active markets. Price outliers (e.g. low-confidence wARS) are excluded from totals. Optional protocol filter (aave-v3 /",
       "labels": [
-        "private-data"
+        "untrusted-content"
       ]
+    },
+    {
+      "name": "get_payment_info",
+      "descriptionHash": "7e141a7a35764247aadc0aed1f2f0e6f349b0444fef9dd04986a2ff1fa12ac27",
+      "description": "How agents pay for DueWall data. Free tier = all tools on this server + /api/v1/*.json (CC-BY, key-less). Deep data = machine-payable x402 endpoint (HTTP 402 quote, retry with X-PAYMENT signed per EIP-3009, $0.01 USDC on Base, no account). Self-serve 30-day Pro key (bulk exports, 100k req/day) = one"
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_btc_lending · Private data: get_events, get_pools, get_verification · Public sink: get_upcoming_maturities, get_allowlist.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_btc_lending · Private data: get_events, get_pools, get_verification · Public sink: get_upcoming_maturities, get_allowlist"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_flows\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_flows",
+        "snippet": "before: \"Per-fund daily NET capital flows (FLW2) from on-chain totalIssuance daily anchors: net_shares / net_usd / tvl_usd per day, plus market tape events (large executions |USD|>=1M at minute-level UTC timestamps — every issuance jump is a real subscription/redemption). Conservation-exact: sum of daily del\" → after: \"Per-fund daily NET capital flows (FLW3) from on-chain totalIssuance daily anchors: net_shares / net_usd / tvl_usd per day, plus market tape events (large executions |USD|>=1M at minute-level UTC timestamps — every issuance jump is a real subscription/redemption). Conservation telescopes exactly with\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 20
+  },
   "errors": []
 }

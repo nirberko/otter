@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://elci.dev/mcp"
   },
-  "scannedAt": "2026-11-27T14:05:05.944Z",
-  "durationMs": 806,
+  "scannedAt": "2026-12-12T19:57:12.587Z",
+  "durationMs": 667,
   "layers": {
     "metadata": true,
     "static": false
@@ -29,6 +29,14 @@
       "name": "box_shadow",
       "descriptionHash": "23387747ffca728ff10551394c360896bdf85fbf8dca2accfd142844604f2c7f",
       "description": "Build a CSS box-shadow declaration with offsets, blur, spread, color and opacity.\n\nReturns: Object with value (the shadow list) and css (a ready \"box-shadow: ...;\" declaration)."
+    },
+    {
+      "name": "svg_optimize",
+      "descriptionHash": "a1d9b82e812b81e42973feb98f9c1f0e2111cec0193cd1775d33f3eec3cbffcb",
+      "description": "Optimize and minify SVG markup with SVGO (preset-default): remove editor metadata, comments and redundant attributes, round numbers and shorten path data. The viewBox is kept.\n\nReturns: Object with svg (the optimized markup), originalBytes and optimizedBytes.",
+      "labels": [
+        "destructive"
+      ]
     },
     {
       "name": "cubic_bezier",
@@ -62,6 +70,15 @@
       "descriptionHash": "cb584c97540e13fa27d84e2acbcbdb58933b91cb3bf6c501eac3aba20572adcf",
       "description": "Resolve a DNS record through Cloudflare DNS-over-HTTPS. Makes a network request to cloudflare-dns.com from the caller.\n\nReturns: Object with status (e.g. NOERROR, NXDOMAIN), answers and authority: [{ name, type, ttl, data }].",
       "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "openid_discovery_parse",
+      "descriptionHash": "0444bdefb757cfa0e8b3d15f37d9000d5d7ae34a3a07f8f26a163c09fb82db6e",
+      "description": "Parse an OpenID Connect discovery document (or OAuth 2.0 authorization server metadata, RFC 8414) and check it against the specs: required fields, issuer matching the URL, https endpoints, PKCE, unsigned ID tokens and discouraged flows. Pass the document text; it is not fetched.\n\nReturns: Object wit",
+      "labels": [
+        "untrusted-content",
         "private-data"
       ]
     },
@@ -138,6 +155,11 @@
       "name": "json_to_typescript",
       "descriptionHash": "9456a949f53468508b476d500a336857970e52e2a0d9ceccfdd0d2e22a99130b",
       "description": "Generate TypeScript interfaces from a JSON sample.\n\nReturns: Object with typescript: the interface declarations."
+    },
+    {
+      "name": "json_to_code",
+      "descriptionHash": "72eb59f61060e7a4dac8d8029742f08c8b16eda5305944c326d67e22cdfcc082",
+      "description": "Generate types from a JSON sample in Go (structs with json tags), Rust (serde), Python (Pydantic), C# (System.Text.Json), Kotlin (kotlinx.serialization) or TypeScript (Zod). Objects in one array are merged; keys only some have become optional.\n\nReturns: Object with code: the type declarations."
     },
     {
       "name": "yaml_json_convert",
@@ -331,9 +353,31 @@
       "name": "self_signed_certificate",
       "descriptionHash": "3a6550aacfb5a27d0fccb9bcc0ec01ada2f5ceba2d59f0385db782f5c1ad7705",
       "description": "Generate a self-signed X.509 certificate and RSA key pair (PEM). For local development only. Slow for large key sizes: 4096 bits can take many seconds. Always signed with SHA-256.\n\nReturns: Object with privateKey, publicKey and certificate (PEM strings) and fingerprint."
+    },
+    {
+      "name": "curl_to_code",
+      "descriptionHash": "1fc14bd2a3242dc72a1893f42e125a564d4f7c29f44f0da4dca26fad0032a44e",
+      "description": "Convert a curl command into code that sends the same request: JavaScript fetch, Node.js axios, Python requests, Go net/http, PHP cURL, Java HttpClient, C# HttpClient, Ruby Net::HTTP or Rust reqwest.\n\nReturns: Object with code (the generated program) and warnings: curl options that were not translate"
+    },
+    {
+      "name": "json_escape",
+      "descriptionHash": "8246430ff92ac9337ecb2e25b7a0d9010db886f7bc1509f3dcc17e94b79089f9",
+      "description": "Escape text so it can go inside a JSON string (quotes, backslashes, control characters, optionally non-ASCII as \\uXXXX), or unescape a JSON string, with or without its quotes, back to text.\n\nReturns: Object with output: the escaped or unescaped text."
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"openid_discovery_parse\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:openid_discovery_parse",
+        "snippet": "Parse an OpenID Connect discovery document (or OAuth 2.0 authorization server metadata, RFC 8414) and check it against the specs: required fields, issuer matchi…"
+      },
+      "confidence": 0.65
+    },
     {
       "id": "MCP-TOOL-POISON-003",
       "severity": "high",
@@ -383,22 +427,35 @@
       "confidence": 0.65
     },
     {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"curl_to_code\" appears informational but accepts parameters (command) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:curl_to_code",
+        "snippet": "command, language"
+      },
+      "confidence": 0.55
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: meta_tags_generate · Private data: chmod_convert, dns_lookup, robots_txt_generate, gitignore_generate, json_format, json_diff, jsonpath_query, bcrypt, jwt_encode, jwt_verify, password_generate, uuid_generate · Public sink: cidr_calculate · Destructive: chmod_convert, json_format, xml_format, sql_format, html_format, css_format, js_format, text_binary_convert.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: openid_discovery_parse, meta_tags_generate · Private data: chmod_convert, dns_lookup, openid_discovery_parse, robots_txt_generate, gitignore_generate, json_format, json_diff, jsonpath_query, bcrypt, jwt_encode, jwt_verify, password_generate, uuid_generate · Public sink: cidr_calculate · Destructive: svg_optimize, chmod_convert, json_format, xml_format, sql_format, html_format, css_format, js_format, text_binary_convert.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: meta_tags_generate · Private data: chmod_convert, dns_lookup, robots_txt_generate, gitignore_generate, json_format, json_diff, jsonpath_query, bcrypt, jwt_encode, jwt_verify, password_generate, uuid_generate · Public sink: cidr_calculate · Destructive: chmod_convert, json_format, xml_format, sql_format, html_format, css_format, js_format, text_binary_convert"
+        "snippet": "Untrusted content: openid_discovery_parse, meta_tags_generate · Private data: chmod_convert, dns_lookup, openid_discovery_parse, robots_txt_generate, gitignore_generate, json_format, json_diff, jsonpath_query, bcrypt, jwt_encode, jwt_verify, password_generate, uuid_generate · Public sink: cidr_calculate · Destructive: svg_optimize, chmod_convert, json_format, xml_format, sql_format, html_format, css_format, js_format, text_binary_convert"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 43,
+  "score": 33,
   "scoreBreakdown": {
-    "tool-poisoning": 38,
+    "tool-poisoning": 39,
+    "schema-smell": 8,
     "toxic-flow": 20
   },
   "errors": []

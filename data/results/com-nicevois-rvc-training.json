@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://nicevois.com/api/mcp"
   },
-  "scannedAt": "2026-12-09T18:09:08.239Z",
-  "durationMs": 1538,
+  "scannedAt": "2026-12-12T19:53:53.022Z",
+  "durationMs": 908,
   "layers": {
     "metadata": true,
     "static": false
@@ -237,6 +237,62 @@
       "name": "cancel_song",
       "descriptionHash": "6a3ed86792a338da1ec243a73ea54fe2b2299f2b86676b2fcf1b8c52582d43ba",
       "description": "Use only when the user authorizes cancelling this exact generation. Use a NiceVois account's agent key, configured outside the conversation at https://nicevois.com/account."
+    },
+    {
+      "name": "get_lyric_edit_allowance",
+      "descriptionHash": "d43c2fbdd6741f940607aaa818320874bea5101200b0385420c1127e18690a34",
+      "description": "Confirms access without starting an edit or using credits. Use the NiceVois account's agent key, configured outside the conversation."
+    },
+    {
+      "name": "prepare_lyric_source_upload",
+      "descriptionHash": "26af1c1b5b2be93163fc3e150c14244f23051f93c5a9ee09806c71fb6f190660",
+      "description": "Prepare a private chunked upload. Follow the returned methods, headers and part size, then finalize. After finalizing, use the id the finalize response returns for every later call: it can differ from the predicted sourceId when the same audio was uploaded before. Use the original song and only mate",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_lyric_source",
+      "descriptionHash": "159a3b5fcb0e1bd0965d51d6cab24fc8a5872eec61c1fd66b8f207b349e069ce",
+      "description": "Check the original source after upload or after starting transcription, using the id the upload finalize returned. Use the NiceVois account's agent key, configured outside the conversation.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "transcribe_lyric_source",
+      "descriptionHash": "5f027976e9a9a3f2bf5aeb5682d7cc36830d0211b3065d1822ce7c52f6b685b4",
+      "description": "Optional. Return to get_lyric_source for progress and have the user check the transcript. Use the NiceVois account's agent key, configured outside the conversation.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "confirm_original_lyrics",
+      "descriptionHash": "e2baa323d31cfa00b32f4957fb3029348fec67acb1e232226525b823f3efb1b0",
+      "description": "Use reviewed or supplied original words. Review comes before submitting changed lyrics. Use the NiceVois account's agent key, configured outside the conversation."
+    },
+    {
+      "name": "create_lyric_edit",
+      "descriptionHash": "b4b56ce52910282a86b1371a030690650a72478741226b75c185858424993ce4",
+      "description": "Submit a replacement using the confirmed original. Keep one stable request ID and no silent credit spend. Use the NiceVois account's agent key, configured outside the conversation.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_lyric_edit",
+      "descriptionHash": "0aa12fe40fba4e8e75182bbecf42cf9dfe35bb0e243e4c1aeabef0549c43832d",
+      "description": "Poll on the returned job ID, then request a fresh authorized output once it finishes. Use the NiceVois account's agent key, configured outside the conversation."
+    },
+    {
+      "name": "get_lyric_edit_download",
+      "descriptionHash": "b78702b050481c03df68ea4d21d18743b5dadac2522bc7be992468d5ab94186a",
+      "description": "Use the returned authorization headers only for this exact private file. Use the NiceVois account's agent key, configured outside the conversation.",
+      "labels": [
+        "private-data"
+      ]
     }
   ],
   "findings": [
@@ -254,48 +310,35 @@
       "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
     },
     {
-      "id": "MCP-RUGPULL-001",
+      "id": "MCP-TOOL-POISON-003",
       "severity": "high",
       "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_training_account\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_lyric_edit_download\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
       "evidence": {
-        "source": "tool:get_training_account",
-        "snippet": "before: \"Check the connected account's free trainings, purchased training passes and subscription allowances before preparing a job. Any purchase link keeps checkout on this same account.\" → after: \"Check the connected account's free trainings, credits, purchased training passes and subscription allowances before preparing a job. Any purchase link keeps checkout on this same account.\""
+        "source": "tool:get_lyric_edit_download",
+        "snippet": "Use the returned authorization headers only for this exact private file. Use the NiceVois account's agent key, configured outside the conversation."
       },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
+      "confidence": 0.65
     },
     {
-      "id": "MCP-RUGPULL-001",
+      "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"quote_training\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: transcribe_lyric_source · Private data: quote_training, create_training_job, start_training, get_training_job, list_voice_models, create_voice_model_import, create_voice_conversion, get_voice_conversion, download_voice_conversion_output, list_free_audio_tools, create_free_audio_job, get_free_audio_job, create_audio_job, list_nicevois_tools, list_song_voices, prepare_song_voice_upload, list_songs, get_song, get_song_download, prepare_lyric_source_upload, get_lyric_edit_download · Public sink: get_training_requirements, create_training_job, start_training, create_voice_model_import, create_voice_conversion, list_free_audio_tools, create_free_audio_job, get_free_audio_job, get_audio_job, prepare_song_voice_upload, save_song_voice, prepare_lyric_source_upload, get_lyric_source, create_lyric_edit · Destructive: list_free_audio_tools, create_free_audio_job, create_audio_job, list_nicevois_tools.",
       "evidence": {
-        "source": "tool:quote_training",
-        "snippet": "before: \"Call after inspecting the audio and before creating a job. Returns whether the requested training is covered, its technical limits, available pass/pack/plan offers and a private same-account purchase link if needed. Training is counted in whole trainings, not fractional-dollar amounts.\" → after: \"Call after inspecting the audio and before creating a job. Returns whether the requested training is covered, its technical limits, its credit cost (creditsNeeded), available credit/plan offers and a private same-account purchase link if needed. Never quote fractional-dollar amounts.\""
+        "source": "server:mcp",
+        "snippet": "Untrusted content: transcribe_lyric_source · Private data: quote_training, create_training_job, start_training, get_training_job, list_voice_models, create_voice_model_import, create_voice_conversion, get_voice_conversion, download_voice_conversion_output, list_free_audio_tools, create_free_audio_job, get_free_audio_job, create_audio_job, list_nicevois_tools, list_song_voices, prepare_song_voice_upload, list_songs, get_song, get_song_download, prepare_lyric_source_upload, get_lyric_edit_download · Public sink: get_training_requirements, create_training_job, start_training, create_voice_model_import, create_voice_conversion, list_free_audio_tools, create_free_audio_job, get_free_audio_job, get_audio_job, prepare_song_voice_upload, save_song_voice, prepare_lyric_source_upload, get_lyric_source, create_lyric_edit · Destructive: list_free_audio_tools, create_free_audio_job, create_audio_job, list_nicevois_tools"
       },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"create_audio_job\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:create_audio_job",
-        "snippet": "before: \"Every NiceVois audio tool. With no account: split_stems, split_lead_backing, remove_noise, remove_reverb and enhance_vocal (one free use of each per network, up to five minutes) and convert_format (free). With a connected account every tool runs on that account's plan (a subscriber's unlimited use a\" → after: \"Run a NiceVois cleanup, stem split, harmony or format job, then PUT the file and use get_audio_job. Standard noise removal is the default; Deep Clean requires a separate user-approved license, mono or stereo WAV up to five minutes, and WAV output. Discover live support with list_nicevois_tools.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 63,
+  "score": 50,
   "scoreBreakdown": {
-    "tool-poisoning": 38
+    "tool-poisoning": 30,
+    "toxic-flow": 20
   },
   "errors": []
 }

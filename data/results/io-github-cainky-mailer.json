@@ -8,13 +8,30 @@
     "kind": "url",
     "ref": "https://mailer.websystems.co/mcp"
   },
-  "scannedAt": "2026-11-27T14:07:26.869Z",
-  "durationMs": 833,
+  "scannedAt": "2026-12-12T20:00:04.620Z",
+  "durationMs": 1517,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
+    {
+      "name": "prepare_letter_checkout",
+      "descriptionHash": "e54d5fcccc10ac31d2d4122f1ef75bbb4c214de9f387e0c55ae0280c8716d4ec",
+      "description": "The simplest real-mail flow: provide the PDF and Canadian address; return a one-time human payment link. Stores an unpaid draft, never prints or mails until the human approves and pays on Stripe. No API key, account or credit purchase. Show the actual PDF and the destination to the human before hand",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_letter_checkout",
+      "descriptionHash": "cea04b289945b641d8298c1bfc1be24b7c3ac438a980ea0257214b41ac13e44d",
+      "description": "Check a letter prepared with prepare_letter_checkout. Confirms a completed human payment and approval if the webhook has not yet done so, then returns mailing status, document fingerprint and tracking. Follow next_poll_after_seconds instead of polling rapidly. checkout_expired requires a fresh prepa",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
     {
       "name": "get_pricing",
       "descriptionHash": "287cda08270b577b9d32ae5bb2b314c59f722dbe1c3f9e38f1074f08d8ea83f6",
@@ -30,10 +47,11 @@
     },
     {
       "name": "buy_credits_link",
-      "descriptionHash": "b48187301bb95ae5f8b99813f6e43df4bd8ad93693ec1ba52c6572c4c09aaac0",
-      "description": "Start buying credit for a NEW live key. Returns a Stripe Checkout URL that a HUMAN must open and pay. After they pay, the live key is emailed to them. Never try to pay on the human's behalf.",
+      "descriptionHash": "59c5fdf8ff33f1144f97ba5cc4d46e0e1467d1b46d8f0696160782d7ba469ba0",
+      "description": "Get a human payment link for one letter, with no subscription or bulk commitment. Pass email and the service_level from preview_letter; pack_id and amount_cents are optional overrides. Defaults to the single standard-letter pack. Payment buys credit and a new live key, emailed to the human; it does ",
       "labels": [
-        "untrusted-content"
+        "untrusted-content",
+        "public-sink"
       ]
     },
     {
@@ -57,6 +75,11 @@
       "labels": [
         "untrusted-content"
       ]
+    },
+    {
+      "name": "preview_letter",
+      "descriptionHash": "ea5a5dd86277d286bd0359922002fa52c69f010bc22f9fc86f4c9847f8840494",
+      "description": "Check a letter without sending it: runs the exact validation send_letter uses and returns the exact price, page count and the destination as it will be printed. Nothing is printed, mailed, charged or stored. No key needed. Call this before a live send_letter and show the human the destination and pr"
     },
     {
       "name": "send_letter",
@@ -107,18 +130,31 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: buy_credits_link, create_topup_link · Private data: get_sandbox_key, send_feedback · Public sink: send_feedback, send_letter.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: buy_credits_link, create_topup_link · Private data: prepare_letter_checkout, get_letter_checkout, get_sandbox_key, send_feedback · Public sink: get_letter_checkout, buy_credits_link, send_feedback, send_letter.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: buy_credits_link, create_topup_link · Private data: get_sandbox_key, send_feedback · Public sink: send_feedback, send_letter"
+        "snippet": "Untrusted content: buy_credits_link, create_topup_link · Private data: prepare_letter_checkout, get_letter_checkout, get_sandbox_key, send_feedback · Public sink: get_letter_checkout, buy_credits_link, send_feedback, send_letter"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"buy_credits_link\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:buy_credits_link",
+        "snippet": "before: \"Start buying credit for a NEW live key. Returns a Stripe Checkout URL that a HUMAN must open and pay. After they pay, the live key is emailed to them. Never try to pay on the human's behalf.\" → after: \"Get a human payment link for one letter, with no subscription or bulk commitment. Pass email and the service_level from preview_letter; pack_id and amount_cents are optional overrides. Defaults to the single standard-letter pack. Payment buys credit and a new live key, emailed to the human; it does \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 50,
+  "score": 45,
   "scoreBreakdown": {
-    "tool-poisoning": 30,
+    "tool-poisoning": 35,
     "toxic-flow": 20
   },
   "errors": []

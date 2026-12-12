@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.tourpro.app/mcp"
   },
-  "scannedAt": "2026-11-24T14:59:04.074Z",
-  "durationMs": 269,
+  "scannedAt": "2026-12-12T19:48:07.778Z",
+  "durationMs": 618,
   "layers": {
     "metadata": true,
     "static": false
@@ -54,8 +54,8 @@
     },
     {
       "name": "create_event",
-      "descriptionHash": "341d8166794f7405a97068def95a6b0da939add2fc3a176b6924d53ba4fc8ae1",
-      "description": "Add an event (show, travel, day_off, load_in, sound_check, rehearsal, meeting, other) to a tour's schedule. Requires the can_create_events permission. Times are 24-hour HH:MM (e.g. 7pm = \"19:00\")."
+      "descriptionHash": "7cd9c77a5dff16f2c695a0bcc97e4af5ad9ccf7362a4ded1c516c0506c38981d",
+      "description": "Add an event (show, travel, day_off, load_in, sound_check, rehearsal, meeting, other) to a tour's schedule. Requires the can_create_events permission. Times are 24-hour HH:MM (e.g. 7pm = \"19:00\"). If the event date is outside the tour's configured start and end dates, creation is refused unless the "
     },
     {
       "name": "update_event",
@@ -543,6 +543,27 @@
       "name": "update_budget_line_remaining",
       "descriptionHash": "e4b91924bb3c69f54f155f8a65422711fbfc06f733ae805bdd95f81153d67ba1",
       "description": "Set how much is still expected on a budget line (expected remaining), which drives its forecast, or clear it with null so TourPro suggests planned minus actual again. The amount is in the line's own currency. Get lineId and rowVersion from get_tour_budget. Requires Manage finance and tour-wide acces"
+    },
+    {
+      "name": "submit_import",
+      "descriptionHash": "eb561bd2d3e110f3b529da8d7dcbf2fe61263f49b629855d560399fa412fa57e",
+      "description": "Send the text of a flight, hotel or schedule confirmation (a pasted email or itinerary) into the tour's import queue. TourPro parses it in the background into a draft with full details (airline, flight number, airports, times with time zones, confirmation number, passengers). Nothing is added to the",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_import",
+      "descriptionHash": "6479de6dd6e8c61fcca5108569331e720efe8dd50118509f422172ee971cf334",
+      "description": "Check an import from submit_import. While it is parsing this says so; when ready it lists every parsed item (kind, details, review state, any problems) with candidate ids. Show the draft to the user before commit_import. Needs can_manage_imports.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "commit_import",
+      "descriptionHash": "71f8cd333d5ef2e98b9ce9629eb2264e5535066baddf656eb7c5ce19e321fbd2",
+      "description": "Add the reviewed items of an import to the tour (flights land with their full detail page). Only call after the user has seen the draft from get_import and approved it, then set confirm to true. approved lists each item the user approved as candidateId and reviewToken exactly as shown by get_import;"
     }
   ],
   "findings": [
@@ -559,23 +580,35 @@
       "confidence": 0.75
     },
     {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"commit_import\" is 786 chars, far longer than this server's median (98). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:commit_import",
+        "snippet": "Add the reviewed items of an import to the tour (flights land with their full detail page). Only call after the user has seen the draft from get_import and appr…"
+      },
+      "confidence": 0.4
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_day_sheet, resend_invitation, list_my_notifications, mark_notification_read, list_sent_notifications, update_settlement_draft · Private data: ask_tourpro, list_contacts, create_contact, update_contact, delete_contact, list_documents, get_document, update_document, delete_document, record_settlement_payment, create_tour_expense · Public sink: get_day_sheet, invite_member, resend_invitation, create_event_reminder · Destructive: delete_event, delete_tour, delete_day_note, delete_contact, delete_hotel, delete_guest, delete_advance, remove_flight_passenger, remove_hotel_guest, delete_document, delete_day_sheet_template, delete_schedule_template, delete_event_reminder.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_day_sheet, resend_invitation, list_my_notifications, mark_notification_read, list_sent_notifications, update_settlement_draft, get_import · Private data: ask_tourpro, list_contacts, create_contact, update_contact, delete_contact, list_documents, get_document, update_document, delete_document, record_settlement_payment, create_tour_expense · Public sink: get_day_sheet, invite_member, resend_invitation, create_event_reminder, submit_import · Destructive: delete_event, delete_tour, delete_day_note, delete_contact, delete_hotel, delete_guest, delete_advance, remove_flight_passenger, remove_hotel_guest, delete_document, delete_day_sheet_template, delete_schedule_template, delete_event_reminder.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_day_sheet, resend_invitation, list_my_notifications, mark_notification_read, list_sent_notifications, update_settlement_draft · Private data: ask_tourpro, list_contacts, create_contact, update_contact, delete_contact, list_documents, get_document, update_document, delete_document, record_settlement_payment, create_tour_expense · Public sink: get_day_sheet, invite_member, resend_invitation, create_event_reminder · Destructive: delete_event, delete_tour, delete_day_note, delete_contact, delete_hotel, delete_guest, delete_advance, remove_flight_passenger, remove_hotel_guest, delete_document, delete_day_sheet_template, delete_schedule_template, delete_event_reminder"
+        "snippet": "Untrusted content: get_day_sheet, resend_invitation, list_my_notifications, mark_notification_read, list_sent_notifications, update_settlement_draft, get_import · Private data: ask_tourpro, list_contacts, create_contact, update_contact, delete_contact, list_documents, get_document, update_document, delete_document, record_settlement_payment, create_tour_expense · Public sink: get_day_sheet, invite_member, resend_invitation, create_event_reminder, submit_import · Destructive: delete_event, delete_tour, delete_day_note, delete_contact, delete_hotel, delete_guest, delete_advance, remove_flight_passenger, remove_hotel_guest, delete_document, delete_day_sheet_template, delete_schedule_template, delete_event_reminder"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 60,
+  "score": 59,
   "scoreBreakdown": {
-    "tool-poisoning": 20,
+    "tool-poisoning": 22,
     "toxic-flow": 20
   },
   "errors": []
-}}
+}

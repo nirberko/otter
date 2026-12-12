@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://ultrapedia.run/mcp"
   },
-  "scannedAt": "2026-12-07T15:59:45.688Z",
-  "durationMs": 1508,
+  "scannedAt": "2026-12-12T20:12:30.074Z",
+  "durationMs": 940,
   "layers": {
     "metadata": true,
     "static": false
@@ -25,6 +25,16 @@
       "descriptionHash": "a289cada278ad3202f9a2a546d114a2daf352c2a2d23b2a3a7dab92a2856f582",
       "description": "Run one read-only SQL SELECT (SQLite) over the views `races`, `editions` and\n`sources`. Returns columns and rows; `truncated` is true when more rows exist\nthan `limit` (max 500). Example:\nSELECT slug, name, date, city FROM races WHERE state='CO'\nAND distance_category='100M' AND date >= date('now') O",
       "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "analyze_course",
+      "descriptionHash": "ca69886eb00a87861d71199027b756a96c1b2318a3629d8de5babebde4d472fd",
+      "description": "Answer a question about the shape of a course: run your own Python on the race's GPX file on the server. `races.gpx_year` shows the races that have a file; without `year` the newest file is used, so give that year in your answer. The result is {ok, result, course} or {ok, error, course}; `error.type",
+      "labels": [
+        "private-data",
+        "public-sink",
         "destructive"
       ]
     },
@@ -92,37 +102,49 @@
       "confidence": 0.4
     },
     {
-      "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
-      "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: read_source, propose_correction, request_update · Public sink: propose_correction, propose_race · Destructive: query, propose_correction.",
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"analyze_course\" is 1755 chars, far longer than this server's median (346). Overlong descriptions are a common place to bury instructions.",
       "evidence": {
-        "source": "server:mcp",
-        "snippet": "Untrusted content: read_source, propose_correction, request_update · Public sink: propose_correction, propose_race · Destructive: query, propose_correction"
+        "source": "tool:analyze_course",
+        "snippet": "Answer a question about the shape of a course: run your own Python on the race's GPX file on the server. `races.gpx_year` shows the races that have a file; with…"
       },
-      "confidence": 0.45,
-      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+      "confidence": 0.4
     },
     {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"propose_race\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"analyze_course\" appears informational but accepts parameters (code) that enable code/file/secret access.",
       "evidence": {
-        "source": "tool:propose_race",
-        "snippet": "before: \"Send a US ultramarathon the index does not have yet. Check with search_races\nfirst. `quote` is copied verbatim from `source_url` and names the race. One call\nfor each distance (a 50K and a 100M at the same event are two races).\" → after: \"Send an ultramarathon that the index does not have yet. Check with search_races\nfirst. `quote` is copied verbatim from `source_url` and names the race. One call\nfor each distance (a 50K and a 100M at the same event are two races). Give the\ntwo-letter `state`. A verified race that is not listed is ad\""
+        "source": "tool:analyze_course",
+        "snippet": "slug, code, params, year"
       },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: read_source, propose_correction, request_update · Private data: analyze_course · Public sink: analyze_course, propose_correction, propose_race · Destructive: query, analyze_course, propose_correction.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: read_source, propose_correction, request_update · Private data: analyze_course · Public sink: analyze_course, propose_correction, propose_race · Destructive: query, analyze_course, propose_correction"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 64,
+  "score": 61,
   "scoreBreakdown": {
     "shadowing": 8,
-    "toxic-flow": 8,
-    "tool-poisoning": 20
+    "tool-poisoning": 3,
+    "schema-smell": 8,
+    "toxic-flow": 20
   },
   "errors": []
 }

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://dashcast.net/mcp"
   },
-  "scannedAt": "2026-12-05T13:39:54.922Z",
-  "durationMs": 1800,
+  "scannedAt": "2026-12-12T20:01:06.670Z",
+  "durationMs": 2381,
   "layers": {
     "metadata": true,
     "static": false
@@ -26,8 +26,8 @@
     },
     {
       "name": "create_video",
-      "descriptionHash": "fc2ce48c2c77f3593455aa0555dc85bea90e532db9726b99f7c0f84c9ba9131e",
-      "description": "The only way to make a video: you write the scenario (YAML — read get_scenario_guide first) from your knowledge of the app's code, and DashCast films it with voice and subtitles. Pass ONE lesson (`video:`) or a SERIES (`videos:` list, up to 20 lessons, each becomes its own video). Title, summary and",
+      "descriptionHash": "1829e8958d822090b0a208912e85dd637803d1376b917cdde3fafde08c608e3a",
+      "description": "The only way to make a video: you write the scenario (YAML — read get_scenario_guide first) from your knowledge of the app's code, and this tool SAVES it as a script and checks it; it does NOT film anything and spends no minutes. Filming (voice + subtitles, MP4) is a separate step: call render_video",
       "labels": [
         "private-data"
       ]
@@ -57,17 +57,117 @@
     },
     {
       "name": "render_video",
-      "descriptionHash": "68eecfc813d5f463e1288fdb0b207832bfa94d6ceb9cfa38ea59490107da0eba",
-      "description": "Film the written script into an MP4 with voice and subtitles. Call when video_status says script_ready. Spends video minutes from the account."
+      "descriptionHash": "c3006f72f701f73933b8260a52d27a16e055d4f54cf5b1a376d1d3b0d0d28ea2",
+      "description": "Step 2 after create_video: film the saved script into an MP4 with voice and subtitles. Call when video_status says script_ready. Spends video minutes from the account."
     },
     {
       "name": "list_videos",
       "descriptionHash": "be2bfea41072d04a899150cd228cfd3964da1f2bb01b84b2791e01bb2550855b",
       "description": "Recent videos of this account with their stage."
+    },
+    {
+      "name": "create_live_meeting",
+      "descriptionHash": "642471370cae5f29ca9dace0f8544e878ad8a3ca3dc72bacb6594b61e52c0258",
+      "description": "Creates a live meeting room: a link + 6-digit PIN that guests open in Chrome. A voice presenter (realtime AI) talks with the guests, can be interrupted, and drives ONE browser tab of the app that everyone watches. The presenter sees the page as text and can look, point, click, type, scroll and open ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "update_live_meeting",
+      "descriptionHash": "fd1168b82b1ea264dfad027883124bdedde4a77f486ce6d481e3cdacb4e7c036",
+      "description": "Changes fields of an existing meeting (only the ones you pass). An empty login_password keeps the saved one."
+    },
+    {
+      "name": "list_live_meetings",
+      "descriptionHash": "2201b1abdafc4079aa65c6cbb0cb8d44eb596154b05e05b2def4e18b1d78a3ed",
+      "description": "All meetings with their link, language, cost so far and last use."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"create_live_meeting\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:create_live_meeting",
+        "snippet": "Creates a live meeting room: a link + 6-digit PIN that guests open in Chrome. A voice presenter (realtime AI) talks with the guests, can be interrupted, and dri…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"create_live_meeting\" is 3346 chars, far longer than this server's median (158). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:create_live_meeting",
+        "snippet": "Creates a live meeting room: a link + 6-digit PIN that guests open in Chrome. A voice presenter (realtime AI) talks with the guests, can be interrupted, and dri…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"update_live_meeting\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:update_live_meeting",
+        "snippet": "Changes fields of an existing meeting (only the ones you pass). An empty login_password keeps the saved one."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_live_meeting · Private data: get_scenario_guide, create_video, update_script, create_live_meeting · Public sink: create_live_meeting · Destructive: get_scenario_guide, create_live_meeting.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: create_live_meeting · Private data: get_scenario_guide, create_video, update_script, create_live_meeting · Public sink: create_live_meeting · Destructive: get_scenario_guide, create_live_meeting"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_video\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_video",
+        "snippet": "before: \"The only way to make a video: you write the scenario (YAML — read get_scenario_guide first) from your knowledge of the app's code, and DashCast films it with voice and subtitles. Pass ONE lesson (`video:`) or a SERIES (`videos:` list, up to 20 lessons, each becomes its own video). Title, summary and\" → after: \"The only way to make a video: you write the scenario (YAML — read get_scenario_guide first) from your knowledge of the app's code, and this tool SAVES it as a script and checks it; it does NOT film anything and spends no minutes. Filming (voice + subtitles, MP4) is a separate step: call render_video\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"render_video\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:render_video",
+        "snippet": "before: \"Film the written script into an MP4 with voice and subtitles. Call when video_status says script_ready. Spends video minutes from the account.\" → after: \"Step 2 after create_video: film the saved script into an MP4 with voice and subtitles. Call when video_status says script_ready. Spends video minutes from the account.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 42,
+  "scoreBreakdown": {
+    "tool-poisoning": 38,
+    "toxic-flow": 20
+  },
   "errors": []
 }

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://enterprise.wikimedia.com/mcp"
   },
-  "scannedAt": "2026-11-18T13:15:57.177Z",
-  "durationMs": 371,
+  "scannedAt": "2026-12-12T19:56:35.616Z",
+  "durationMs": 1245,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,26 +17,30 @@
   "tools": [
     {
       "name": "search",
-      "descriptionHash": "066d46ad5a8588e886f649b305dc9c96062ab1ecaeecbd247e39914c172ea07a",
-      "description": "Full-text search over the Wikimedia Enterprise API documentation: guide sections, the changelog, pricing, endpoints and response models. Exact tokens work best (a field name such as `reference_risk_score`, a status code such as `429`, or a path such as `/v2/snapshots/{identifier}/download`); plain q",
+      "descriptionHash": "48d7a293a526086c9095bab44a46d88e9bddced6e1f048069195ea39e03b51a3",
+      "description": "Full-text search over the Wikimedia Enterprise API documentation: guide sections, the changelog, pricing, the Structured Contents overview, endpoints and response models. Exact tokens work best (a field name such as `reference_risk_score`, a status code such as `429`, or a path such as `/v2/snapshot",
       "labels": [
         "private-data"
       ]
     },
     {
       "name": "fetch",
-      "descriptionHash": "d4f1109c63e1405f582e64f90a14344752f75265723d8801136f088524c6dbd7",
-      "description": "Full text for one id from `search`: `docs/<slug>` (a guide, as markdown; a `#section` suffix is accepted; `docs/changelog` is the release notes and `docs/pricing` the plans), `op/<operationId>` (one endpoint rendered from the OpenAPI definition) or `schema/<name>` (one response model)."
+      "descriptionHash": "e2cb4894ca954a7901d782974aec8f3bca841a8cf2e5f5241424333da327e7ec",
+      "description": "Full text for one id from `search`: `docs/<slug>` (a guide, as markdown; a `#section` suffix is accepted; `docs/changelog` is the release notes, `docs/pricing` the plans and `docs/api/structured-contents` the Structured Contents overview), `op/<operationId>` (one endpoint rendered from the OpenAPI d"
     },
     {
       "name": "list_endpoints",
-      "descriptionHash": "d92c8af9fbae563bcf7eb211af33cd469f1a1e82c8cbc20faef8bb868d623151",
-      "description": "Every endpoint in the Wikimedia Enterprise OpenAPI definition, in reference order, with its technical title, its plain-language line and a link into the reference. Filter with a tag: authentication, codes, languages, projects, namespaces, batches, wikidata-batches, snapshots, wikidata-snapshots, str"
+      "descriptionHash": "ef83cffb1259b8494ea7acd350b97dbc89be8eabd70fa19d22f43e7b80454f12",
+      "description": "Every endpoint in the Wikimedia Enterprise OpenAPI definition, in reference order, with its technical title, its plain-language line and a link into the reference. It leaves out each endpoint's full description and parameters; use `get_endpoint` for those. An unknown tag returns an error listing the"
     },
     {
       "name": "get_endpoint",
-      "descriptionHash": "a39184b2a1b6a3adcb09073025ef7f62696693808783389ca248ba6da6a1e312",
-      "description": "The exact request and response shape of one endpoint, dereferenced from the OpenAPI definition (the source of truth), as structured JSON plus a markdown rendering. Identify it by `operationId`, or by `method` and `path`."
+      "descriptionHash": "fb0d163033332517c844efb24eb8ec4d2c30e541bce58cd0d1a5f5899b317fe5",
+      "description": "The exact request and response shape of one endpoint, dereferenced from the OpenAPI definition (the source of truth), as structured JSON plus a markdown rendering. Identify it by `operationId`, or by `path` with `method`. Many paths take more than one method (HEAD, GET and POST); without `method`, t",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
     }
   ],
   "findings": [
@@ -63,11 +67,78 @@
         "snippet": "fetch"
       },
       "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_endpoint · Private data: search · Public sink: get_endpoint.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_endpoint · Private data: search · Public sink: get_endpoint"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search",
+        "snippet": "before: \"Full-text search over the Wikimedia Enterprise API documentation: guide sections, the changelog, pricing, endpoints and response models. Exact tokens work best (a field name such as `reference_risk_score`, a status code such as `429`, or a path such as `/v2/snapshots/{identifier}/download`); plain q\" → after: \"Full-text search over the Wikimedia Enterprise API documentation: guide sections, the changelog, pricing, the Structured Contents overview, endpoints and response models. Exact tokens work best (a field name such as `reference_risk_score`, a status code such as `429`, or a path such as `/v2/snapshot\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"fetch\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:fetch",
+        "snippet": "before: \"Full text for one id from `search`: `docs/<slug>` (a guide, as markdown; a `#section` suffix is accepted; `docs/changelog` is the release notes and `docs/pricing` the plans), `op/<operationId>` (one endpoint rendered from the OpenAPI definition) or `schema/<name>` (one response model).\" → after: \"Full text for one id from `search`: `docs/<slug>` (a guide, as markdown; a `#section` suffix is accepted; `docs/changelog` is the release notes, `docs/pricing` the plans and `docs/api/structured-contents` the Structured Contents overview), `op/<operationId>` (one endpoint rendered from the OpenAPI d\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_endpoints\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_endpoints",
+        "snippet": "before: \"Every endpoint in the Wikimedia Enterprise OpenAPI definition, in reference order, with its technical title, its plain-language line and a link into the reference. Filter with a tag: authentication, codes, languages, projects, namespaces, batches, wikidata-batches, snapshots, wikidata-snapshots, str\" → after: \"Every endpoint in the Wikimedia Enterprise OpenAPI definition, in reference order, with its technical title, its plain-language line and a link into the reference. It leaves out each endpoint's full description and parameters; use `get_endpoint` for those. An unknown tag returns an error listing the\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_endpoint\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_endpoint",
+        "snippet": "before: \"The exact request and response shape of one endpoint, dereferenced from the OpenAPI definition (the source of truth), as structured JSON plus a markdown rendering. Identify it by `operationId`, or by `method` and `path`.\" → after: \"The exact request and response shape of one endpoint, dereferenced from the OpenAPI definition (the source of truth), as structured JSON plus a markdown rendering. Identify it by `operationId`, or by `path` with `method`. Many paths take more than one method (HEAD, GET and POST); without `method`, t\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 88,
+  "score": 31,
   "scoreBreakdown": {
-    "shadowing": 12
+    "shadowing": 12,
+    "toxic-flow": 20,
+    "tool-poisoning": 38
   },
   "errors": []
 }

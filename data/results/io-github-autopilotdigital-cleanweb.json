@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://cleanweb.moneybot-agent.workers.dev/mcp"
   },
-  "scannedAt": "2026-11-29T13:39:20.902Z",
-  "durationMs": 295,
+  "scannedAt": "2026-12-12T19:59:41.652Z",
+  "durationMs": 298,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,25 +17,76 @@
   "tools": [
     {
       "name": "extract_url",
-      "descriptionHash": "7876e067bbc706b11c3b0b9ec99430d2bf2afdb6c6ef09c511dc45a1300be190",
-      "description": "Fetch a public web page politely (robots.txt respected, no CAPTCHA bypass, no social/people-search sites) and return clean Markdown plus metadata (title, author, date, links, tables). E-mails and phone numbers are redacted. Free tier: 50 pages per IP per UTC day. Paid tier (live): 10 sat per success",
+      "descriptionHash": "bc27a3deb9d3c10d7a3b0a4ae5fee2e4223226d7747921289617ec34328f065c",
+      "description": "Use when you already have a public http(s) URL (article, docs page, blog post, wiki page) and need its main text as clean Markdown, with title, author, date, links and tables, plus proof of the robots.txt check and fetch time. For a documentation site, set docs=true to read the site's llms.txt (or l",
       "labels": [
         "untrusted-content",
-        "private-data"
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "check_changed",
+      "descriptionHash": "6aa50d5fa6b8f65361b367fcb866867f511d09cc69023259af2a4b5290bd587c",
+      "description": "Use when you read a page before and only need to know whether it changed since then: pass the url and the content_hash from an earlier extract_url or check_changed result as previous_hash. Returns changed (true or false), the new content_hash and fetched_at; without previous_hash it returns a baseli",
+      "labels": [
+        "untrusted-content"
       ]
     },
     {
       "name": "check_robots",
-      "descriptionHash": "857c17118516fac73c8b7b091eaafaedcab542914de815eb57ca14d82b47b6e0",
-      "description": "Check whether robots.txt allows Clean Web (token MoneyBotCleanWeb) to fetch a URL. Free, no quota.",
+      "descriptionHash": "e6efa25695c61c889fda057ba9829bd42f588a9a69578b7595f2ea59ff0af93f",
+      "description": "Use before extract_url when you only need to know whether a page may be fetched: checks robots.txt for Clean Web (user-agent token MoneyBotCleanWeb). Free, uses no page quota, fetches only robots.txt.",
       "labels": [
-        "untrusted-content",
         "private-data"
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: extract_url, check_changed · Private data: extract_url, check_robots · Public sink: extract_url.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: extract_url, check_changed · Private data: extract_url, check_robots · Public sink: extract_url"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"extract_url\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:extract_url",
+        "snippet": "before: \"Fetch a public web page politely (robots.txt respected, no CAPTCHA bypass, no social/people-search sites) and return clean Markdown plus metadata (title, author, date, links, tables). E-mails and phone numbers are redacted. Free tier: 50 pages per IP per UTC day. Paid tier (live): 10 sat per success\" → after: \"Use when you already have a public http(s) URL (article, docs page, blog post, wiki page) and need its main text as clean Markdown, with title, author, date, links and tables, plus proof of the robots.txt check and fetch time. For a documentation site, set docs=true to read the site's llms.txt (or l\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_robots\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_robots",
+        "snippet": "before: \"Check whether robots.txt allows Clean Web (token MoneyBotCleanWeb) to fetch a URL. Free, no quota.\" → after: \"Use before extract_url when you only need to know whether a page may be fetched: checks robots.txt for Clean Web (user-agent token MoneyBotCleanWeb). Free, uses no page quota, fetches only robots.txt.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 50,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 30
+  },
   "errors": []
 }

@@ -8,19 +8,89 @@
     "kind": "url",
     "ref": "https://api.truvo.com/v1/mcp"
   },
-  "scannedAt": "2026-12-09T18:11:25.180Z",
-  "durationMs": 191,
+  "scannedAt": "2026-12-12T19:56:10.108Z",
+  "durationMs": 1634,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: {\"error\":{\"code\":\"authentication_failed\",\"message\":\"Authentication failed.\",\"field_errors\":null,\"retry_action\":{\"type\":\"none\",\"summary\":\"Sign in with a Truvo account: this server uses OAuth, and the WWW-Authenticate header gives its sign-in metadata at https://api.truvo.com/.well-known/oauth-protected-resource/v1/mcp. A Truvo Partners integration sends its API key as \\\"Authorization: Bearer <key>\\\"; see https://docs.truvo.com/guides/authentication.\"},\"doc_url\":\"https://docs.truvo.com/v1/errors/authentication_failed\"},\"request_id\":\"req_0a0a171f22fbdb99\"}"
+      "name": "get_capabilities",
+      "descriptionHash": "6aec18dc1abca690b5e67291f027e47065fa8780c78f2b03602ab38352e99ee8",
+      "description": "Use this first when the person wants car, homeowners, renters, or pet insurance quotes or prices. For one line, it shows the states where Truvo quotes it (check the person's state), the facts to ask the person for, and Truvo's quote disclosure, which the person agrees to before a quote request. all_"
+    },
+    {
+      "name": "request_callback",
+      "descriptionHash": "22afdced3bb575b049bdcc44f75b531d20cc0738bc561ea1a3afdb7dee17c9d3",
+      "description": "Use this when the person wants to talk to a licensed advisor, or wants home, boat, or another line Truvo sells by phone. Queues a call back to the person from Truvo's licensed advisors, on a line that is staffed 24/7. Ask the person for the number Truvo should call, and send it only after they ask f",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "start_quote_request",
+      "descriptionHash": "80aba88ef51a02d96161d850c0f5d93176c1b1e03913024e9feaec510bcf1475",
+      "description": "Gets real car, homeowners, renters, or pet insurance quotes from Truvo's carriers. It returns at once with the request in_progress, and carriers answer in the background. Follow the request with get_quote_request. Before you call it, show the person the quote disclosure from get_capabilities as writ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_quote_request",
+      "descriptionHash": "0a9a0541780c3c7d5820905630e35a1ab3da228854faae9fc56012c9d9e7e8d2",
+      "description": "Reads a quote request: its status, the terms and next actions of each quote, and the result from each carrier. It starts no new quote. Send the read_handle that start_quote_request returned for the request. A request ID without its handle reads nothing. While the request is in_progress, the answer w",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_quote_requests",
+      "descriptionHash": "fe2941a00dd5e86cb4ad938f923cea373219f5628ec8a3a61c650dc8cda54ea2",
+      "description": "Lists the quote requests of this key, newest first, one page at a time. It starts no new quote. Filter by status, line, created_after, created_before, or updated_since. A time is RFC 3339 with an offset. limit is from 1 to 100, and 10 when you leave it out. While has_more is true, send the same filt",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_quote",
+      "descriptionHash": "269009f59bb53e365a5e8edae8e3787e3a4485804d77b966e00918f5ef29a659",
+      "description": "Reads one quote: its status, the carrier, the price, the coverage, how long the quote stays available, the assumptions specific to it, and the next actions it supports. Its quote request lists the assumptions every quote shares. The status is active or inactive, and status_details.message says why. ",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "send_feedback",
+      "descriptionHash": "e5e3a8ca1f3f2e4791845d7b6efe9c0591231bbd8386ed8342661c7ef453e29b",
+      "description": "Tells Truvo how a quote went, or about a problem with this API or its tools: a missing feature, a bug, an unclear error, or unclear docs. Use kind other for how a quote went. Ask the person first, show them the report, and send it only if they agree. Say what you expected and what happened instead. ",
+      "labels": [
+        "public-sink"
+      ]
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: start_quote_request, get_quote_request, get_quote · Private data: start_quote_request · Public sink: request_callback, start_quote_request, get_quote_request, list_quote_requests, get_quote, send_feedback.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: start_quote_request, get_quote_request, get_quote · Private data: start_quote_request · Public sink: request_callback, start_quote_request, get_quote_request, list_quote_requests, get_quote, send_feedback"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
 }
