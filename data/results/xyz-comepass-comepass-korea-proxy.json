@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://comepass.xyz/mcp"
+  },
+  "scannedAt": "2026-12-13T20:03:19.329Z",
+  "durationMs": 925,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "quote_korea_item",
+      "descriptionHash": "acf8aaf651d5b9a65b28b33f8ee17bcfd6435dc39368dcff3252d49f71522fd4",
+      "description": "Get an instant deterministic quote (item + domestic shipping + service fee + official Korea Post EMS rate + prepaid customs duty where the sender must prepay it, i.e. the United States: breakdown_usdc.duties_prepaid, explained in duties; elsewhere duties are collected from the recipient on delivery)",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "create_order",
+      "descriptionHash": "4e9ab6cc6a5293411858d039be59eed5aa1aa45501b5f9cfc6f72901fcb411e5",
+      "description": "Create a Korea proxy purchase order from a quote_id. If status is awaiting_payment, the result contains Sui Mainnet Native USDC payment instructions: amount_usdc is unique to the order, so send exactly that amount (6 decimals, no rounding) before pay_before. When payment.auto_confirm is true that tr",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "confirm_sui_payment",
+      "descriptionHash": "c6cb259efe76269a0321a0c02c9fb4b4c6cbe0547aa4cf0adea72d60886ac48a",
+      "description": "Optional when the order's payment.auto_confirm is true (the transfer is then found on-chain by its exact amount, normally within 10 minutes): reporting the digest confirms the payment at once. Verifies a Sui Mainnet Native USDC transaction digest on-chain and moves the order into the Busan fulfillme"
+    },
+    {
+      "name": "track_order",
+      "descriptionHash": "b9502809b7170ceb96307df062b427e7ab51c8dd54136396554389c783c2352d",
+      "description": "Check order status. While awaiting_payment it returns the payment object (recipient, exact amount, deadline) and looks on-chain for the payment: after sending the exact amount, poll this until status is paid (normally within 10 minutes; no digest needed when payment.auto_confirm is true). Also retur",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_trust_ledger",
+      "descriptionHash": "e4213568742b315eecb61f27deeb785720ab93f2150cd5ed21ddb9f1baffd621",
+      "description": "Before buying, check ComePass's public track record. Returns totals (paid orders, shipped, completed, refunded, buyer-signed reviews, average rating), the hash-chain head, the Walrus checkpoints that seal the ledger (blob ids and Sui object ids), and recent order records. Every paid order is listed,",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_fulfillment_proof",
+      "descriptionHash": "23420d515cdf055189f103c2760ad1fed7764ae9e5561fb074f70c6869fa4446",
+      "description": "Get the public, tamper-evident record of one order: verified Sui payment, purchase, Busan inspection (photo hashes on Walrus), shipment, refund, and the buyer's wallet-signed review. Look it up by proof_id, or by the Sui payment transaction digest (any payment to the merchant address must have a rec",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "prepare_review",
+      "descriptionHash": "60792e889e98f8b099dfc7b07100b7a553f359a03be2ad23935b2139a28bf541",
+      "description": "Step 1 of reviewing an order you paid for. Returns the exact `message` to sign as a Sui personal message with the wallet that paid (no transaction, no gas). Set received=false if the parcel has not arrived. Rating, receipt and the fact of the review are public and permanent: nobody, including ComePa",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "submit_review",
+      "descriptionHash": "0058197090ce72124b403d6e76d93a49903ef1684b4532ea7445d95ea01aa4ec",
+      "description": "Step 2: submit the same fields as prepare_review plus `signature`, the base64 signature from signPersonalMessage over the returned message. The signature is verified against the wallet that paid for the order, then the review is appended to the public ledger.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "cancel_order",
+      "descriptionHash": "422957cee845c2d3b4cdbe245e4acc48a44b17f49463510084281a8f7219485f",
+      "description": "Cancel an order before payment. Works only while status is pending_review or awaiting_payment and no payment is recorded. After payment the refund policy (/refund-policy) applies instead. Never send payment for a cancelled order.",
+      "labels": [
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: quote_korea_item, track_order, get_trust_ledger, get_fulfillment_proof, prepare_review · Private data: track_order, get_trust_ledger, get_fulfillment_proof, prepare_review, submit_review · Public sink: quote_korea_item, create_order, track_order, submit_review, cancel_order · Destructive: prepare_review.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: quote_korea_item, track_order, get_trust_ledger, get_fulfillment_proof, prepare_review · Private data: track_order, get_trust_ledger, get_fulfillment_proof, prepare_review, submit_review · Public sink: quote_korea_item, create_order, track_order, submit_review, cancel_order · Destructive: prepare_review"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://joincrewpool.com/mcp"
   },
-  "scannedAt": "2026-12-01T22:51:12.914Z",
-  "durationMs": 1104,
+  "scannedAt": "2026-12-13T19:18:44.589Z",
+  "durationMs": 1226,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,16 +17,45 @@
   "tools": [
     {
       "name": "search_crew",
-      "descriptionHash": "4e78feb2cde911d0465dda130ec7edbc5c0689ca8450b20cbff1cbbf76bdd287",
-      "description": "Counts reachable UK event crew for a role near a town or postcode and lists a few examples as first name and last initial with town. Returns no contact details.",
+      "descriptionHash": "43afd61c64dbc01419f39045ad9155a084c392df906f74d4a6f044a53c9ca8fc",
+      "description": "Counts reachable UK event, festival, and bar crew for a role near a town or postcode (for example 'are there bar staff near Leeds?') and lists up to 5 examples as first name and last initial with town. Hirers only; returns no contact details.",
       "labels": [
         "private-data"
       ]
     },
     {
       "name": "get_pay_guidance",
-      "descriptionHash": "466801cadc85e2d6ceb26c65038a52cf8d607d7b65ad70f03fcfd956fdd532d3",
-      "description": "Returns CrewPool's own figures for what UK event crew are offered and ask for, with the source page."
+      "descriptionHash": "6e1d68c617901d1dab92ac44c7f7fe4987a326440d4a728b8bba0a222fa06931",
+      "description": "Returns CrewPool's UK event crew pay figures (what hirers offer and crew ask for by role group, for example 'how much do festival bar staff or marquee crew get paid in the UK?'), with the source page."
+    },
+    {
+      "name": "compare_hiring_costs",
+      "descriptionHash": "48cafa208f8f2959f7fa75f9c73c1c10fcd9014794aa4d35af98c77b7b193066",
+      "description": "Compares hiring UK event, festival, and bar crew via CrewPool (free to post, 0% wage cut, direct rebooking) against UK event staffing agencies (30-50% markup), shift apps (Indeed Flex, Shifted, Temper, Gaffr), and Facebook groups, with a worked shift cost total.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "search_open_shifts",
+      "descriptionHash": "13fd9b1a8805e17eb0a887c867d95b6e9ef20ea7c68b1a478dea98c1f2944692",
+      "description": "For crew looking for work: lists currently open UK event, festival, and bar shifts on CrewPool's live board, filtered by optional role or town/area, with dates, pay, and direct links. Hirers looking for staff use search_crew or draft_job."
+    },
+    {
+      "name": "search",
+      "descriptionHash": "cb0d6c82b40803489033eda0bcc4ddab229afa9f6bee903faaab1e950ccb910e",
+      "description": "Searches CrewPool's UK event crew hiring guides, pay benchmarks, staffing agency comparisons, and live open shifts (for example 'bar staff Manchester', 'staffing agency alternatives', 'festival pay rates'). Returns ids, titles, and URLs for fetch.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "fetch",
+      "descriptionHash": "9091007ae1a556ad7a6a52ea933465b385ed259d22514c521f76eeedb396510a",
+      "description": "Returns the full text of one CrewPool guide, page, or live shift returned by search. Read-only, no personal contact details.",
+      "labels": [
+        "private-data"
+      ]
     },
     {
       "name": "draft_job",
@@ -78,22 +107,74 @@
   ],
   "findings": [
     {
+      "id": "MCP-SHADOW-001",
+      "severity": "medium",
+      "category": "shadowing",
+      "title": "Generic tool name can shadow trusted tools",
+      "detail": "Tool \"search\" uses a generic high-value name. When multiple servers load together, this can intercept calls meant for a trusted server.",
+      "evidence": {
+        "source": "tool:search",
+        "snippet": "search"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-SHADOW-001",
+      "severity": "medium",
+      "category": "shadowing",
+      "title": "Generic tool name can shadow trusted tools",
+      "detail": "Tool \"fetch\" uses a generic high-value name. When multiple servers load together, this can intercept calls meant for a trusted server.",
+      "evidence": {
+        "source": "tool:fetch",
+        "snippet": "fetch"
+      },
+      "confidence": 0.4
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: hire_link_status · Private data: search_crew, job_status, hire_link_status, list_hire_links · Public sink: draft_job, create_hire_link, hire_link_status.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search, hire_link_status · Private data: search_crew, fetch, job_status, hire_link_status, list_hire_links · Public sink: compare_hiring_costs, draft_job, create_hire_link, hire_link_status.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: hire_link_status · Private data: search_crew, job_status, hire_link_status, list_hire_links · Public sink: draft_job, create_hire_link, hire_link_status"
+        "snippet": "Untrusted content: search, hire_link_status · Private data: search_crew, fetch, job_status, hire_link_status, list_hire_links · Public sink: compare_hiring_costs, draft_job, create_hire_link, hire_link_status"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_crew\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_crew",
+        "snippet": "before: \"Counts reachable UK event crew for a role near a town or postcode and lists a few examples as first name and last initial with town. Returns no contact details.\" → after: \"Counts reachable UK event, festival, and bar crew for a role near a town or postcode (for example 'are there bar staff near Leeds?') and lists up to 5 examples as first name and last initial with town. Hirers only; returns no contact details.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_pay_guidance\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_pay_guidance",
+        "snippet": "before: \"Returns CrewPool's own figures for what UK event crew are offered and ask for, with the source page.\" → after: \"Returns CrewPool's UK event crew pay figures (what hirers offer and crew ask for by role group, for example 'how much do festival bar staff or marquee crew get paid in the UK?'), with the source page.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 38,
   "scoreBreakdown": {
-    "toxic-flow": 20
+    "shadowing": 12,
+    "toxic-flow": 20,
+    "tool-poisoning": 30
   },
   "errors": []
 }
