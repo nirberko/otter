@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.gomerchguy.com/mcp"
+  },
+  "scannedAt": "2026-12-14T21:08:21.327Z",
+  "durationMs": 132,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_products",
+      "descriptionHash": "2f00642b52aa7c904bda5b7e60577577e09cefe7bdf59b210127757ba78f4f74",
+      "description": "Find corporate apparel by words, brand or category; give at least one of q, brand, category or shelf. Start here for requests such as 48 embroidered Carhartt jackets. Returns up to 24 products per page with their names and ids (ids are for tool calls only: tell the buyer names), photos, colors, deco"
+    },
+    {
+      "name": "get_product",
+      "descriptionHash": "1b3935f1036af49bd9ac72416635e169386f7f5d4399dd02a2d67138a1b45e15",
+      "description": "Read one exact product after search_products. Returns each color’s name and id (the id is for make_mockup and get_price only: tell the buyer the color’s name, never its id), the front photo of each color and its back photo when there is one, sizes, supported decoration methods and placements, minimu"
+    },
+    {
+      "name": "get_price",
+      "descriptionHash": "1b69acf19a245732bd16e57472ca5b4796ac9653903c5f7a0da51c0cab156318",
+      "description": "Get a server-calculated quote for one product, color, size counts and decoration. Quantities are counts per size, not a single approximate total. Returns a locked quote_id, expires_at, qty, unit_cents, line_total_cents, next_tier and lead_time_days when supported. Show quantity, per-piece and total "
+    },
+    {
+      "name": "make_mockup",
+      "descriptionHash": "96d0b1cfdb9e9e4e28c365f9a78a35296f046715a5f28ea9f9739a2c9fc6df05",
+      "description": "Shows the buyer’s own logo on a product, color and spot from get_product, in the Merch Guy panel. The real mockup, with the real product, print area and size, comes only from this tool. You may sketch a concept, but call this tool in the same turn; a sketch is never the mockup or the proof. The buye",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "review_order",
+      "descriptionHash": "c166401817e311745e91391bddb4af23bedb844969058a970b9264f4beeb4ac9",
+      "description": "Show the buyer the order before it is placed: lines [order_line + logo_id?, placement_box?, label?], needed_by, notes and ship_to return the quotes’ subtotal, shipping and total as one order. Submits nothing and needs no email; call it whenever the buyer wants to see the order. In a chat that shows ",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "request_email_code",
+      "descriptionHash": "3923a3bc861cdcb96669a44afb9614f7ed1926b29c32c16b4bda12bc1308032b",
+      "description": "Only in a chat that shows no Merch Guy panel (where it shows, the panel asks for and checks the code itself). Sends a one-time code to the buyer’s own email, with their email, name and company, and returns verification_id. Then ask the buyer for the 6-digit code and pass it to verify_email_code. Nev",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "verify_email_code",
+      "descriptionHash": "a9f4ed9a23f257b376977929449f0cd9b5ab52fc71188a9f71ebe1968e5efd02",
+      "description": "Only in a chat that shows no Merch Guy panel. Checks the 6-digit code the buyer received after request_email_code, with its verification_id, and returns email_code_token. The account for make_mockup, place_order and get_order_status is then {email, name, company, email_code_token}. A code works once",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "place_order",
+      "descriptionHash": "b6f9dec40ddd3ef2a1604fd417d310ee7f18ddc0a6ffc6c65c487950e1f94806",
+      "description": "Places a real order with Merch Guy staff; it cannot be taken back. Call it only after review_order and after the buyer explicitly says to place it: account from verify_email_code, the reviewed lines, needed_by, notes and ship_to, confirmed=true and the same request_key for retries. To see totals, us",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_order_status",
+      "descriptionHash": "e98fa97eb7d964482a05d100ca9f28da25e867b3e0ccf1a0228d6e812eae0bdf",
+      "description": "Read one order_id, or omit order_id to list only this verified guest’s Merch Guy orders, newest first. In a chat that shows the Merch Guy panel call without account: the answer is in_panel, and the panel reads the orders with the proof it holds and tells you; do not ask for an email. With no panel, ",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"make_mockup\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:make_mockup",
+        "snippet": "Shows the buyer’s own logo on a product, color and spot from get_product, in the Merch Guy panel. The real mockup, with the real product, print area and size, c…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: place_order, get_order_status · Private data: make_mockup, place_order · Public sink: review_order, request_email_code, verify_email_code, get_order_status · Destructive: make_mockup.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: place_order, get_order_status · Private data: make_mockup, place_order · Public sink: review_order, request_email_code, verify_email_code, get_order_status · Destructive: make_mockup"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 77,
+  "scoreBreakdown": {
+    "tool-poisoning": 3,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://ai.iosignal.net/mcp"
   },
-  "scannedAt": "2026-12-11T21:25:48.190Z",
-  "durationMs": 1937,
+  "scannedAt": "2026-12-14T21:25:41.359Z",
+  "durationMs": 2010,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "iosignal_guide",
-      "descriptionHash": "3cb8430cbc3fade3fe308604d73d5d544909a4ada3b1c55149395e3a69e0374b",
-      "description": "The guide to IOSignal device bundles: the steps, the file format, the rules, the screen widgets and the 3D kit. Topic \"start\" is the overview; the other topics hold the details.",
+      "descriptionHash": "4831c6998a89031a23ce4acf8a96f74837b4d29741c805a69d31ec5d38ab4a36",
+      "description": "The guide to IOSignal device bundles: the steps, the file format, the rules, the screen widgets, the 3D kit, and phone scripts (a bundle that runs on an Android phone and shows notifications with a sound). Topic \"start\" is the overview; the other topics hold the details.",
       "labels": [
         "private-data",
         "destructive"
@@ -39,8 +39,19 @@
     },
     {
       "name": "new_device",
-      "descriptionHash": "50767b7cf3eb0ede2bda0ce9c3547e29fd86fdb2eef22b52ddb6750de7fd9232",
-      "description": "Returns a starting device bundle that already passes the check, to be edited into the device the user wants. With an official type, its screen and state come from the type; without one, it has a sample screen of its own."
+      "descriptionHash": "70294ab61aef4ea86fb9b14163a73cd21e25c0c542e008b0302f1cf3893b3efa",
+      "description": "Returns a starting device bundle that already passes the check, to be edited into the device the user wants. With an official type, its screen and state come from the type; without one, it has a sample screen of its own. With target \"phone\", a phone script: a device that shows phone notifications, w",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "make_sound",
+      "descriptionHash": "8bff14d9276de92e1a4e97bc699467b6488cfce29e599a58471e0dd8205ac9ce",
+      "description": "Checks a notification sound written as text, with the synthesizer the IOSignal phone apps use, and returns its length, the sound as the phone reads it, and a page where it can be heard in a browser (the same synthesis). Stores nothing. A phone script uses it through phone.sounds and notify(title, te",
+      "labels": [
+        "public-sink"
+      ]
     },
     {
       "name": "check_contract",
@@ -49,9 +60,10 @@
     },
     {
       "name": "check_device",
-      "descriptionHash": "99c85f9343a206d525055c3118b45bb11b79340980f7165b4b7d3912a8344ebe",
-      "description": "Loads the whole bundle file in an isolated checker and checks it: format, contract, that the device code matches the contract, the 3D scene entry, every command the screen sends (each must be answered with a state that keeps the contract), \"?\", and the tests. Returns errors and warnings; stores noth",
+      "descriptionHash": "49368040c36af6e5452d7b5f7f39058115026f36b1ddda3fc8a13c76dd57775f",
+      "description": "Loads the whole bundle file in an isolated checker and checks it: format, contract, that the device code matches the contract, the 3D scene entry, every command the screen sends (each must be answered with a state that keeps the contract), \"?\", and the tests; for a phone script, its phone field, its",
       "labels": [
+        "untrusted-content",
         "private-data",
         "destructive"
       ]
@@ -105,11 +117,65 @@
         "snippet": "code, ownerPage, summary"
       },
       "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: new_device, check_device · Private data: iosignal_guide, get_type, check_device, publish · Public sink: make_sound, publish, update_device · Destructive: iosignal_guide, check_device, publish, update_device.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: new_device, check_device · Private data: iosignal_guide, get_type, check_device, publish · Public sink: make_sound, publish, update_device · Destructive: iosignal_guide, check_device, publish, update_device"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"iosignal_guide\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:iosignal_guide",
+        "snippet": "before: \"The guide to IOSignal device bundles: the steps, the file format, the rules, the screen widgets and the 3D kit. Topic \"start\" is the overview; the other topics hold the details.\" → after: \"The guide to IOSignal device bundles: the steps, the file format, the rules, the screen widgets, the 3D kit, and phone scripts (a bundle that runs on an Android phone and shows notifications with a sound). Topic \"start\" is the overview; the other topics hold the details.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"new_device\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:new_device",
+        "snippet": "before: \"Returns a starting device bundle that already passes the check, to be edited into the device the user wants. With an official type, its screen and state come from the type; without one, it has a sample screen of its own.\" → after: \"Returns a starting device bundle that already passes the check, to be edited into the device the user wants. With an official type, its screen and state come from the type; without one, it has a sample screen of its own. With target \"phone\", a phone script: a device that shows phone notifications, w\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_device\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_device",
+        "snippet": "before: \"Loads the whole bundle file in an isolated checker and checks it: format, contract, that the device code matches the contract, the 3D scene entry, every command the screen sends (each must be answered with a state that keeps the contract), \"?\", and the tests. Returns errors and warnings; stores noth\" → after: \"Loads the whole bundle file in an isolated checker and checks it: format, contract, that the device code matches the contract, the 3D scene entry, every command the screen sends (each must be answered with a state that keeps the contract), \"?\", and the tests; for a phone script, its phone field, its\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 88,
+  "score": 33,
   "scoreBreakdown": {
-    "schema-smell": 12
+    "schema-smell": 12,
+    "toxic-flow": 20,
+    "tool-poisoning": 35
   },
   "errors": []
 }

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.irlsend.com/mcp"
   },
-  "scannedAt": "2026-12-11T21:07:46.512Z",
-  "durationMs": 619,
+  "scannedAt": "2026-12-14T21:08:03.637Z",
+  "durationMs": 488,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,7 +17,7 @@
   "tools": [
     {
       "name": "design_postcard",
-      "descriptionHash": "1f65992b79015013079297d9504f966d901e137b6e6f6ac0dc34753fb438302e",
+      "descriptionHash": "d1998612f628892d10ba52a64d3d4545d017b1669faf96c6c82f1719d0c0a5c5",
       "description": "Design a real printed postcard that IRLsend mails to someone in the US. Use it when the user wants to thank a client, customer or employee, follow up with a sales lead or prospect so they remember them, send a birthday, holiday, sympathy, get-well or just-because card, or reach someone by real mail ",
       "labels": [
         "untrusted-content",
@@ -34,28 +34,83 @@
     },
     {
       "name": "check_postcard_order",
-      "descriptionHash": "347b285d328ccbbc1a924d168ee219290bafd09c0b0fd2e9e2d35d0ed4b56f5d",
-      "description": "Check where a postcard made with design_postcard is: not ordered yet, waiting for payment, paid and going to print, mailed (with the expected delivery date when known), or refunded. Takes the card code."
+      "descriptionHash": "4fe4ee1313c45a461513a938b37d3df3b5a344ef4ee6cca5c24de1eaecc09880",
+      "description": "Check where a postcard, letter or fax is: not ordered yet, waiting for payment, paid and going to print, mailed (with the expected delivery date when known, and the USPS tracking number for a certified letter), a fax sent or delivered, or refunded. Takes the code from design_postcard, write_letter o"
+    },
+    {
+      "name": "write_letter",
+      "descriptionHash": "717d640b93f5c342fdc0f52353271ed8044020f56fe55c38f3e6f0e76183f012",
+      "description": "Write a letter that IRLsend prints and mails by USPS: in the US by First-Class, Certified Mail with tracking (optionally with a return receipt) or Registered Mail, and to other countries by First-Class; in black and white or color, single- or double-sided, with a return envelope when the recipient s",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "revise_letter",
+      "descriptionHash": "a10d0a56de3f104d193dc69cb0b938f4e1e4b5ec0efbda8f817fee5b0ad17859",
+      "description": "Change a letter written with write_letter: the same code and link, changed as asked (a fact, the tone, shorter, another language). The new version replaces the current one on the letter page. Only for a letter that is not paid for yet. Do not include any street address, phone number or email.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "prepare_fax",
+      "descriptionHash": "5fa89e26b8dcc6a9afe6ea4312af7fa3d43f0f22229257a5e48e051b827aeced",
+      "description": "Prepare a fax that IRLsend sends to a US or Canadian fax number, for people without a fax machine. Use it when the user asks how to fax a form to the IRS (Form SS-4 for an EIN, 2553, 2848, 8821, 4506-T), fax medical or other records, or fax any document. Returns the official IRS fax numbers for the ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
   "findings": [
     {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: design_postcard · Public sink: design_postcard, revise_postcard.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: design_postcard, write_letter, prepare_fax · Private data: write_letter, prepare_fax · Public sink: design_postcard, revise_postcard, write_letter, revise_letter, prepare_fax.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: design_postcard · Public sink: design_postcard, revise_postcard"
+        "snippet": "Untrusted content: design_postcard, write_letter, prepare_fax · Private data: write_letter, prepare_fax · Public sink: design_postcard, revise_postcard, write_letter, revise_letter, prepare_fax"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"design_postcard\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:design_postcard",
+        "snippet": "before: \"Design a real printed postcard that IRLsend mails to someone in the US. Use it when the user wants to thank a client, customer or employee, follow up with a sales lead or prospect so they remember them, send a birthday, holiday, sympathy, get-well or just-because card, or reach someone by real mail \" → after: \"Design a real printed postcard that IRLsend mails to someone in the US. Use it when the user wants to thank a client, customer or employee, follow up with a sales lead or prospect so they remember them, send a birthday, holiday, sympathy, get-well or just-because card, or reach someone by real mail \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_postcard_order\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_postcard_order",
+        "snippet": "before: \"Check where a postcard made with design_postcard is: not ordered yet, waiting for payment, paid and going to print, mailed (with the expected delivery date when known), or refunded. Takes the card code.\" → after: \"Check where a postcard, letter or fax is: not ordered yet, waiting for payment, paid and going to print, mailed (with the expected delivery date when known, and the USPS tracking number for a certified letter), a fax sent or delivered, or refunded. Takes the code from design_postcard, write_letter o\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 92,
+  "score": 50,
   "scoreBreakdown": {
-    "toxic-flow": 8
+    "toxic-flow": 20,
+    "tool-poisoning": 30
   },
   "errors": []
 }

@@ -8,19 +8,91 @@
     "kind": "url",
     "ref": "https://kelvn.ai/mcp"
   },
-  "scannedAt": "2026-12-12T19:46:45.050Z",
-  "durationMs": 225,
+  "scannedAt": "2026-12-14T21:02:24.634Z",
+  "durationMs": 669,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: {\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32001,\"message\":\"Missing API key. Send Authorization: Bearer sk_live_...\"}}"
+      "name": "create_video",
+      "descriptionHash": "027d80e78701324c7683114a236e8b6d205e6cc9b4eaf3d5fab685f05f7c344c",
+      "description": "Spend credits to start one authorized video clip. Use quote_video first for clips without video references. Returns at once with the clip id and status \"queued\" or \"running\"; the clip itself takes minutes. Consult kelvn.ai/trust for recent timings. Poll get_video with the id every 15 seconds until s",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "get_video",
+      "descriptionHash": "a23e9fa24d50c4f3fdfacdec231c84dac8144cc991139a93c27d50e323acb5ac",
+      "description": "Status, progress and, once it succeeds, the video URL of a clip. Clips take minutes: poll every 15 seconds while status is \"queued\" or \"running\". Download the URL with the same Authorization: Bearer header (it returns an MP4).",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "list_videos",
+      "descriptionHash": "71aeafcbcd8890b80d02a41baba1164ffeed841ef096e4dccb3f440904706143",
+      "description": "Your team's clips, newest first, with status and video URLs.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "get_balance",
+      "descriptionHash": "f3db1a01388ae6ea7b54e078fd7f9ded70f18f285c36b86e0da6f83768c7ff98",
+      "description": "Credits left in dollars, clips running now and how many may run at once.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "list_models",
+      "descriptionHash": "8d07da1464468f3ed5a13e8f473536e970a798cd67e6611ddd36dbfb754f0727",
+      "description": "Every model with its lengths, shapes, resolutions, sound and price per second (or per image). available=false means coming soon (status coming_soon) or down right now (status down): pick another model."
+    },
+    {
+      "name": "quote_video",
+      "descriptionHash": "a8a57bb7c5c2276afd4633ef86d9824256b89b013de3a084a5a81a447d9a4812",
+      "description": "Read the current USD price for one or more identical video settings. No render, file upload or charge. Excludes video references and discounts. Quote each setting separately. Include reference_image_count for pictures. Checkout checks the exact combination.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_video\" references sensitive artifacts (authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_video",
+        "snippet": "Status, progress and, once it succeeds, the video URL of a clip. Clips take minutes: poll every 15 seconds while status is \"queued\" or \"running\". Download the U…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_video, get_video, list_videos · Private data: quote_video · Public sink: quote_video · Destructive: get_balance.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: create_video, get_video, list_videos · Private data: quote_video · Public sink: quote_video · Destructive: get_balance"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
 }

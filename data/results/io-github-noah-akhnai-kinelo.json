@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.kinelo.app/mcp"
   },
-  "scannedAt": "2026-12-11T21:20:42.908Z",
-  "durationMs": 1050,
+  "scannedAt": "2026-12-14T21:20:43.915Z",
+  "durationMs": 986,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,10 +17,11 @@
   "tools": [
     {
       "name": "get_bookmarked_movies",
-      "descriptionHash": "e7d971e4bbee6027bb796ae998124764dbb18c99fc4be915cbf57594db51d11a",
-      "description": "Fetch the authenticated user's bookmarked movies with save dates and poster URLs.",
+      "descriptionHash": "51fdb0c74735bfdf19a64b23a1cff43021958b17e2a5efa50bf0ff9ef1c1b611",
+      "description": "Fetch the authenticated user's bookmarked movies with save dates, poster URLs and their private notes (why they saved each film, when they wrote one).",
       "labels": [
-        "untrusted-content"
+        "untrusted-content",
+        "private-data"
       ]
     },
     {
@@ -32,6 +33,23 @@
       "name": "set_watched",
       "descriptionHash": "fdba8742f33dcaf63b98a1c45d304f3b56bb0181233ed57c6bbbec7612d6829a",
       "description": "Mark a movie as watched for the authenticated user. Takes a KinElo movieId."
+    },
+    {
+      "name": "get_tags",
+      "descriptionHash": "774ed2ce5b93714d8cac62e0e5f0e161b247c911da35f3dc948f66e2576a3b0b",
+      "description": "List the authenticated user's own tags (KinElo Pro; private to them) with how many films and other things carry each. Give tag to see the films and other things in one tag, or movieId to see which tags a film has.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "tag_movies",
+      "descriptionHash": "eb07108ebac358723e4f23c49824e9dfe4647efbc13b1d9976c78437ca8637cf",
+      "description": "Add a tag to films for the authenticated user, seen or not, or take it off with remove. A tag that does not exist yet is created. Adding tags needs KinElo Pro; removing them does not. Tags are private to the user.",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
     },
     {
       "name": "search_movies",
@@ -85,39 +103,64 @@
       "labels": [
         "private-data"
       ]
+    },
+    {
+      "name": "start_import",
+      "descriptionHash": "0fc3dfb359bfdb864f8e016e92b32962f3fe96683b2c4469fd3f4980d7a48062",
+      "description": "Use this when the person wants to bring their films over from Letterboxd, IMDb, Trakt, Netflix, a spreadsheet or a list. Starts an import and returns an importId and a one-time uploadUrl. Read the import_library prompt (or the resource kinelo://import/guide) for the steps, including how to download "
+    },
+    {
+      "name": "add_import_films",
+      "descriptionHash": "8993abcc4d13e89ef8dc5e7d9dd70c97f8508ca550b952f192177a3eed1c0d71",
+      "description": "Adds films the assistant read itself (from an attached file, a screenshot or a pasted list) to an open import, up to 500 a call. A Letterboxd or IMDb export file can go through the import's upload link instead.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "review_import",
+      "descriptionHash": "979b9ff7c1e1f19efdb98b908950a2dff370585dadecbb7b974ec3173664316e",
+      "description": "Matches an import's films to KinElo's catalogue and says what will happen: how many will be ranked, marked watched and bookmarked, and which films need the person (several possible films, or none found). Call again with offset for more of those."
+    },
+    {
+      "name": "finish_import",
+      "descriptionHash": "12db344248d7686ef9fa9fabe3ff381df0d4e3d1235b79447931204599189c6e",
+      "description": "Imports the films of a reviewed import into the person's KinElo account: rated films are ranked from their stars, watched films marked watched, watchlist films bookmarked. Pass the person's picks for films that needed a choice. Films already in KinElo stay as they are. Safe to call again."
     }
   ],
   "findings": [
     {
-      "id": "MCP-RUGPULL-001",
+      "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_global_leaderboard\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_bookmarked_movies · Private data: get_bookmarked_movies, get_tags, tag_movies, compare_movies, add_import_films · Public sink: add_import_films · Destructive: tag_movies.",
       "evidence": {
-        "source": "tool:get_global_leaderboard",
-        "snippet": "before: \"Fetch the top movies on the KinElo global leaderboard with their 1-10 global scores.\" → after: \"Fetch the top movies on the KinElo global leaderboard with their 1-10 global scores. Works without signing in (the daily public Top 50); signed in, it pages through the whole live board.\""
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_bookmarked_movies · Private data: get_bookmarked_movies, get_tags, tag_movies, compare_movies, add_import_films · Public sink: add_import_films · Destructive: tag_movies"
       },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     },
     {
       "id": "MCP-RUGPULL-001",
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_movie_details\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"get_bookmarked_movies\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:get_movie_details",
-        "snippet": "before: \"Fetch detailed metadata for a single movie by movieId, including global ratings and your own status. Takes a KinElo movieId.\" → after: \"Fetch detailed metadata for a single movie by movieId, including global ratings and your own status. Takes a KinElo movieId. Works without signing in for the title, year, poster and, for films in the public Top 50, the global score; signed in, it adds the overview, genres and your own rating.\""
+        "source": "tool:get_bookmarked_movies",
+        "snippet": "before: \"Fetch the authenticated user's bookmarked movies with save dates and poster URLs.\" → after: \"Fetch the authenticated user's bookmarked movies with save dates, poster URLs and their private notes (why they saved each film, when they wrote one).\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 70,
+  "score": 60,
   "scoreBreakdown": {
-    "tool-poisoning": 30
+    "toxic-flow": 20,
+    "tool-poisoning": 20
   },
   "errors": []
 }

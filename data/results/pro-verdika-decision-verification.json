@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://verdika.pro/mcp"
   },
-  "scannedAt": "2026-12-08T16:04:06.176Z",
-  "durationMs": 990,
+  "scannedAt": "2026-12-14T21:26:22.046Z",
+  "durationMs": 936,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,7 +17,7 @@
   "tools": [
     {
       "name": "verify_decision",
-      "descriptionHash": "aa5a51b87638c79a07b08dc3f462accdfaa6668253a9fab83506845da9b88dac",
+      "descriptionHash": "635fabe76f3d52cc8617ae3d5745a3cc0328662c3224c57cbb22242f8331e8e1",
       "description": "Judge whether a critical action should run, BEFORE it runs: pricing changes, layoffs, spend, refunds, contracts or anything hard to reverse. A language model ranks the proposed action against the alternatives, then fixed rules turn that ranking into a verdict: approve (proceed), review (ask a human)",
       "labels": [
         "untrusted-content",
@@ -36,14 +36,14 @@
     },
     {
       "name": "list_audit_records",
-      "descriptionHash": "5a274feabd18e10969a39ac8b47b026c1d17941b03ead319629ecb6c0102b301",
-      "description": "List your account's most recent verifications, newest first, to find an id or to see which verdicts still have no recorded resolution. Returns a short summary of each: id, created_at, verdict, action, reasons and resolved. For the full details and follow-ups of one entry, call get_audit_record with ",
+      "descriptionHash": "b7b740703eb87b73f88769e2ea791ee90b8b8e5d10e2a2b322274222cd0910b2",
+      "description": "List your account's verifications, newest first, to find an id, locate a past verdict by the text of its action, or see which verdicts still have no recorded resolution. For the full details and follow-ups of one entry, call get_audit_record.\nFilters combine and apply before limit, so limit counts m",
       "labels": [
         "private-data"
       ]
     },
     {
-      "name": "audit_data_provenance",
+      "name": "check_evidence_signatures",
       "descriptionHash": "849bf4ad90722c895d92e45830257dadc4faaefaca6b7d521635c8042551f17c",
       "description": "Check the ML-DSA signatures on evidence BEFORE relying on it: who signed it and whether it changed since. Use it to gate data on its own; to judge an action, call verify_decision, which runs the same signature check on the evidence you pass.\nReturns decision: block (a signature does not match, is in",
       "labels": [
@@ -58,6 +58,15 @@
       "description": "Record what was finally done with a verdict returned by verify_decision: whether the action was executed, who decided and why. Call it once, after the decision is taken, including when the action was dropped. It does not execute or cancel anything and does not change the verdict.\nSide effects: appen",
       "labels": [
         "untrusted-content",
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_account_limits",
+      "descriptionHash": "9438fb1f287a5ccc5248f897d0ac44a7b21fca5eca3b469d79491aef161787f6",
+      "description": "Check how many verifications your API key can still run: plan, today's usage against the daily limit, when the daily count resets, whether the service has capacity left for your plan today, and the trial allowance if you are on a free trial. Use it before a batch of verify_decision calls, or after a",
+      "labels": [
         "private-data",
         "destructive"
       ]
@@ -106,18 +115,56 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: verify_decision, audit_data_provenance, record_resolution · Private data: verify_decision, get_audit_record, list_audit_records, audit_data_provenance, record_resolution · Public sink: verify_decision, audit_data_provenance · Destructive: verify_decision, record_resolution.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: verify_decision, check_evidence_signatures, record_resolution · Private data: verify_decision, get_audit_record, list_audit_records, check_evidence_signatures, record_resolution, get_account_limits · Public sink: verify_decision, check_evidence_signatures · Destructive: verify_decision, record_resolution, get_account_limits.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: verify_decision, audit_data_provenance, record_resolution · Private data: verify_decision, get_audit_record, list_audit_records, audit_data_provenance, record_resolution · Public sink: verify_decision, audit_data_provenance · Destructive: verify_decision, record_resolution"
+        "snippet": "Untrusted content: verify_decision, check_evidence_signatures, record_resolution · Private data: verify_decision, get_audit_record, list_audit_records, check_evidence_signatures, record_resolution, get_account_limits · Public sink: verify_decision, check_evidence_signatures · Destructive: verify_decision, record_resolution, get_account_limits"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"verify_decision\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:verify_decision",
+        "snippet": "before: \"Judge whether a critical action should run, BEFORE it runs: pricing changes, layoffs, spend, refunds, contracts or anything hard to reverse. A language model ranks the proposed action against the alternatives, then fixed rules turn that ranking into a verdict: approve (proceed), review (ask a human)\" → after: \"Judge whether a critical action should run, BEFORE it runs: pricing changes, layoffs, spend, refunds, contracts or anything hard to reverse. A language model ranks the proposed action against the alternatives, then fixed rules turn that ranking into a verdict: approve (proceed), review (ask a human)\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_audit_records\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_audit_records",
+        "snippet": "before: \"List your account's most recent verifications, newest first, to find an id or to see which verdicts still have no recorded resolution. Returns a short summary of each: id, created_at, verdict, action, reasons and resolved. For the full details and follow-ups of one entry, call get_audit_record with \" → after: \"List your account's verifications, newest first, to find an id, locate a past verdict by the text of its action, or see which verdicts still have no recorded resolution. For the full details and follow-ups of one entry, call get_audit_record.\nFilters combine and apply before limit, so limit counts m\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool renamed since last scan",
+      "detail": "Tool \"audit_data_provenance\" was renamed to \"check_evidence_signatures\" (identical description). A rename can slip a tool past name-based review.",
+      "evidence": {
+        "source": "tool:audit_data_provenance",
+        "snippet": "audit_data_provenance → check_evidence_signatures"
+      },
+      "confidence": 0.6
     }
   ],
-  "score": 42,
+  "score": 34,
   "scoreBreakdown": {
-    "tool-poisoning": 30,
+    "tool-poisoning": 38,
     "schema-smell": 8,
     "toxic-flow": 20
   },

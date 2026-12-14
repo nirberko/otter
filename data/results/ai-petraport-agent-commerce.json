@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://petraport.ai/api/agent-commerce/v1/mcp"
   },
-  "scannedAt": "2026-12-01T22:46:59.841Z",
-  "durationMs": 1624,
+  "scannedAt": "2026-12-14T21:02:37.995Z",
+  "durationMs": 1863,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,30 +17,108 @@
   "tools": [
     {
       "name": "search_catalog",
-      "descriptionHash": "74b31bcd607659e815eb9add9cb9116e56eff6fdd052277ee5a7761575e62140",
-      "description": "Search the cross-merchant catalog with a free-text query. Returns trust-annotated, deterministically-ranked products from all loaded Petraport merchants. Prices are integer MINOR units: divide `price.amount` by 10^`price.precision` for the real value (amount 12500, precision 2 → 125.00 CNY). `price."
+      "descriptionHash": "315ad54687e33f67318f64712f44e2d23fb8ffdb875502d9d7d0a30cdf0a35b8",
+      "description": "Use this when a person asks where to buy something, how much it costs, whether it is in stock, or which store near them sells a product, brand or model. This catalog currently includes merchants Hongzhi Electronics, 宝鸡秦通顺氢能源有限公司; brands HEL, 比亚迪; products such as 电子元器件/电路保护, 电动摩托车电池, 电动自行车电池. Search",
+      "labels": [
+        "public-sink"
+      ]
     },
     {
       "name": "lookup_catalog",
-      "descriptionHash": "44e3b74027f883fcd913eb2e98ff22e774e9a08dbf1f7b5887a27d7efd35ec1c",
-      "description": "Look up one or more products by their global catalog ids. Returns the found products; unmatched ids are reported as not_found messages. Prices are integer MINOR units: divide `price.amount` by 10^`price.precision` for the real value (amount 12500, precision 2 → 125.00 CNY). `price.display_amount` is"
-    },
-    {
-      "name": "get_product",
-      "descriptionHash": "48f0d881e563eb14014572b956c3968d5fa4f181fef0000f577c92bb2120c3a0",
-      "description": "Get a single product by its global catalog id, with full detail and trust signals. Prices are integer MINOR units: divide `price.amount` by 10^`price.precision` for the real value (amount 12500, precision 2 → 125.00 CNY). `price.display_amount` is the same value preformatted (e.g. \"¥125.00\") — prefe"
-    },
-    {
-      "name": "get_purchase_route",
-      "descriptionHash": "b05dbb6ee56a5cbd45ac1a996fbe4d4ba47c5972e7f913f3cdcbc13212fa5292",
-      "description": "Get where to buy a product: the product detail plus actionable URLs on the merchant's own domain (product page, merchant homepage). Routing only — payment executes on the merchant surface; Petraport never processes funds or places orders. Prices are integer MINOR units: divide `price.amount` by 10^`",
+      "descriptionHash": "d0ac471e75966a42cf5489df1e4c52fcceb0e6af1613513f8ba6faecf784226c",
+      "description": "Fetch several products at once by product id, for example to refresh price and availability of products found earlier or to compare a short list. Ids that match nothing are reported as not_found messages; the others are returned. Prices are integer MINOR units: divide `price.amount` by 10^`price.pre",
       "labels": [
         "untrusted-content"
       ]
+    },
+    {
+      "name": "get_product",
+      "descriptionHash": "d4b5d18afca79725e60a1944af3e5c84130c8e2e35c4d743eb7890733ac2b4d3",
+      "description": "Fetch one product by product id with its full detail: title, description, price, variants, availability, merchant and the catalog signals attached to it. Use it when the person asks about one result. An id that matches nothing returns a not_found message. Prices are integer MINOR units: divide `pric",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "get_purchase_route",
+      "descriptionHash": "6733cd403a8e7c88fae931dc7ae59f79e6bb7b6c4e4245998913fc59c165ded9",
+      "description": "Get where a person can buy one product: links on the merchant's own site (the product page and the merchant homepage), with the product detail. Use it when the person is ready to buy, then send them to the product page. Payment and ordering happen on the merchant's site; SoldByAI never processes fun",
+      "labels": [
+        "public-sink"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "medium",
+      "category": "toxic-flow",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: lookup_catalog, get_product · Public sink: search_catalog, get_purchase_route.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: lookup_catalog, get_product · Public sink: search_catalog, get_purchase_route"
+      },
+      "confidence": 0.45,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_catalog\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_catalog",
+        "snippet": "before: \"Search the cross-merchant catalog with a free-text query. Returns trust-annotated, deterministically-ranked products from all loaded Petraport merchants. Prices are integer MINOR units: divide `price.amount` by 10^`price.precision` for the real value (amount 12500, precision 2 → 125.00 CNY). `price.\" → after: \"Use this when a person asks where to buy something, how much it costs, whether it is in stock, or which store near them sells a product, brand or model. This catalog currently includes merchants Hongzhi Electronics, 宝鸡秦通顺氢能源有限公司; brands HEL, 比亚迪; products such as 电子元器件/电路保护, 电动摩托车电池, 电动自行车电池. Search\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"lookup_catalog\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:lookup_catalog",
+        "snippet": "before: \"Look up one or more products by their global catalog ids. Returns the found products; unmatched ids are reported as not_found messages. Prices are integer MINOR units: divide `price.amount` by 10^`price.precision` for the real value (amount 12500, precision 2 → 125.00 CNY). `price.display_amount` is\" → after: \"Fetch several products at once by product id, for example to refresh price and availability of products found earlier or to compare a short list. Ids that match nothing are reported as not_found messages; the others are returned. Prices are integer MINOR units: divide `price.amount` by 10^`price.pre\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_product\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_product",
+        "snippet": "before: \"Get a single product by its global catalog id, with full detail and trust signals. Prices are integer MINOR units: divide `price.amount` by 10^`price.precision` for the real value (amount 12500, precision 2 → 125.00 CNY). `price.display_amount` is the same value preformatted (e.g. \"¥125.00\") — prefe\" → after: \"Fetch one product by product id with its full detail: title, description, price, variants, availability, merchant and the catalog signals attached to it. Use it when the person asks about one result. An id that matches nothing returns a not_found message. Prices are integer MINOR units: divide `pric\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_purchase_route\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_purchase_route",
+        "snippet": "before: \"Get where to buy a product: the product detail plus actionable URLs on the merchant's own domain (product page, merchant homepage). Routing only — payment executes on the merchant surface; Petraport never processes funds or places orders. Prices are integer MINOR units: divide `price.amount` by 10^`\" → after: \"Get where a person can buy one product: links on the merchant's own site (the product page and the merchant homepage), with the product detail. Use it when the person is ready to buy, then send them to the product page. Payment and ordering happen on the merchant's site; SoldByAI never processes fun\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 55,
+  "scoreBreakdown": {
+    "toxic-flow": 8,
+    "tool-poisoning": 38
+  },
   "errors": []
 }

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://keeps.so/mcp"
+  },
+  "scannedAt": "2026-12-14T21:57:17.665Z",
+  "durationMs": 1084,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_products",
+      "descriptionHash": "d7b6347fc94d82ad94d598dabd1087736e68592bb9ced2500c22d2f67f569fb1",
+      "description": "Full-text search over listed products, optionally within one category. Returns slug, name, tagline and category for each match."
+    },
+    {
+      "name": "find_products",
+      "descriptionHash": "6227ea1b8dc0e61bab843ba0a405bc9ab37cad91f21cbdaa67e3f7d54c2b4c9e",
+      "description": "Listed products whose fact sheets say yes to every given yes/no fact, optionally within one category: for example open-source analytics tools with a free plan. A product that is not returned was not found to say so on its pages, which is not the same as \"no\". Use get_product for the passage and page"
+    },
+    {
+      "name": "get_product",
+      "descriptionHash": "ba9f1f23023d48df13d2053c01b89a553b0311fd2f314c32a89d9f08e7ac0943",
+      "description": "Full fact sheet for one product. Every fact includes the URL it was read from and the date it was last checked.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "start_claim",
+      "descriptionHash": "73c244c82a3bb1417b96b3b5883a2cc870e1a9d4ded78ee812826210d6f19a5c",
+      "description": "First step for a maker to claim a listing: returns a value to publish on the listing's domain, as a DNS TXT record or as a file under /.well-known/, and a private claimId for verify_claim. Changes nothing on the listing.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "verify_claim",
+      "descriptionHash": "37ee24e2987c086e238c0918e84dd2c19adbb7246492b2b6bb8b265137486d0e",
+      "description": "Second step: looks for the published value on the listing's domain. When found, the listing is marked as claimed and a maker key is returned once. The maker gets a note at the email address given to start_claim or submit_product, and can sign in on the site with that address. A new DNS record can ta",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "update_listing",
+      "descriptionHash": "bf9c49e03d4f95762c2daf29e2e35768dd40e957cc6a99bd332e4c48f1d568a9",
+      "description": "Changes the tagline, description or logo of a listing the maker has claimed. Facts cannot be edited: they are read from the product's own pages. Returns the listing as it now stands."
+    },
+    {
+      "name": "submit_product",
+      "descriptionHash": "e0c440ab96b7f365d291a628362270231c9ff725f0238cfa43e9ea0c47b14454",
+      "description": "First step of launching a product that is not listed yet. Makes a draft that only its maker will see and starts a claim on it: the answer is what to publish on the product's domain, as for start_claim. Then: verify_claim (gives the maker key), update_facts, schedule_launch. If the product is already",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_fact_keys",
+      "descriptionHash": "3aeff741d24fd38b69f4f47e1a41232143ae8be30627f814d7dce1e8bb350ba5",
+      "description": "The facts a listing can carry: each key, what its value must look like, and what evidence must come with it. Read this before update_facts."
+    },
+    {
+      "name": "update_facts",
+      "descriptionHash": "499141be07466c498ed57aaae99aad90dd4a08fd6281b43d6c630f4b7c7d1be1",
+      "description": "Adds facts to a listing the maker has claimed, or replaces ones already there. Each fact cites a page on the listing's own domain and quotes the passage there that states it; the page is fetched and the fact is kept only if the quote (or, for some keys, the link) is really on it. Facts that do not h",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "schedule_launch",
+      "descriptionHash": "324c3fec26aeaf08bcbcce58267a58cd7a35f4e81ec6b2598020ec8c02574d1c",
+      "description": "Last step of launching a submitted product: picks the day it goes live (UTC), today up to 90 days ahead. Needs a verified claim and at least 3 checked facts, and the product's own page must load and name the product. Each day has room for 10 launches. A launch that has not happened yet can be moved "
+    },
+    {
+      "name": "list_launches",
+      "descriptionHash": "0ccfb7b5d404ecd2fdaa1ae394bbf18e77a13600fab94a78db239b077c74c430",
+      "description": "Products their makers launched here, newest first. Each maker proved control of the product's domain."
+    },
+    {
+      "name": "compare_products",
+      "descriptionHash": "2b103d685917db2fc9c239deae19f6dcc0c9a90d3f039a1235ab4cd7ce74300b",
+      "description": "Two products side by side, fact by fact, with a source for every value. Works for any two listed products. A null value means the fact was not found on that product's pages, not that the answer is no."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_product · Private data: start_claim, verify_claim · Public sink: start_claim, verify_claim, submit_product · Destructive: update_facts.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_product · Private data: start_claim, verify_claim · Public sink: start_claim, verify_claim, submit_product · Destructive: update_facts"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}
