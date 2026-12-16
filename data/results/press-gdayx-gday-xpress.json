@@ -8,49 +8,155 @@
     "kind": "url",
     "ref": "https://gdayx.press/mcp"
   },
-  "scannedAt": "2026-12-08T16:30:43.590Z",
-  "durationMs": 1155,
+  "scannedAt": "2026-12-16T16:27:05.024Z",
+  "durationMs": 253,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
     {
-      "name": "list_moods",
-      "descriptionHash": "3c498222ca4ca20084decbc3236922d5f7ba3b09306cc22fc9d1a193298d16b1",
-      "description": "List the four bouquet moods (Special Event, A Happy Day, A Bad Day, A Normal Day) with their default flowers and sample notes. Use the mood id in create_bouquet_draft."
+      "name": "get_bouquet_options",
+      "descriptionHash": "b9a5846781ea8b02bbe31a19e0106a34f19bb6e49220bb3ec8d8dab6a0e6181f",
+      "description": "List bouquet moods, flowers, greenery and wraps, plus how each look is drawn (paper, bloom, petals, bunch). Use the ids in preview_bouquet or revise_bouquet."
     },
     {
-      "name": "list_flowers",
-      "descriptionHash": "638cb141644cdb409a669ddac7ab0827078de101bba8c60fe6ddceab34ce7308",
-      "description": "List every flower and greenery stem in the studio, with its meaning and colour, plus how many stems a bouquet can hold."
+      "name": "preview_bouquet",
+      "descriptionHash": "8fb2d23a954ddf2057fc8f07601317bfa60362733a65803fb933b7d6d0888a8e",
+      "description": "Arrange an animated 3D virtual bouquet with a personal note and show it in the chat. Returns a bouquet token, an open link, a still image, and the 3D preview. Nothing is saved. The person opens open_url in G'Day to send. If flowers are left out, the mood's bouquet is used.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
     },
     {
-      "name": "list_wraps",
-      "descriptionHash": "f0cebf7f78004d3200fa7c2d418228982da92ebd4ae060e743c4a18b0c09cc5e",
-      "description": "List the wrapping papers: florist wraps (newspaper white/kraft, soft tissue) drawn on Petals and Bunch, and the classic paper wraps used on Paper and Bloom."
+      "name": "revise_bouquet",
+      "descriptionHash": "600961a44383fcea6ff8c031e96da2d80a670835609dd5d608aaa67412893537",
+      "description": "Change an existing bouquet preview: flowers, greenery, wrap, mood, note, sign-off or recipient name. Pass the token from preview_bouquet (or its G'Day link) plus only the fields that should change. Returns the updated 3D preview in the same way. Nothing is saved.",
+      "labels": [
+        "private-data"
+      ]
     },
     {
-      "name": "list_editions",
-      "descriptionHash": "519049b9edb71bf114335f09f17e7118819ae0338cbe95d77cc9af0981855e54",
-      "description": "List the bouquet editions (Paper, Bloom, Petals, Bunch) with their USD prices and the extra-recipient price."
-    },
-    {
-      "name": "quote_price",
-      "descriptionHash": "c1160279c53ed23faf54b045554802d6ce6f5bdb970dc9a758a91947aa677d2e",
-      "description": "Work out the total in USD for an edition and number of recipients (1 to 5). The first recipient pays full price; each extra one is half."
-    },
-    {
-      "name": "create_bouquet_draft",
-      "descriptionHash": "5d60c16e586a5c855c2688536014d40f64e7d28958e9acdd0560413a63f0136f",
-      "description": "Arrange a 3D virtual bouquet (a floral e-card) for someone and get a gdayx.press link that opens it in the studio, ready to send. Nothing is saved or charged: the sender opens draft_url, checks it and presses Send on gdayx.press to pay. If flowers are left out, the mood's curated bouquet is used.",
+      "name": "get_card_status",
+      "descriptionHash": "c0b35f87fb1d4872bbb3c699ae087e2a415d1dc37a60242c589c5c9f732396b4",
+      "description": "Say whether a floral e-card that was already sent has been opened, and the time of the first open. Pass the card id or a share link such as https://gdayx.press/b/… . Does not change the card.",
       "labels": [
         "public-sink"
       ]
+    },
+    {
+      "name": "create_bouquet_draft",
+      "descriptionHash": "fda05b561971d6e0162e31db7e32c5b57e95c03db0f508eb5d8221941ad02e42",
+      "description": "Deprecated alias of preview_bouquet. Arranges the same animated 3D bouquet and returns the same preview. Prefer preview_bouquet."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"get_card_status\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:get_card_status",
+        "snippet": "Say whether a floral e-card that was already sent has been opened, and the time of the first open. Pass the card id or a share link such as https://gdayx.press/…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: preview_bouquet · Private data: preview_bouquet, revise_bouquet · Public sink: preview_bouquet, get_card_status.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: preview_bouquet · Private data: preview_bouquet, revise_bouquet · Public sink: preview_bouquet, get_card_status"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"list_moods\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:list_moods",
+        "snippet": "removed: list_moods"
+      },
+      "confidence": 0.5
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"list_flowers\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:list_flowers",
+        "snippet": "removed: list_flowers"
+      },
+      "confidence": 0.5
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"list_wraps\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:list_wraps",
+        "snippet": "removed: list_wraps"
+      },
+      "confidence": 0.5
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"list_editions\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:list_editions",
+        "snippet": "removed: list_editions"
+      },
+      "confidence": 0.5
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"quote_price\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:quote_price",
+        "snippet": "removed: quote_price"
+      },
+      "confidence": 0.5
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_bouquet_draft\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_bouquet_draft",
+        "snippet": "before: \"Arrange a 3D virtual bouquet (a floral e-card) for someone and get a gdayx.press link that opens it in the studio, ready to send. Nothing is saved or charged: the sender opens draft_url, checks it and presses Send on gdayx.press to pay. If flowers are left out, the mood's curated bouquet is used.\" → after: \"Deprecated alias of preview_bouquet. Arranges the same animated 3D bouquet and returns the same preview. Prefer preview_bouquet.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 46,
+  "scoreBreakdown": {
+    "tool-poisoning": 35,
+    "toxic-flow": 20
+  },
   "errors": []
 }

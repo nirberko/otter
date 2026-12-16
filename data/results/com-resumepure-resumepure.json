@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.resumepure.com/mcp"
   },
-  "scannedAt": "2026-12-10T19:56:32.320Z",
-  "durationMs": 977,
+  "scannedAt": "2026-12-16T15:38:13.750Z",
+  "durationMs": 813,
   "layers": {
     "metadata": true,
     "static": false
@@ -33,15 +33,63 @@
     },
     {
       "name": "grade_resume_against_ats",
-      "descriptionHash": "290c89548165323c93ea79ccc35dc6ccb3ffa4d4db08a4a319c10dafc427d1c2",
+      "descriptionHash": "932d9bc6ec22ddbc620e27c40baee4a88dab5f6a39a41c68dc5ac7e5c47c5198",
       "description": "Scores resume text (0-100) against one ATS platform with ResumePure's deterministic scorer: layout checks (multi-column, tables, images, headers/footers), date formats, contact details, action verbs, measurable results and, with a job description, keyword coverage. Returns every check with pass/fail",
       "labels": [
         "private-data"
       ]
+    },
+    {
+      "name": "match_resume_to_job",
+      "descriptionHash": "cb6dcccaed5adc0fb031062bd375cd3f78d30d9128c3bae2e53b37ff4cdac24b",
+      "description": "Compares resume text with one job description. Returns the keyword match (which of the post's keywords the resume has, which it lacks, and how strongly the post asks for each), the Experience match (0-100, plus each bullet's relevance to the job), a gap analysis (required and preferred keywords that",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "build_resume_pdf",
+      "descriptionHash": "2c38b55cf012dc89c20e86d2eea72e4919893ab43913167c6d86028466aad6d1",
+      "description": "Creates a resume PDF from structured resume data, or edits one: send `resume` to create, or send the `resume` from an earlier result together with `changes` (a JSON merge patch: keys to replace, null to remove; a list is replaced whole) to edit. Returns a download link for the PDF that works for 24 ",
+      "labels": [
+        "untrusted-content",
+        "public-sink",
+        "destructive"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: build_resume_pdf · Private data: grade_resume_against_ats · Public sink: match_resume_to_job, build_resume_pdf · Destructive: get_ats_platform_rules, compare_ats_platforms, build_resume_pdf.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: build_resume_pdf · Private data: grade_resume_against_ats · Public sink: match_resume_to_job, build_resume_pdf · Destructive: get_ats_platform_rules, compare_ats_platforms, build_resume_pdf"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"grade_resume_against_ats\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:grade_resume_against_ats",
+        "snippet": "before: \"Scores resume text (0-100) against one ATS platform with ResumePure's deterministic scorer: layout checks (multi-column, tables, images, headers/footers), date formats, contact details, action verbs, measurable results and, with a job description, keyword coverage. Returns every check with pass/fail\" → after: \"Scores resume text (0-100) against one ATS platform with ResumePure's deterministic scorer: layout checks (multi-column, tables, images, headers/footers), date formats, contact details, action verbs, measurable results and, with a job description, keyword coverage. Returns every check with pass/fail\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 20
+  },
   "errors": []
 }

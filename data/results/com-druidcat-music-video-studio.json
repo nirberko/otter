@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.druidcat.com/mcp"
+  },
+  "scannedAt": "2026-12-16T16:04:37.849Z",
+  "durationMs": 2015,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "check_account",
+      "descriptionHash": "61a61b39665f202053f8d5cbcbffab60a4b0c288fb7329f60ee13b1bbe3bbcd3",
+      "description": "Verify the user's druidcat.com token and report their credit balance.\n    Call this first, and whenever a call fails with an auth/balance error.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "analyze_song",
+      "descriptionHash": "a432343adbc7a511c6dc8d1395d47e6d853b3e42d28789d1cace702398694155",
+      "description": "STEP 1 of the Director's Cut. Analyze a song into musical sections\n    (intro/verse/chorus/bridge/outro with timestamps, BPM, key, mood) using\n    druidcat's Gemini audio analyzer — the same one the desktop Agent uses.\n\n    Costs a few cents (billed per Gemini tokens to the user's druidcat credits).",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_storyboard_brief",
+      "descriptionHash": "cdf0097775db6d390d8f893155b7c79ae7bae8f5ea7449dec2535f05dd338856",
+      "description": "STEP 2 of the Director's Cut — call ONLY after the user answered the\n    interview questions from analyze_song. Saves the creative brief and hands\n    YOU (the assistant) the full director ruleset: cinematography rules,\n    segment table, and the exact storyboard JSON schema.\n\n    YOU are the direct",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "submit_storyboard",
+      "descriptionHash": "0bf30bb43253e1d178894651b2d545b54a2abb9821a769fe5409c9e4edf94f30",
+      "description": "STEP 3 — submit the storyboard YOU wrote from the get_storyboard_brief\n    ruleset (strict JSON: concept, character_sheet, shots[]). The server\n    validates it, assigns models and returns the priced shot list.\n\n    Pass storyboard_json=\"\" to use the automatic template storyboard instead.\n\n    Resub",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "render_music_video",
+      "descriptionHash": "7581253969580361a13388053437f7dd502c283a7639e126f1347e9f0784879a",
+      "description": "STEP 3 — call ONLY after the user explicitly approved the storyboard and\n    price. Starts the full render in the background: master character image →\n    storyboard stills (Nano Banana 2) → audio slices → video clips (LTX 2.3\n    Audio Sync / WAN 2.7 / Seedance 2.0, three in parallel) → frame-exact"
+    },
+    {
+      "name": "render_status",
+      "descriptionHash": "ee671370b9388515e7f15d75f5742a7ef5f9393e18a5d68ced07f32f3deac928",
+      "description": "Progress of a running render / result of a finished one. Returns the\n    per-shot status board and, when done, the final video link + shot list."
+    },
+    {
+      "name": "quick_music_video",
+      "descriptionHash": "b2d4c59423e3648ef72eaeb3c17226274d06e23f2289e8f21b93bad2322b82c0",
+      "description": "EXPRESS LANE — one call, no interview, no lip-sync: analyze the song,\n    template a storyboard, generate one Seedance 2.0 text-to-video clip per\n    section, stitch, and lay the original song over the montage. Cheapest and\n    fastest way to get a full video; for the flagship experience use the\n   ",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"submit_storyboard\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:submit_storyboard",
+        "snippet": "STEP 3 — submit the storyboard YOU wrote from the get_storyboard_brief ruleset (strict JSON: concept, character_sheet, shots[]). The server validates it, assign…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_storyboard_brief, quick_music_video · Private data: check_account, analyze_song, quick_music_video · Public sink: get_storyboard_brief, submit_storyboard.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_storyboard_brief, quick_music_video · Private data: check_account, analyze_song, quick_music_video · Public sink: get_storyboard_brief, submit_storyboard"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

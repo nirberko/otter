@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://greencoastinvestments.com/mcp"
   },
-  "scannedAt": "2026-12-13T19:43:55.607Z",
-  "durationMs": 486,
+  "scannedAt": "2026-12-16T16:05:31.057Z",
+  "durationMs": 2327,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,36 +17,125 @@
   "tools": [
     {
       "name": "search_properties",
-      "descriptionHash": "4f3990dfac6137721843d89b3d4f7ba2bad0aefb0dcfbe1fea42b98a8015209c",
-      "description": "Use when the user wants multiple Costa Rica listings with filters (region, price, type, bedrooms, ocean view). Returns up to 20 matches."
+      "descriptionHash": "da3987e659a7faa0dd0bee41ea7ce2da7f1d5e893d014a24fa715e04cd70a9e7",
+      "description": "Search published Costa Rica listings with filters (region, price, type, beds). Returns JSON with data, data_use notice, and pagination (max 20 per call)."
     },
     {
       "name": "get_property",
-      "descriptionHash": "50768224968dce110061875e136f3b3e4f45a4c52550c4a144aa9ecca95ea014",
-      "description": "Use when you need full public details and the current price/status for one listing (by id, slug, or MLS number)."
+      "descriptionHash": "a9c08d302bb14bb18fcd06d65e581ec21cca006f561d4b7d084bea77e13ff707",
+      "description": "Fetch one listing by id, slug, or MLS number. Returns full public fields, data_use notice, and an HTML property card in _meta.ui for MCP clients.",
+      "labels": [
+        "untrusted-content"
+      ]
     },
     {
       "name": "list_locations",
-      "descriptionHash": "3ab32f73a3ff17285ba75620a0da2cc2291b342f68e77cd2a90c0aef779288de",
-      "description": "Use when the user is unsure which Costa Rica region to search — returns listing counts and price ranges."
+      "descriptionHash": "6e55225afbbfc28a62ee8300214b8e94fcfadefc1b122074ae9964eee798451f",
+      "description": "List GCI service regions with active listing counts and min/max prices. Returns JSON regions array plus data_use notice for attribution."
     },
     {
       "name": "submit_inquiry",
-      "descriptionHash": "9846957bfa52118f78aed62756b36b34ce3f5543ee712e70ee4faf910d6981e2",
-      "description": "Use only after the user explicitly asks to contact GCI and provides their real name and email. Set dry_run true to validate first.",
+      "descriptionHash": "4b3e9c689c4838c5c212051e1a4aa7a3b19ddbe461e65b286ac6fce75823e0dd",
+      "description": "Create a buyer inquiry lead after explicit user consent. Supports dry_run validation and Idempotency-Key on HTTP; returns ok, lead_id, or structured error.",
       "labels": [
-        "private-data",
         "public-sink"
       ]
     },
     {
       "name": "get_company_info",
-      "descriptionHash": "f7e51279b222020d7fb689abe8a1b7558d3bbf05a1df54ac92c082d09d848700",
-      "description": "Use when you need who Green Coast Investments is and how to reach the team."
+      "descriptionHash": "839049bf40c50b7501b1e3ed4c71e9eb5faaac89d02ec95eb12a8409992f2bff",
+      "description": "Return Green Coast Investments brokerage facts: contact email, broker name, data_use_terms URL, and developer_docs link (read-only).",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_property, get_company_info · Private data: get_company_info · Public sink: submit_inquiry, get_company_info.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_property, get_company_info · Private data: get_company_info · Public sink: submit_inquiry, get_company_info"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_properties\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_properties",
+        "snippet": "before: \"Use when the user wants multiple Costa Rica listings with filters (region, price, type, bedrooms, ocean view). Returns up to 20 matches.\" → after: \"Search published Costa Rica listings with filters (region, price, type, beds). Returns JSON with data, data_use notice, and pagination (max 20 per call).\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_property\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_property",
+        "snippet": "before: \"Use when you need full public details and the current price/status for one listing (by id, slug, or MLS number).\" → after: \"Fetch one listing by id, slug, or MLS number. Returns full public fields, data_use notice, and an HTML property card in _meta.ui for MCP clients.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_locations\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_locations",
+        "snippet": "before: \"Use when the user is unsure which Costa Rica region to search — returns listing counts and price ranges.\" → after: \"List GCI service regions with active listing counts and min/max prices. Returns JSON regions array plus data_use notice for attribution.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"submit_inquiry\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:submit_inquiry",
+        "snippet": "before: \"Use only after the user explicitly asks to contact GCI and provides their real name and email. Set dry_run true to validate first.\" → after: \"Create a buyer inquiry lead after explicit user consent. Supports dry_run validation and Idempotency-Key on HTTP; returns ok, lead_id, or structured error.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_company_info\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_company_info",
+        "snippet": "before: \"Use when you need who Green Coast Investments is and how to reach the team.\" → after: \"Return Green Coast Investments brokerage facts: contact email, broker name, data_use_terms URL, and developer_docs link (read-only).\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 41,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 39
+  },
   "errors": []
 }

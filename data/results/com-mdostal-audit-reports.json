@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://audit.mdostal.com/mcp"
+  },
+  "scannedAt": "2026-12-16T15:37:29.511Z",
+  "durationMs": 769,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_offers",
+      "descriptionHash": "613d642b232d3f38c66f24ffae1c016a688567644dddcf66ff484554fc36ec41",
+      "description": "What can be bought and at what price: the Starter and Full reports, each section priced alone, any sale in force, the terms version an order must accept, and settings_version_id for quote and create_order."
+    },
+    {
+      "name": "quote",
+      "descriptionHash": "4f1ed119e4f6fc3d03a6ae08673dc21138ae5a37590adf5b317958a599342b05",
+      "description": "The exact price of a selection, line by line, with an optional promotion code. Pass the answer’s settings_version_id (and sale.key as sale_key, if any) to create_order."
+    },
+    {
+      "name": "request_site_check",
+      "descriptionHash": "e039e5e77ef3686741e547f0d702917715a461f3c8a751ebdd389dca4188c582",
+      "description": "Ask for a quick automatic check of a business website. The address given first gets an email asking it to confirm the request (it carries none of the text sent here); nothing runs until the link is followed. Then up to 3 findings are emailed to that address (never returned here), usually within a da",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "create_order",
+      "descriptionHash": "9e556183e12e5d5170b5bd9db36060d52e510a0d85e7c827352d197bd4209250",
+      "description": "Create an order and get the Stripe Checkout link a person opens to pay; this tool takes no payment itself and nothing runs before payment. accept_terms must be terms.version from list_offers, after the buyer has read the terms. The answer has sale_id and status_token: keep both, they open this order"
+    },
+    {
+      "name": "get_status",
+      "descriptionHash": "2bf4c1dc15bb8e15164220e0d7a6eb2ba76d80f40bf12bdf67387859c8306c00",
+      "description": "Where an order is (payment, research, review, delivered), the business found, the intake state, the usual delivery date and next_actions: what to do next.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "confirm_business",
+      "descriptionHash": "58a7136e09a0f5c06c7448b8c208f06a29db3d3f24403387bf2dd1da6dab4c46",
+      "description": "After payment: confirm the business the order is about. Give exactly one of confirm: true (the one found is right), pick (the index of a candidate get_status listed) or url (its website). Allowed until the report starts."
+    },
+    {
+      "name": "get_context",
+      "descriptionHash": "224f4ad4b7f7b4187c248632b372fb0e03f169f2302223ef051fd2a8bcd4c020",
+      "description": "After payment: the intake view for the report. prefill holds the answers found on the business site (services, area, home base), saved what was submitted so far (or null), questions the overview questions to answer first, and the upload limits. Read it before submit_context.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "submit_context",
+      "descriptionHash": "61d5c773a5087df7a7331294a4df5173b3ae20fda165ba871af5c350074274cc",
+      "description": "Optional: what the business sells, where, its goals, competitors it knows, links and notes, as an IntakeContext (every field optional). It replaces what was saved, so start from get_context (prefill and saved). Before the report starts any field may change; after it starts only anything_else may (el",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "start_report",
+      "descriptionHash": "c4b7f9568e2c97ead763ff382c0fb76410bcda2ec5b8d496ef7bda6e7074a0c7",
+      "description": "Start the paid report once the business is confirmed: mode \"start\" uses the context saved with submit_context, mode \"defaults\" starts without it. It starts once; after that only the context note (anything_else) can change."
+    },
+    {
+      "name": "get_report_links",
+      "descriptionHash": "445440716b85578ae2542ad1fc64a2d7f53b16bd332b0dd131b4b125957b7258",
+      "description": "Once delivered: links to the report and brief PDFs, valid 15 minutes (fetch them again for new ones). The report is also emailed to the order address."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"submit_context\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:submit_context",
+        "snippet": "Optional: what the business sells, where, its goals, competitors it knows, links and notes, as an IntakeContext (every field optional). It replaces what was sav…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: request_site_check, get_status · Private data: submit_context · Public sink: request_site_check, get_context, submit_context.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: request_site_check, get_status · Private data: submit_context · Public sink: request_site_check, get_context, submit_context"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

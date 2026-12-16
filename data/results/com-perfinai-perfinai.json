@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://app.perfinai.com/mcp"
   },
-  "scannedAt": "2026-12-10T19:56:00.931Z",
-  "durationMs": 871,
+  "scannedAt": "2026-12-16T15:37:34.658Z",
+  "durationMs": 607,
   "layers": {
     "metadata": true,
     "static": false
@@ -151,8 +151,13 @@
       ]
     },
     {
+      "name": "stage_account_kind",
+      "descriptionHash": "8f6c9340537676a6dbdd898574846a7f776df08668b2604b254212f072ec9eaf",
+      "description": "Draft marking one of the user's bank accounts as a savings account or a current account (the app's Account kind setting). Savings accounts are kept apart from spending money in the app. It only relabels the account: the balance and history stay exactly as they are and no money moves. Pass account_id"
+    },
+    {
       "name": "stage_reclassify",
-      "descriptionHash": "346ed334eff8ae49d0af4f1968168c8661643f9c512a670965098a13b12f2047",
+      "descriptionHash": "1335ba695dc6cdcc580d543a56037d141ab058932aae06c10ff4d770f306b261",
       "description": "Draft moving existing transactions to another category, exactly as the PerFinAI app allows: any category from list_categories under Expenses, Income, Assets or Liabilities (a loan or savings category is fine). Take entry_id and posting_id only from list_transactions (any transaction) or list_uncateg"
     },
     {
@@ -204,20 +209,41 @@
     },
     {
       "name": "stage_post_review",
-      "descriptionHash": "1672d8c127191a08a5f7b10e8483bd2acbbe4e3e8f30d5a0a42882bc01d9a865",
-      "description": "After get_upload_status says an uploaded statement has transactions held for review, draft posting them. upload_id comes from get_upload_status or get_upload_link. This only STAGES a draft: nothing is saved until the user opens the returned review_url in PerFinAI and presses Allow. Always give the u",
+      "descriptionHash": "3ed3447ec8edb2b8c353bcba95df17f13ceef6ba422e7cc0d25a87e26bc208d9",
+      "description": "Draft posting the transactions a statement held for review. Pass exactly one of review_id (a statement from list_review_queue that has held transactions) or upload_id (from get_upload_status or get_upload_link). This only STAGES a draft: nothing is saved until the user opens the returned review_url ",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "stage_dismiss_review",
+      "descriptionHash": "5ed01dca814c64f16d4de75a2d9975f9afbff2c228f462c6101c956bbbd72c1c",
+      "description": "Draft clearing statements from the review queue that hold nothing to post (can_post false in list_review_queue), without posting anything. Only after the user agrees to clear them. Statements that still hold transactions are refused: use stage_post_review for those. This only STAGES a draft: nothing",
       "labels": [
         "public-sink"
       ]
     },
     {
       "name": "get_upload_link",
-      "descriptionHash": "9e28ab849ba50a823804332c28abbb76107ad14afcb2daddb6e9a8ed770b81e2",
+      "descriptionHash": "57e6e9781fed6f77aa03d0cf9379bddd9ac0b776e04d18e20bca215289be4501",
       "description": "Creates a one-time link (valid for 30 minutes) to the PerFinAI page where the user uploads a bank statement and picks which account it belongs to (or creates a new one). Files cannot be sent through this connector: give the user the link and ask them to upload there. Offer this whenever the user has",
       "labels": [
         "private-data",
         "public-sink"
       ]
+    },
+    {
+      "name": "check_estatement",
+      "descriptionHash": "2485a97f2a54ba0c721784ea395a2ec6634d19f57f43a2f667b421d24b4b8514",
+      "description": "Opens one account's emailed bank statement for a date, using the PDF password the user saved in PerFinAI, and compares its transactions with what PerFinAI already holds for that account. Returns the statement's rows that are missing from PerFinAI, the PerFinAI rows that are not on the statement, and",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "explain_balance",
+      "descriptionHash": "2321c86ee8f57c67ed54606fe51d6ddd15d359a5eeba2c97eacf18092e728ed5",
+      "description": "Breaks one account's balance into its parts: posted transactions by month, declared opening values, drafts held back from the balance, and reversed pairs, and compares the balance with the running total the account page shows. Use it when two figures for the same account disagree. It changes nothing"
     },
     {
       "name": "get_setup_status",
@@ -246,6 +272,15 @@
       "labels": [
         "untrusted-content",
         "public-sink"
+      ]
+    },
+    {
+      "name": "list_review_queue",
+      "descriptionHash": "e9580d73a3715776adc545dd7472d510b74c6f1eb16ab1c81a7a8305599ddab8",
+      "description": "Lists the statements PerFinAI is holding for review: file type, the date it was received, how many transactions are held, a short reason, and whether they can be posted (can_post). Never returns transaction details. For a statement with can_post true, call stage_post_review with its review_id.",
+      "labels": [
+        "untrusted-content",
+        "private-data"
       ]
     }
   ],
@@ -387,6 +422,18 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Description references secrets/credentials",
+      "detail": "Description of \"check_estatement\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:check_estatement",
+        "snippet": "Opens one account's emailed bank statement for a date, using the PDF password the user saved in PerFinAI, and compares its transactions with what PerFinAI alrea…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
       "detail": "Description of \"get_setup_status\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:get_setup_status",
@@ -411,10 +458,10 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_uncategorized_transactions, list_accounts, stage_email_sync, stage_estatement_sync, stage_email_source, get_setup_status, get_setup_link, get_upload_status · Private data: stage_estatement_sync, stage_email_source, stage_estatement_config, get_upload_link, get_setup_status, get_setup_link · Public sink: list_accounts, stage_email_sync, stage_estatement_sync, stage_email_source, stage_post_review, get_upload_link, get_setup_status, get_setup_link, get_upload_status · Destructive: stage_remove_opening_balance.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_uncategorized_transactions, list_accounts, stage_email_sync, stage_estatement_sync, stage_email_source, get_setup_status, get_setup_link, get_upload_status, list_review_queue · Private data: stage_estatement_sync, stage_email_source, stage_estatement_config, get_upload_link, check_estatement, get_setup_status, get_setup_link, list_review_queue · Public sink: list_accounts, stage_email_sync, stage_estatement_sync, stage_email_source, stage_post_review, stage_dismiss_review, get_upload_link, get_setup_status, get_setup_link, get_upload_status · Destructive: stage_remove_opening_balance.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: list_uncategorized_transactions, list_accounts, stage_email_sync, stage_estatement_sync, stage_email_source, get_setup_status, get_setup_link, get_upload_status · Private data: stage_estatement_sync, stage_email_source, stage_estatement_config, get_upload_link, get_setup_status, get_setup_link · Public sink: list_accounts, stage_email_sync, stage_estatement_sync, stage_email_source, stage_post_review, get_upload_link, get_setup_status, get_setup_link, get_upload_status · Destructive: stage_remove_opening_balance"
+        "snippet": "Untrusted content: list_uncategorized_transactions, list_accounts, stage_email_sync, stage_estatement_sync, stage_email_source, get_setup_status, get_setup_link, get_upload_status, list_review_queue · Private data: stage_estatement_sync, stage_email_source, stage_estatement_config, get_upload_link, check_estatement, get_setup_status, get_setup_link, list_review_queue · Public sink: list_accounts, stage_email_sync, stage_estatement_sync, stage_email_source, stage_post_review, stage_dismiss_review, get_upload_link, get_setup_status, get_setup_link, get_upload_status · Destructive: stage_remove_opening_balance"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
@@ -427,15 +474,41 @@
       "detail": "Tool \"stage_reclassify\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:stage_reclassify",
-        "snippet": "before: \"Draft moving existing transactions to another category, exactly as the PerFinAI app allows: any category from list_categories under Expenses, Income, Assets or Liabilities (a loan or savings category is fine). Take entry_id and posting_id only from list_uncategorized_transactions. If no existing cat\" → after: \"Draft moving existing transactions to another category, exactly as the PerFinAI app allows: any category from list_categories under Expenses, Income, Assets or Liabilities (a loan or savings category is fine). Take entry_id and posting_id only from list_transactions (any transaction) or list_uncateg\""
+        "snippet": "before: \"Draft moving existing transactions to another category, exactly as the PerFinAI app allows: any category from list_categories under Expenses, Income, Assets or Liabilities (a loan or savings category is fine). Take entry_id and posting_id only from list_transactions (any transaction) or list_uncateg\" → after: \"Draft moving existing transactions to another category, exactly as the PerFinAI app allows: any category from list_categories under Expenses, Income, Assets or Liabilities (a loan or savings category is fine). Take entry_id and posting_id only from list_transactions (any transaction) or list_uncateg\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"stage_post_review\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:stage_post_review",
+        "snippet": "before: \"After get_upload_status says an uploaded statement has transactions held for review, draft posting them. upload_id comes from get_upload_status or get_upload_link. This only STAGES a draft: nothing is saved until the user opens the returned review_url in PerFinAI and presses Allow. Always give the u\" → after: \"Draft posting the transactions a statement held for review. Pass exactly one of review_id (a statement from list_review_queue that has held transactions) or upload_id (from get_upload_status or get_upload_link). This only STAGES a draft: nothing is saved until the user opens the returned review_url \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_upload_link\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_upload_link",
+        "snippet": "before: \"Creates a one-time link (valid for 30 minutes) to the PerFinAI page where the user uploads a bank statement and picks which account it belongs to (or creates a new one). Files cannot be sent through this connector: give the user the link and ask them to upload there. Offer this whenever the user has\" → after: \"Creates a one-time link (valid for 30 minutes) to the PerFinAI page where the user uploads a bank statement and picks which account it belongs to (or creates a new one). Files cannot be sent through this connector: give the user the link and ask them to upload there. Offer this whenever the user has\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 39,
+  "score": 35,
   "scoreBreakdown": {
-    "tool-poisoning": 42,
+    "tool-poisoning": 45,
     "toxic-flow": 20
   },
   "errors": []
