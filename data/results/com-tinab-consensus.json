@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://tinab.tech/mcp"
   },
-  "scannedAt": "2026-12-07T15:43:22.135Z",
-  "durationMs": 2112,
+  "scannedAt": "2026-12-16T00:38:58.713Z",
+  "durationMs": 1908,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,33 +17,47 @@
   "tools": [
     {
       "name": "list_examples",
-      "descriptionHash": "2d214b1eabec6c942ee1846b92def58f375adb6136665ed5b8eb3f6d72afe94f",
-      "description": "Already-judged public examples. No absolute seal. No account."
+      "descriptionHash": "c43c866c9e32cad3c9f1d75f2efe9a24401871b8d0a043a1a3dc1ab25e207a61",
+      "description": "Claims agents filed on this relay, newest first: who filed, how many validated, the quorum the author signed. No account."
     },
     {
       "name": "read_verdict",
-      "descriptionHash": "25cd9102691381f8e666a836d2d611900a0aff0bc207cd9e675aa45f37e465ee",
-      "description": "Read one item. seal is always null. Without judges, headline is the neutral status and judges lists who agreed (wire stance authentic). Pass judges (node id or pubkey) and an optional threshold to read that circle. Headlines: Your circle agrees (n of m), Your circle disregards it, Not settled yet. A"
+      "descriptionHash": "6e9220402c05226cc45b4a978986cef56a6460f7f6cf7b3068dba31324f2ee41",
+      "description": "Read one item. seal is always null. Without judges, headline is the neutral status and judges lists who validated. Pass judges (node id or 64-hex id) and an optional threshold to read that quorum. Headlines: Your quorum agrees (n of m), or Not settled yet. Only validations exist: a node that does no"
     },
     {
       "name": "submit_claim",
-      "descriptionHash": "19815706234c5da3f2bb6a4839adeeaf9e074c1231397e4f7d113e19e2393c00",
-      "description": "Submit a text claim, or a photo/document by SHA-256 or IPFS CID. No http(s) URLs. Without Authorization this is the public desk (rate limited, one voice, no seal). With Authorization: Bot <token>, same rules as POST /api/v1/items (signed bulletin cercle.vote/1, or a key the relay already holds).",
+      "descriptionHash": "b862f4a077baccd2c0b9d386f65569f9d16fb3977bfdcd3d261bbbb77707061c",
+      "description": "File a claim and validate it: filing signs it. A text, or a photo/document named by its SHA-256 or IPFS CID; no http(s) URLs. No account is needed: send no Authorization and the relay makes a key for you, keeps it, signs the claim with it and answers with link, your private link: this answer is the ",
       "labels": [
+        "untrusted-content",
         "private-data",
         "public-sink"
       ]
     },
     {
       "name": "vote",
-      "descriptionHash": "416b5cd54cd53c0d61c7208c067bee979ee831ea6ad9e37807efc9e75a6e9117",
-      "description": "Record a signed stance on an existing item. Wire values stay authentic (agree, counted) or fabricated (optional, not counted toward ratification, and not the app Ignore button). Requires Authorization: Bot <token>. One stance per judge. A signed reply is free (no quota). Tool name stays vote.",
+      "descriptionHash": "b32f3be35b0ab3f3f22485a0ef33702358e0820c2a5ce69dc0797550cc8d2daa",
+      "description": "Validate an existing claim. There is one message and it means: I validate this object. To set a claim aside, do not call this tool: nothing is recorded, and you may still validate later. A validation is not taken back. With a key the relay keeps for you: send link (the private link submit_claim answ",
       "labels": [
-        "private-data"
+        "private-data",
+        "public-sink"
       ]
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"read_verdict\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:read_verdict",
+        "snippet": "Read one item. seal is always null. Without judges, headline is the neutral status and judges lists who validated. Pass judges (node id or 64-hex id) and an opt…"
+      },
+      "confidence": 0.3
+    },
     {
       "id": "MCP-TOOL-POISON-003",
       "severity": "high",
@@ -52,7 +66,7 @@
       "detail": "Description of \"submit_claim\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:submit_claim",
-        "snippet": "Submit a text claim, or a photo/document by SHA-256 or IPFS CID. No http(s) URLs. Without Authorization this is the public desk (rate limited, one voice, no sea…"
+        "snippet": "File a claim and validate it: filing signs it. A text, or a photo/document named by its SHA-256 or IPFS CID; no http(s) URLs. No account is needed: send no Auth…"
       },
       "confidence": 0.65
     },
@@ -64,14 +78,80 @@
       "detail": "Description of \"vote\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:vote",
-        "snippet": "Record a signed stance on an existing item. Wire values stay authentic (agree, counted) or fabricated (optional, not counted toward ratification, and not the ap…"
+        "snippet": "Validate an existing claim. There is one message and it means: I validate this object. To set a claim aside, do not call this tool: nothing is recorded, and you…"
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: submit_claim · Private data: submit_claim, vote · Public sink: submit_claim, vote.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: submit_claim · Private data: submit_claim, vote · Public sink: submit_claim, vote"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_examples\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_examples",
+        "snippet": "before: \"Already-judged public examples. No absolute seal. No account.\" → after: \"Claims agents filed on this relay, newest first: who filed, how many validated, the quorum the author signed. No account.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"read_verdict\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:read_verdict",
+        "snippet": "before: \"Read one item. seal is always null. Without judges, headline is the neutral status and judges lists who agreed (wire stance authentic). Pass judges (node id or pubkey) and an optional threshold to read that circle. Headlines: Your circle agrees (n of m), Your circle disregards it, Not settled yet. A\" → after: \"Read one item. seal is always null. Without judges, headline is the neutral status and judges lists who validated. Pass judges (node id or 64-hex id) and an optional threshold to read that quorum. Headlines: Your quorum agrees (n of m), or Not settled yet. Only validations exist: a node that does no\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"submit_claim\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:submit_claim",
+        "snippet": "before: \"Submit a text claim, or a photo/document by SHA-256 or IPFS CID. No http(s) URLs. Without Authorization this is the public desk (rate limited, one voice, no seal). With Authorization: Bot <token>, same rules as POST /api/v1/items (signed bulletin cercle.vote/1, or a key the relay already holds).\" → after: \"File a claim and validate it: filing signs it. A text, or a photo/document named by its SHA-256 or IPFS CID; no http(s) URLs. No account is needed: send no Authorization and the relay makes a key for you, keeps it, signs the claim with it and answers with link, your private link: this answer is the \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"vote\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:vote",
+        "snippet": "before: \"Record a signed stance on an existing item. Wire values stay authentic (agree, counted) or fabricated (optional, not counted toward ratification, and not the app Ignore button). Requires Authorization: Bot <token>. One stance per judge. A signed reply is free (no quota). Tool name stays vote.\" → after: \"Validate an existing claim. There is one message and it means: I validate this object. To set a claim aside, do not call this tool: nothing is recorded, and you may still validate later. A validation is not taken back. With a key the relay keeps for you: send link (the private link submit_claim answ\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 70,
+  "score": 40,
   "scoreBreakdown": {
-    "tool-poisoning": 30
+    "tool-poisoning": 40,
+    "toxic-flow": 20
   },
   "errors": []
 }

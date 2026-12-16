@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://printoncommand.com/mcp"
   },
-  "scannedAt": "2026-12-07T15:42:02.902Z",
-  "durationMs": 930,
+  "scannedAt": "2026-12-16T00:37:23.536Z",
+  "durationMs": 1126,
   "layers": {
     "metadata": true,
     "static": false
@@ -30,8 +30,17 @@
     },
     {
       "name": "create_upload",
-      "descriptionHash": "1a473b20516192434483a8ae9aabd0c9f532f21943095e740a3fb258909bb08f",
-      "description": "Get somewhere to send an artwork file. Returns an upload ID, an address to send a PNG or JPEG file to, and a browser link a human can use instead. Both links last one hour.",
+      "descriptionHash": "e9eae35a2bc4a3f535a0d497fcc6dece4e99456dd27a8a97a80fffb989f32d82",
+      "description": "Get somewhere to send an artwork file. Returns an upload ID, an address to send a PNG or JPEG file to, and a browser link a human can use instead. Both links last one hour. Works for every agent that can make an HTTP request; clients that attach files to tools as file params, such as ChatGPT, can us",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "upload_artwork",
+      "descriptionHash": "6e9e8c962872daf688e0b4ffc486fce63b54734119b6807d0adab2625e87652f",
+      "description": "Upload artwork the human attached in the chat, for clients that pass files to tools as file params, such as ChatGPT. The server downloads the PNG or JPEG and returns an upload ID to pass to create_proof. If your client cannot attach a file here, call create_upload and send the file with PUT instead.",
       "labels": [
         "private-data",
         "public-sink"
@@ -49,8 +58,8 @@
     },
     {
       "name": "create_order",
-      "descriptionHash": "05a2b376865d89295d842a71d14adf31840909e8223b53368f401ea669cf2d00",
-      "description": "Create an order for one or more items to one US address, and get its order page for the human. Each item is a proof and a quantity; list each proof once. Pass shipping_address when you know it; leave it out and the person paying enters it at checkout. Shipping is a flat charge once per order, howeve",
+      "descriptionHash": "62dc8439c4fac0667aa5aa5473f0abbafc2c3bb0ab3d0064213266a5cb0f801e",
+      "description": "Create an order for one or more items to one address in the United States, Canada or Mexico, and get its order page for the human. Each item is a proof and a quantity; list each proof once. Do not ask the human for their address: the person paying enters it at checkout. Shipping is a flat charge onc",
       "labels": [
         "private-data",
         "public-sink"
@@ -58,9 +67,10 @@
     },
     {
       "name": "get_order",
-      "descriptionHash": "b961ec9ae563599ac882b3f18bf0da8c2444017d3f22ddbe0189014f63388b94",
+      "descriptionHash": "7cb6e23d29aa9aa415b7bb6420d8720e8f1ac7b86735b3373f4107cf7abbaead",
       "description": "Follow an order: its order token, its status, and each item with its proof ID, product, variant, quantity, prices, its own status and its own tracking numbers. Items made by different printers can ship separately, so read each item's tracking_numbers; the order is shipped only once every item has sh",
       "labels": [
+        "untrusted-content",
         "private-data",
         "public-sink"
       ]
@@ -84,8 +94,64 @@
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_order · Private data: get_product, create_upload, upload_artwork, create_order, get_order · Public sink: create_upload, upload_artwork, create_order, get_order, report_feedback.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_order · Private data: get_product, create_upload, upload_artwork, create_order, get_order · Public sink: create_upload, upload_artwork, create_order, get_order, report_feedback"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_upload\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_upload",
+        "snippet": "before: \"Get somewhere to send an artwork file. Returns an upload ID, an address to send a PNG or JPEG file to, and a browser link a human can use instead. Both links last one hour.\" → after: \"Get somewhere to send an artwork file. Returns an upload ID, an address to send a PNG or JPEG file to, and a browser link a human can use instead. Both links last one hour. Works for every agent that can make an HTTP request; clients that attach files to tools as file params, such as ChatGPT, can us\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_order\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_order",
+        "snippet": "before: \"Create an order for one or more items to one US address, and get its order page for the human. Each item is a proof and a quantity; list each proof once. Pass shipping_address when you know it; leave it out and the person paying enters it at checkout. Shipping is a flat charge once per order, howeve\" → after: \"Create an order for one or more items to one address in the United States, Canada or Mexico, and get its order page for the human. Each item is a proof and a quantity; list each proof once. Do not ask the human for their address: the person paying enters it at checkout. Shipping is a flat charge onc\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_order\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_order",
+        "snippet": "before: \"Follow an order: its order token, its status, and each item with its proof ID, product, variant, quantity, prices, its own status and its own tracking numbers. Items made by different printers can ship separately, so read each item's tracking_numbers; the order is shipped only once every item has sh\" → after: \"Follow an order: its order token, its status, and each item with its proof ID, product, variant, quantity, prices, its own status and its own tracking numbers. Items made by different printers can ship separately, so read each item's tracking_numbers; the order is shipped only once every item has sh\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 45,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 35
+  },
   "errors": []
 }

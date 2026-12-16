@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://peekhook.com/mcp"
+  },
+  "scannedAt": "2026-12-16T00:37:09.396Z",
+  "durationMs": 1792,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "create_endpoint",
+      "descriptionHash": "a4d5bf51d95a1b4719dd55e5f8ffdc006907c53a95e0193d6037cd3659139740",
+      "description": "Create a new public webhook URL that captures every HTTP request sent to it (any method, any sub-path). Returns url (send webhooks here), token (pass to the other tools) and inspector_url (live view for a human). Also returns last_request_id=0: pass it as after_id to wait_for_request. Without an API",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "wait_for_request",
+      "descriptionHash": "f061a48c5aaf4777b83ff2b27bbfe6d001cf09a6a4f04ef73221395a85abd31f",
+      "description": "Return the oldest captured request with an id greater than after_id, waiting up to timeout_seconds for one to arrive; returns at once if it is already there. The request comes in full: method, path, headers, query, body, detected provider and event type. Right after create_endpoint, pass after_id=0."
+    },
+    {
+      "name": "list_requests",
+      "descriptionHash": "547dfd13720af3503b07177e60359ef5cff1715c8d73c9243274428513b2de24",
+      "description": "List requests captured by the endpoint, newest first: id, method, path, content type, size, provider, event type, time. No headers or bodies - fetch one with get_request. The endpoint keeps its latest 500 requests."
+    },
+    {
+      "name": "get_request",
+      "descriptionHash": "5c615d8f9640cd536311ee97b18ab3feddd0bcb96d1dce64ada7cc6b80958de0",
+      "description": "Get one captured request in full: method, path, query, headers, body, sender IP, detected provider and event type. Bodies over 32 KB are truncated (body_truncated=true); raw_url always serves the whole body."
+    },
+    {
+      "name": "verify_signature",
+      "descriptionHash": "6fc94007af3441081a5358f978491584b1aff91468cdb1ee0287f332bf819776",
+      "description": "Check a captured request's HMAC signature with your signing secret. Built in: stripe (Stripe-Signature), github (X-Hub-Signature-256), shopify (X-Shopify-Hmac-Sha256), slack (X-Slack-Signature); custom takes header, algorithm, encoding and prefix. Returns status valid / invalid / no_signature and th",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_endpoint",
+      "descriptionHash": "1d12364d2cffcf1f97e1f25b93c26163ded1c0017cacd20a6a146513ffc75d0d",
+      "description": "Get an endpoint's URL, expiry, last request time, request count and last_request_id (pass it as after_id to wait_for_request for the next request). For the owner it also includes the custom response.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "list_endpoints",
+      "descriptionHash": "8fd24c3c94d8d82ff4e14cbe5b38f2c3145ffe8fc8b503379ce86d7ba6bead4e",
+      "description": "List the endpoints of the account the API key belongs to, the one with the most recent request first. Needs an API key.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "set_response",
+      "descriptionHash": "e4e3da52243e2a9416de0cddbfd5b295e687d48913b9646a70d540ad020b2faf",
+      "description": "Make the endpoint answer incoming requests with a chosen status (200-599), content type and body, e.g. a 500 to test how the sender retries. Call with the token only (no status) to restore the default empty 200; content_type and body are ignored then. Needs an API key, and only works on endpoints ow",
+      "labels": [
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"verify_signature\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:verify_signature",
+        "snippet": "Check a captured request's HMAC signature with your signing secret. Built in: stripe (Stripe-Signature), github (X-Hub-Signature-256), shopify (X-Shopify-Hmac-S…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_endpoint, get_endpoint · Private data: create_endpoint, verify_signature, list_endpoints, set_response · Public sink: create_endpoint.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: create_endpoint, get_endpoint · Private data: create_endpoint, verify_signature, list_endpoints, set_response · Public sink: create_endpoint"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

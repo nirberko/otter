@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://candlefish.ai/mcp"
   },
-  "scannedAt": "2026-12-05T13:27:41.758Z",
-  "durationMs": 229,
+  "scannedAt": "2026-12-16T00:29:22.368Z",
+  "durationMs": 405,
   "layers": {
     "metadata": true,
     "static": false
@@ -60,23 +60,46 @@
       "description": "Check a solution and, if it holds, sign a certificate for the solver's key and append it to the public log of soundings."
     },
     {
+      "name": "presentation_challenge",
+      "descriptionHash": "5b1d0bb0028fc3b528e8671ac8d8df78b4feb10d24cc6e25cb4febbf96232a0f",
+      "description": "Issue a stateless, short-lived (120 s) HMAC-authenticated cf-nonce+jwt carrying 16 fresh random bytes for descent_begin or sounding_introduce; stateless by design to preserve /privacy.md (reusable within its 120 s window, zero per-nonce server state)."
+    },
+    {
       "name": "verify_certificate",
-      "descriptionHash": "99a1c6ae00d3b31a65a95ee0f41a4ee2a5291b9467507abd7ed7979141890ba8",
-      "description": "Check a cf-sounding+jwt certificate's signature, issuer and expiry. The same check can be done offline."
+      "descriptionHash": "aecdd24f0bcb481bd6ec0dfd9494638720ecb67d4f5795cac8ef80cc656e4246",
+      "description": "Check a cf-sounding+jwt certificate's Ed25519 and independent ML-DSA-65 signatures, issuer, and expiry under policy cf-sig-v3 (no classical-only grace bypass)."
     },
     {
       "name": "verify_presentation",
-      "descriptionHash": "d00bf7038d4ea60f31df63b8f0474b33b266ed95e3b2284d1e062bb5db2c76c5",
-      "description": "Check that a cf-presentation+jwt was signed just now by the key a certificate names, for this audience and this nonce."
+      "descriptionHash": "bb75f88abda53c2585260333ad3f8df076af6d656537ab0962c5410d53f22c41",
+      "description": "Check both the certificate's Ed25519 + ML-DSA-65 signatures under cf-sig-v3 and a fresh cf-presentation+jwt signed by the certificate holder's key."
     },
     {
       "name": "sounding_introduce",
-      "descriptionHash": "97532a2df1e86c97d693424a54c21bb6d7245a61a897a863735c06ad3510d03a",
-      "description": "Submit one optional private introduction gated by a logged cf-sounding+jwt certificate and a fresh payload-bound cf-presentation+jwt. Stored privately, never published.",
+      "descriptionHash": "a3bf5889ffd367f1fd5defc7896d1005cfee345684b1f72c691a2a3a9a0b3865",
+      "description": "Submit one optional private introduction gated by a logged dual-signed cf-sounding+jwt (Ed25519 + ML-DSA-65), a fresh presentation_challenge nonce token, and a payload+nonce-bound cf-presentation+jwt.",
       "labels": [
         "private-data",
         "public-sink"
       ]
+    },
+    {
+      "name": "descent_chart",
+      "descriptionHash": "a8badce8247c375a150b0fb7d952aa2f9e03b9417858def6be7a22f73922beac",
+      "description": "Return the open marks below the Sounding. Each mark gives its depth in feet, the stage it carries and the digest of that stage's text. For the current season it also gives the key that reached the mark first, the number of keys that have reached it, and the log line of Candlefish's own key. The firs"
+    },
+    {
+      "name": "descent_begin",
+      "descriptionHash": "8ee30495931fccf0e542946968cd64ccbde005bf29aad9d4de89e4fbdc6de94e",
+      "description": "Issue the stage at the next mark below the deepest one the certificate's key has reached. Verifies both Ed25519 and ML-DSA-65 on the certificate and requires a fresh 120-second server-issued presentation_challenge token.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "descent_verify",
+      "descriptionHash": "44b78824bdf368f367d6a87c845db3444def1444848d7a37e89e939dbd22f9e5",
+      "description": "Check the answer (or witness) and Season 3 Wesolowski VDF + Argon2id work proof for a stage challenge, append the key's depth to the public log, and sign a dual Ed25519 + ML-DSA-65 certificate (cf-sig-v3)."
     },
     {
       "name": "soundings_head",
@@ -94,8 +117,50 @@
       "description": "Return the RFC 6962 inclusion proof for one log entry, named by index or by certificate id (jti)."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"verify_certificate\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:verify_certificate",
+        "snippet": "before: \"Check a cf-sounding+jwt certificate's signature, issuer and expiry. The same check can be done offline.\" → after: \"Check a cf-sounding+jwt certificate's Ed25519 and independent ML-DSA-65 signatures, issuer, and expiry under policy cf-sig-v3 (no classical-only grace bypass).\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"verify_presentation\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:verify_presentation",
+        "snippet": "before: \"Check that a cf-presentation+jwt was signed just now by the key a certificate names, for this audience and this nonce.\" → after: \"Check both the certificate's Ed25519 + ML-DSA-65 signatures under cf-sig-v3 and a fresh cf-presentation+jwt signed by the certificate holder's key.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"sounding_introduce\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:sounding_introduce",
+        "snippet": "before: \"Submit one optional private introduction gated by a logged cf-sounding+jwt certificate and a fresh payload-bound cf-presentation+jwt. Stored privately, never published.\" → after: \"Submit one optional private introduction gated by a logged dual-signed cf-sounding+jwt (Ed25519 + ML-DSA-65), a fresh presentation_challenge nonce token, and a payload+nonce-bound cf-presentation+jwt.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 65,
+  "scoreBreakdown": {
+    "tool-poisoning": 35
+  },
   "errors": []
 }

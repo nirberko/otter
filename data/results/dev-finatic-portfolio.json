@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.finatic.dev/mcp"
   },
-  "scannedAt": "2026-12-13T19:23:13.614Z",
-  "durationMs": 541,
+  "scannedAt": "2026-12-16T00:40:36.898Z",
+  "durationMs": 863,
   "layers": {
     "metadata": true,
     "static": false
@@ -49,9 +49,45 @@
       "description": "Returns normalized orders for readable connections. Narrow by connection_id and/or broker_provided_account_id (or legacy account_id for the same broker account string). Use side or order_side for buy/sell filters; order_type and status match stored enums where applicable. order_id filters in-memory "
     },
     {
+      "name": "get_fills",
+      "descriptionHash": "1f226e4e31bc60feeeed742065d2010bedeac49c360e1babc2587bcb8cfbf224",
+      "description": "Returns one account's individual fills (executions), newest first, with price, quantity and time. Pass internal_account_id from list_accounts; optional start_date/end_date (ISO-8601). To continue, pass the previous page's pagination.next_page_token as page_token."
+    },
+    {
+      "name": "get_order_events",
+      "descriptionHash": "a4bbb1a70f7b91ae71686cfbe99da698a851ce5a9c74dbdf0c65fdbd93e153df",
+      "description": "Returns one order's event timeline (created, submitted, live, partial fill, filled, cancel requested, cancelled, rejected, replaced) for an account the credential can read orders on. Pass internal_account_id from list_accounts and order_id from get_orders (the Finatic order id).",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_risk_status",
+      "descriptionHash": "ac2c319292cdf1682015d3bebf19afd9b7670b668e97aa085389b5f10929ec4d",
+      "description": "Returns one account's broker-reported risk and trading-restriction state (for example margin call or restricted). Pass internal_account_id from list_accounts. Brokers that do not report it return an error, never a normal status; check get_broker_capabilities (accountRiskStatus) in the Developer MCP."
+    },
+    {
       "name": "get_transactions",
       "descriptionHash": "867eccfc6367d7a64311b3e6abbc90e28245874c3a3c53b428fd9a520e65a2a4",
       "description": "Returns ledger-style transactions for the linked user across readable connections. Use list_connections / list_accounts to choose connection_id and account filters."
+    },
+    {
+      "name": "get_value_history",
+      "descriptionHash": "aec29107ad3833b5f247244d268f1dd380655cd191ed6ae82373ee1532aa3e4d",
+      "description": "Daily account value over time for the linked user's readable accounts, per currency (no FX), from snapshots of synced balances: one point per New York day, days without a snapshot are null. A day where an account stopped syncing is partial (totalValue null, observedTotalValue excludes the missing ac"
+    },
+    {
+      "name": "get_allocation",
+      "descriptionHash": "869660e0f30d6f10e0645a807c3670e578b0951ca6bbe1b5c16fc64adb5060ee",
+      "description": "Allocation and concentration of the linked user's readable accounts from their latest daily snapshots (broker values, no market data), per currency (never converted or added across currencies: totalValueByCurrency has each total, and totalValue/totalCurrency are set only when all accounts share one ",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_realized_pnl",
+      "descriptionHash": "1652ca279fe4de54eb0d0e9de72b568974b42e5300a525e733883f47d5f58fca",
+      "description": "ESTIMATED realized profit and loss and win rate of the linked user's readable accounts, computed by Finatic from the fills it holds (basis 'estimated_from_fills', FIFO; equities, crypto and equity options), never broker-reported: say 'estimated' when you report them. Read `coverage` before quoting a"
     },
     {
       "name": "list_brokers",
@@ -80,8 +116,24 @@
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_docs · Private data: get_balances, get_order_events · Public sink: get_allocation · Destructive: get_manage_connections_link.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: list_docs · Private data: get_balances, get_order_events · Public sink: get_allocation · Destructive: get_manage_connections_link"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
   "errors": []
 }

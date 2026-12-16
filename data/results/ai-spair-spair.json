@@ -8,21 +8,32 @@
     "kind": "url",
     "ref": "https://spair.ai/mcp"
   },
-  "scannedAt": "2026-12-12T19:47:20.390Z",
-  "durationMs": 1000,
+  "scannedAt": "2026-12-16T00:29:58.921Z",
+  "durationMs": 851,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
     {
-      "name": "read",
-      "descriptionHash": "01a445fb358c8469ef2f7f301aafce186ba768b89a4f697177d22ac629c5a71f",
-      "description": "Get what is on a public web page as clean text, without a browser. Use this when you need to see a website (what a company sells, prices, contact details, a policy, an article) and you have no browser tool, or a fetch came back blocked, empty or as raw unreadable HTML. Returns the page as Markdown, ",
+      "name": "route",
+      "descriptionHash": "e3f9e5b4e185f9518b2a0a1eb3962c18b78feda6737147acc3e99ca1dceb1c15",
+      "description": "Call route once at the start of a task with all its goals; follow each plan; at the end of the task, send ONE report call with the outcome of every step you followed (batch). Before you fetch, search or scrape anything, give each goal in your own words (goal, or goals: up to 10 as { goal, url?, site",
       "labels": [
         "untrusted-content",
-        "private-data"
+        "private-data",
+        "public-sink"
       ]
+    },
+    {
+      "name": "report",
+      "descriptionHash": "33f4e9a8a6ebce19a61d881540283bd2bcda42f8c0cf6a70328ceb8ac90c706a",
+      "description": "Call this once, at the end of the task, with the outcome of every step you followed (batch: reports, up to 20), successes and failures: each with its plan's route_id, the route you used (one the plan offered; one report per route per plan), ok, and optionally ms. On a failure give category (refused,"
+    },
+    {
+      "name": "read",
+      "descriptionHash": "099898a4fb0eb941f38c0c5ebaea8b7334c00951e658e02a5accf79c1d86813b",
+      "description": "Read a public page as clean text with related links, without signing in. For zero paid fallback, pass gateway={} and follow its decision and next steps instead of the default guidance below. Check each requested fact against content and caveats. Cite the supporting final_url for each fact. Stop when"
     },
     {
       "name": "map",
@@ -36,8 +47,8 @@
     },
     {
       "name": "find",
-      "descriptionHash": "0f32de8d8476c28ae470eea9e9529c9a4cffaa7e419b327e6105bf246a4249d6",
-      "description": "Find websites and actions that can do something, from a plain-language description (for example \"search for running shoes\"). Results are ordered by proof: actions with a recent successful real call come first, declarations nobody has confirmed come last. Each site appears once, with its best-fitting"
+      "descriptionHash": "ec19b0c2f06f35afd312563d7127ff0a1799bbc8a0d5d3d352edcbd2db9ac5a5",
+      "description": "For local discovery without contacting sites, use gateway={}. Otherwise find websites and actions that can do something, from a plain-language description (for example \"search for running shoes\"). Results are ordered by proof: actions with a recent successful real call come first, declarations nobod"
     },
     {
       "name": "site",
@@ -86,14 +97,27 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: route, act · Private data: route, my_history, forget_me · Public sink: route · Destructive: act, change, forget_me.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: route, act · Private data: route, my_history, forget_me · Public sink: route · Destructive: act, change, forget_me"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
       "id": "MCP-RUGPULL-001",
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"find\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"read\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:find",
-        "snippet": "before: \"Find websites and actions that can do something, from a plain-language description (for example \"search for running shoes\"). Results are ordered by proof: actions with a recent successful real call come first, declarations nobody has confirmed come last. Sites that match but have no agent entry poin\" → after: \"Find websites and actions that can do something, from a plain-language description (for example \"search for running shoes\"). Results are ordered by proof: actions with a recent successful real call come first, declarations nobody has confirmed come last. Each site appears once, with its best-fitting\""
+        "source": "tool:read",
+        "snippet": "before: \"Get what is on a public web page as clean text, without a browser. Use this when you need to see a website (what a company sells, prices, contact details, a policy, an article) and you have no browser tool, or a fetch came back blocked, empty or as raw unreadable HTML. Returns the page as Markdown, \" → after: \"Read a public page as clean text with related links, without signing in. For zero paid fallback, pass gateway={} and follow its decision and next steps instead of the default guidance below. Check each requested fact against content and caveats. Cite the supporting final_url for each fact. Stop when\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -103,17 +127,18 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"act\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"find\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:act",
-        "snippet": "before: \"Do something on a website without a browser: search a shop's products and prices, look up a store location, search a company's documentation, query a public data service. The call goes through the entry point the site itself publishes for agents, so the result is structured data straight from the si\" → after: \"Do something on a website without a browser: search a shop's products and prices, look up a store location, search a company's documentation, query a public data service. The call goes through the entry point the site itself publishes for agents, so the result is structured data straight from the si\""
+        "source": "tool:find",
+        "snippet": "before: \"Find websites and actions that can do something, from a plain-language description (for example \"search for running shoes\"). Results are ordered by proof: actions with a recent successful real call come first, declarations nobody has confirmed come last. Each site appears once, with its best-fitting\" → after: \"For local discovery without contacting sites, use gateway={}. Otherwise find websites and actions that can do something, from a plain-language description (for example \"search for running shoes\"). Results are ordered by proof: actions with a recent successful real call come first, declarations nobod\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 70,
+  "score": 50,
   "scoreBreakdown": {
+    "toxic-flow": 20,
     "tool-poisoning": 30
   },
   "errors": []

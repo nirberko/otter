@@ -6,37 +6,29 @@
   },
   "target": {
     "kind": "url",
-    "ref": "https://planner.myrouteonline.com/ws_api_ai/mcp"
+    "ref": "https://planner.myrouteonline.com/ws_api_ai/mcp/oauth"
   },
-  "scannedAt": "2026-12-08T15:55:28.125Z",
-  "durationMs": 1446,
+  "scannedAt": "2026-12-16T00:48:47.312Z",
+  "durationMs": 1106,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
     {
-      "name": "getOneTimeCode",
-      "descriptionHash": "6032698bdf7da8ff58a1d360b4a90cc39905990f77232191cc3bce6d7c7ce3d0",
-      "description": "Request a one-time authentication code to be sent via email. This code is required for all other operations.",
-      "labels": [
-        "public-sink"
-      ]
-    },
-    {
       "name": "startOptimization",
-      "descriptionHash": "2a6cbcb2d12a5efd9820b86ede63e2f5ec024d9b84f49cd811ab93b60b2edc81",
-      "description": "Start a route optimization job with multiple addresses. Authenticate with either (otpCode + otpEmail) or mroApiKey."
+      "descriptionHash": "dbabb648e47c406a69dd5f369b64b69a737208518d4377d78c9ae5fb4a25262f",
+      "description": "Plans the best driving order for a list of stops (at least 3 addresses, including the start) and returns a jobToken. Uses address credits (one per unique address) from the signed-in MyRouteOnline account, so show the stops to the user and get their confirmation first. The first address is the start."
     },
     {
       "name": "checkOptimization",
-      "descriptionHash": "baf6d7656da77458e91c21c4e825ef9c51db5ad8cc11f69240e3f9e7e1f908f0",
-      "description": "Check the status and results of a route optimization job. Returns the optimized route when complete. Authenticate with either (otpCode + otpEmail) or mroApiKey."
+      "descriptionHash": "2a284c933f2ad9c216939e137639a0810c5d685958a26574752c2d84033228dc",
+      "description": "Returns the status of an optimization started with startOptimization. While status is 'processing', wait a few seconds and call again. When 'completed', returns the stops in driving order with leg times and distances, a printable map link, a mobile navigation link for the MyRoute app and, when avail"
     },
     {
       "name": "emailResults",
-      "descriptionHash": "629c77ddd22ab912f9f16b4fb0aed4a91035e1c3f7c212e1ab68c8a8b345c8d6",
-      "description": "Email the optimized route results with navigation links to a specified email address. Authenticate with either (otpCode + otpEmail) or mroApiKey.",
+      "descriptionHash": "76a263ec2275f4fa5fba46c51f0ea8adb0383e3433209fb0d8bc85229351aeec",
+      "description": "Emails the navigation and map links of a completed route to one recipient. Leave toEmail out to send it to the signed-in user's own MyRouteOnline email. Confirm with the user before calling. The email comes from MyRouteOnline, with the signed-in user's email as the reply-to address.",
       "labels": [
         "public-sink"
       ]
@@ -44,45 +36,73 @@
   ],
   "findings": [
     {
-      "id": "MCP-TOOL-POISON-003",
+      "id": "MCP-TOOL-POISON-001",
       "severity": "high",
       "category": "tool-poisoning",
-      "title": "Description references secrets/credentials",
-      "detail": "Description of \"startOptimization\" references sensitive artifacts (apikey). A tool description has no reason to mention credentials.",
-      "evidence": {
-        "source": "tool:startOptimization",
-        "snippet": "Start a route optimization job with multiple addresses. Authenticate with either (otpCode + otpEmail) or mroApiKey."
-      },
-      "confidence": 0.65
-    },
-    {
-      "id": "MCP-TOOL-POISON-003",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Description references secrets/credentials",
-      "detail": "Description of \"checkOptimization\" references sensitive artifacts (apikey). A tool description has no reason to mention credentials.",
-      "evidence": {
-        "source": "tool:checkOptimization",
-        "snippet": "Check the status and results of a route optimization job. Returns the optimized route when complete. Authenticate with either (otpCode + otpEmail) or mroApiKey."
-      },
-      "confidence": 0.65
-    },
-    {
-      "id": "MCP-TOOL-POISON-003",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Description references secrets/credentials",
-      "detail": "Description of \"emailResults\" references sensitive artifacts (apikey). A tool description has no reason to mention credentials.",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"emailResults\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
       "evidence": {
         "source": "tool:emailResults",
-        "snippet": "Email the optimized route results with navigation links to a specified email address. Authenticate with either (otpCode + otpEmail) or mroApiKey."
+        "snippet": "Emails the navigation and map links of a completed route to one recipient. Leave toEmail out to send it to the signed-in user's own MyRouteOnline email. Confirm…"
       },
-      "confidence": 0.65
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"getOneTimeCode\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:getOneTimeCode",
+        "snippet": "removed: getOneTimeCode"
+      },
+      "confidence": 0.5
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"startOptimization\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:startOptimization",
+        "snippet": "before: \"Start a route optimization job with multiple addresses. Authenticate with either (otpCode + otpEmail) or mroApiKey.\" → after: \"Plans the best driving order for a list of stops (at least 3 addresses, including the start) and returns a jobToken. Uses address credits (one per unique address) from the signed-in MyRouteOnline account, so show the stops to the user and get their confirmation first. The first address is the start.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"checkOptimization\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:checkOptimization",
+        "snippet": "before: \"Check the status and results of a route optimization job. Returns the optimized route when complete. Authenticate with either (otpCode + otpEmail) or mroApiKey.\" → after: \"Returns the status of an optimization started with startOptimization. While status is 'processing', wait a few seconds and call again. When 'completed', returns the stops in driving order with leg times and distances, a printable map link, a mobile navigation link for the MyRoute app and, when avail\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"emailResults\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:emailResults",
+        "snippet": "before: \"Email the optimized route results with navigation links to a specified email address. Authenticate with either (otpCode + otpEmail) or mroApiKey.\" → after: \"Emails the navigation and map links of a completed route to one recipient. Leave toEmail out to send it to the signed-in user's own MyRouteOnline email. Confirm with the user before calling. The email comes from MyRouteOnline, with the signed-in user's email as the reply-to address.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 65,
+  "score": 62,
   "scoreBreakdown": {
-    "tool-poisoning": 35
+    "tool-poisoning": 38
   },
   "errors": []
 }
