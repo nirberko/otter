@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://jumi-mcp.catjimmy.workers.dev/mcp"
   },
-  "scannedAt": "2026-12-16T15:47:07.418Z",
-  "durationMs": 255,
+  "scannedAt": "2026-12-17T11:18:43.692Z",
+  "durationMs": 232,
   "layers": {
     "metadata": true,
     "static": false
@@ -70,8 +70,8 @@
     },
     {
       "name": "can_new_game",
-      "descriptionHash": "dab96255fbc22149c2e80061b30fa654d3ab7c370e87e86b3e94de740d6f1c77",
-      "description": "Start a new game of the API game \"Foggy-Eye Can Hunt\" via POST /api/can/new. Returns the game_id, initial state, legal_actions and a seed_hash commitment.",
+      "descriptionHash": "c87438072c4c7b02389e6d83430d95a9f68f8cd46e37455a7f032e7fc93cea1f",
+      "description": "Start a new game of the API game \"Foggy-Eye Can Hunt\" via POST /api/can/new. mode=free (default) is a practice game with a random server seed. mode=daily enters the daily same-seed cup: the server picks today (Asia/Taipei) seed so everyone plays the same board; group is required, name (max 24 chars)",
       "labels": [
         "public-sink"
       ]
@@ -91,8 +91,8 @@
     },
     {
       "name": "can_leaderboard",
-      "descriptionHash": "1b5f6063cd4ba0a60df50fe81d4e2683a77bcc928db79b098207e8b5cd2680fc",
-      "description": "Get the top-20 leaderboard of finished Foggy-Eye Can Hunt games from GET /api/can/leaderboard. Read-only."
+      "descriptionHash": "7963eb6556aa2c0137dc7823d3bde71b105c53982054dcb5832bee6e4d5c96bb",
+      "description": "Get the top-20 leaderboard of finished Foggy-Eye Can Hunt games from GET /api/can/leaderboard. With mode=daily (and optional date/group) returns the daily cup board: best of each name's first 3 finished games, plus the seed_hash commitment. Read-only."
     },
     {
       "name": "submit_game",
@@ -131,6 +131,25 @@
       "labels": [
         "public-sink"
       ]
+    },
+    {
+      "name": "claim_author",
+      "descriptionHash": "ec6ebdc98ead0d6fbff89e4acb4049ea91b42008c070180b503f225393ee22ed",
+      "description": "Claim a player-factory submission as its author via POST /api/ugc/claim, using the id + claim_token returned by submit_game. Without author_key it creates a new author identity and returns author_code plus an author_key that is shown only once (store it; it cannot be recovered) — the author_key then",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "qa_html",
+      "descriptionHash": "f2ff9c49733eb80e1bd55e886597e0e1e9e048231bca715746c050ba05e8c3e3",
+      "description": "Statically check a single-file HTML game you wrote, before submitting or while fixing it. Pure local analysis of the html string you pass (nothing is fetched, executed or stored): viewport meta, visible-text volume (text wall), external resource list, inline script syntax parseability (parsed, never",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
     }
   ],
   "findings": [
@@ -163,18 +182,44 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_games, random_game, game_state, leaderboard, submission_status · Private data: submit_game, list_my_games · Public sink: start_game, act, can_new_game, can_act, submit_game, update_game.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_games, random_game, game_state, leaderboard, submission_status, qa_html · Private data: submit_game, list_my_games, qa_html · Public sink: start_game, act, can_new_game, can_act, submit_game, update_game, claim_author, qa_html · Destructive: qa_html.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: list_games, random_game, game_state, leaderboard, submission_status · Private data: submit_game, list_my_games · Public sink: start_game, act, can_new_game, can_act, submit_game, update_game"
+        "snippet": "Untrusted content: list_games, random_game, game_state, leaderboard, submission_status, qa_html · Private data: submit_game, list_my_games, qa_html · Public sink: start_game, act, can_new_game, can_act, submit_game, update_game, claim_author, qa_html · Destructive: qa_html"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"can_new_game\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:can_new_game",
+        "snippet": "before: \"Start a new game of the API game \"Foggy-Eye Can Hunt\" via POST /api/can/new. Returns the game_id, initial state, legal_actions and a seed_hash commitment.\" → after: \"Start a new game of the API game \"Foggy-Eye Can Hunt\" via POST /api/can/new. mode=free (default) is a practice game with a random server seed. mode=daily enters the daily same-seed cup: the server picks today (Asia/Taipei) seed so everyone plays the same board; group is required, name (max 24 chars)\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"can_leaderboard\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:can_leaderboard",
+        "snippet": "before: \"Get the top-20 leaderboard of finished Foggy-Eye Can Hunt games from GET /api/can/leaderboard. Read-only.\" → after: \"Get the top-20 leaderboard of finished Foggy-Eye Can Hunt games from GET /api/can/leaderboard. With mode=daily (and optional date/group) returns the daily cup board: best of each name's first 3 finished games, plus the seed_hash commitment. Read-only.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 50,
+  "score": 43,
   "scoreBreakdown": {
-    "tool-poisoning": 30,
+    "tool-poisoning": 38,
     "toxic-flow": 20
   },
   "errors": []

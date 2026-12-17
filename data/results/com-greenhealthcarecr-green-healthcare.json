@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://greenhealthcarecr.com/wp-json/ghc-ai/v1/mcp"
+  },
+  "scannedAt": "2026-12-17T11:07:22.810Z",
+  "durationMs": 1657,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_services",
+      "descriptionHash": "eab1b4ee1088f4b0276d5b088c31c6be3927567a95effa39a311c9d2a460c29d",
+      "description": "Look up Green Healthcare International services (dental implants and All-on-4, crowns, veneers, hip and knee replacement, hernia repair, cosmetic surgery, virtual consultations, senior living plans, healthcare navigation, corporate programs), published prices in USD, what is included, how the proces",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "prepare_service_request",
+      "descriptionHash": "4ba771af011048be28153b6d30d3ce80ed6c06f9aeaefc05b77da8b4b8c15f52",
+      "description": "Build a draft service or quote request for Green Healthcare from what the person told you. This does NOT send anything. It returns a draft_id and a summary. You must show the summary to the person and get their clear approval before calling submit_service_request. Ask for anything required that is m",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "submit_service_request",
+      "descriptionHash": "31d39b1eb9f63f30d2490e62c90264b600eba234a3f2030e9730945c4c5d0758",
+      "description": "Send a prepared request to the Green Healthcare coordination team. ONLY call this after the person has seen the summary from prepare_service_request and clearly said yes to sending it. Set user_confirmed=true and put the person's own approval words in user_confirmation_text. Sends their contact deta",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "check_availability",
+      "descriptionHash": "f75cb40c70bb35bbfa545c47c6c9e1faa369c45170b7b01fac78234ac7e5064f",
+      "description": "Like checking showtimes: list open times for services that can be booked online right away (free intro call with a coordinator, Healthcare 101 session, healthcare advocate hour). Then pass the chosen time to prepare_service_request to hold it. Treatments such as surgery or dental work are not booked",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "cancel_booking",
+      "descriptionHash": "f64ff61f79213a5316a33dfe63ab03002411b1b0c7de3252b559ebfb72ac4099",
+      "description": "Cancel the booking on an existing request and release the time. Only after the person confirms they want to cancel."
+    },
+    {
+      "name": "verify_contact_email",
+      "descriptionHash": "5a0dc540d4651d2977e0acbaf89709ca31dd6c8078492bb43eddab5b2db42fb1",
+      "description": "After a request is sent, a 6-digit code is emailed to the person. Ask them for it and call this to mark the request as verified.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_request_status",
+      "descriptionHash": "313d23dab0cb33d8de91910cf438708a8d1c01455f76122687a6ef641912a0e1",
+      "description": "Check an existing Green Healthcare request: current status and the full message thread, including replies from the coordinator. Needs the reference and access_key (given when the request was sent and emailed to the person). Use this when the person asks about their request or whether Green Healthcar",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "send_message_to_coordinator",
+      "descriptionHash": "c3f166d041ba1d6011829e80407bcb1f2a468d1d847ae4949a4c088e54198e16",
+      "description": "Send a message on an existing request, for example answering the coordinator's questions. Show the person the exact message first and only send after they approve (user_confirmed=true). Do not include detailed medical records; the coordinator will arrange a secure way to share them.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"prepare_service_request\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:prepare_service_request",
+        "snippet": "Build a draft service or quote request for Green Healthcare from what the person told you. This does NOT send anything. It returns a draft_id and a summary. You…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: check_availability, get_request_status · Private data: list_services, submit_service_request, verify_contact_email, send_message_to_coordinator · Public sink: prepare_service_request, submit_service_request, verify_contact_email, send_message_to_coordinator.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: check_availability, get_request_status · Private data: list_services, submit_service_request, verify_contact_email, send_message_to_coordinator · Public sink: prepare_service_request, submit_service_request, verify_contact_email, send_message_to_coordinator"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}
