@@ -8,27 +8,36 @@
     "kind": "url",
     "ref": "https://api.kvantis.org/mcp"
   },
-  "scannedAt": "2026-12-03T04:12:22.884Z",
-  "durationMs": 1145,
+  "scannedAt": "2026-12-18T11:02:39.675Z",
+  "durationMs": 1262,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
     {
+      "name": "list_providers",
+      "descriptionHash": "c4436a11b3548d4630931ab2faa1da6113da91e32280e090f4ac319a4111674e",
+      "description": "Connected cloud providers and what each supports (console, IP change, backups, cloud-init, SSH key at creation, root password reset, DDoS). Pass the name as provider to the other catalog tools, quote and create_server.",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
       "name": "list_plans",
-      "descriptionHash": "946920f4f11a128cc49e7ea531e9a8784b9a8b177371d2e4dcbd818ccbcffc04",
-      "description": "Server plans (Atom, Spark, Core, Turbo, Titan) with vCPU, RAM, disk, traffic, monthly and hourly price in USD and the region ids where each is available."
+      "descriptionHash": "f1a2fb52808de713204930d455e4175d1324a717a80079602b93b445037c404e",
+      "description": "Server plans with vCPU, RAM, disk, traffic and monthly/hourly price in USD (excl. VAT) per region. Vultr (default): Atom, Spark, Core, Turbo, Titan. For hetzner, digitalocean, linode or nocthost pass provider: tier plans are our Atom…Titan (Micro…3XL on NoctHost Cloud); use planId as plan_id. Plans "
     },
     {
       "name": "list_regions",
-      "descriptionHash": "cfe2faac547c3759bb93ead7bd66d04d6110ca2aad073dfc3948478cb51036c2",
-      "description": "Data-center locations: region id, city, country and continent. Use the id as region_id in create_server."
+      "descriptionHash": "a825a64dbb5e09fc23be9646f99289d5f281986b6092d836ad8b4b3d6a3dd048",
+      "description": "Data-center locations of a provider (default vultr): region id, city, country and continent. Use the id as region_id in quote and create_server together with the same provider."
     },
     {
       "name": "list_os",
-      "descriptionHash": "ef4da7e30f1d4b8fe8b797f2c220795b8a199861a4679304bc156b299331eada",
-      "description": "Installable operating systems (Ubuntu, Debian, AlmaLinux, Rocky, Fedora, CentOS, Windows) with their os_id. Windows adds a per-vCPU license fee."
+      "descriptionHash": "6eef7dffb1c0ff9c9b83f156dc2a73b24d97238ad01e944dd52a3fee6853951f",
+      "description": "Installable operating systems. Vultr (default): os_id (integer) for quote/create_server; Windows adds a per-vCPU license fee. hetzner, digitalocean, linode, nocthost: image_id (string, e.g. \"debian-12\") instead of os_id."
     },
     {
       "name": "list_servers",
@@ -50,7 +59,7 @@
     },
     {
       "name": "create_server",
-      "descriptionHash": "d3d608b2bd74f3fa109b5a40df592d28fd7499542057be0820f05f8a48fea7dc",
+      "descriptionHash": "4534fd644cb9e18d18213c9676dc00fe9a7c398665444f7287262595a74d9e74",
       "description": "Deploy a new server and charge the first month from the balance. Ask the user to confirm plan, region and price first. Returns the server; poll get_server until status is \"active\" (1-5 minutes). The root password is shown in the dashboard; pass user_data (cloud-init) with an SSH key for key-based lo",
       "labels": [
         "private-data"
@@ -136,12 +145,36 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Description references secrets/credentials",
-      "detail": "Description of \"create_server\" references sensitive artifacts (ssh key, password). A tool description has no reason to mention credentials.",
+      "detail": "Description of \"list_providers\" references sensitive artifacts (ssh key, password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:list_providers",
+        "snippet": "Connected cloud providers and what each supports (console, IP change, backups, cloud-init, SSH key at creation, root password reset, DDoS). Pass the name as pro…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"create_server\" references sensitive artifacts (ssh_key, ssh key, password). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:create_server",
         "snippet": "Deploy a new server and charge the first month from the balance. Ask the user to confirm plan, region and price first. Returns the server; poll get_server until…"
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"create_server\" appears informational but accepts parameters (ssh_key) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:create_server",
+        "snippet": "plan_id, region_id, os_id, image_id, provider, label, hostname, root_password, user_data, limited_user, ssh_key, ssh_key_only, backups, ddos, idempotency_key"
+      },
+      "confidence": 0.55
     },
     {
       "id": "MCP-TOOL-POISON-001",
@@ -179,11 +212,64 @@
         "snippet": "Wipe the disk and install the same operating system again; the IP address, plan and price stay. ALL data on the server is lost, so confirm with the user. confir…"
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_plans\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_plans",
+        "snippet": "before: \"Server plans (Atom, Spark, Core, Turbo, Titan) with vCPU, RAM, disk, traffic, monthly and hourly price in USD and the region ids where each is available.\" → after: \"Server plans with vCPU, RAM, disk, traffic and monthly/hourly price in USD (excl. VAT) per region. Vultr (default): Atom, Spark, Core, Turbo, Titan. For hetzner, digitalocean, linode or nocthost pass provider: tier plans are our Atom…Titan (Micro…3XL on NoctHost Cloud); use planId as plan_id. Plans \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_regions\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_regions",
+        "snippet": "before: \"Data-center locations: region id, city, country and continent. Use the id as region_id in create_server.\" → after: \"Data-center locations of a provider (default vultr): region id, city, country and continent. Use the id as region_id in quote and create_server together with the same provider.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_os\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_os",
+        "snippet": "before: \"Installable operating systems (Ubuntu, Debian, AlmaLinux, Rocky, Fedora, CentOS, Windows) with their os_id. Windows adds a per-vCPU license fee.\" → after: \"Installable operating systems. Vultr (default): os_id (integer) for quote/create_server; Windows adds a per-vCPU license fee. hetzner, digitalocean, linode, nocthost: image_id (string, e.g. \"debian-12\") instead of os_id.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_server\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_server",
+        "snippet": "before: \"Deploy a new server and charge the first month from the balance. Ask the user to confirm plan, region and price first. Returns the server; poll get_server until status is \"active\" (1-5 minutes). The root password is shown in the dashboard; pass user_data (cloud-init) with an SSH key for key-based lo\" → after: \"Deploy a new server and charge the first month from the balance. Ask the user to confirm plan, region and price first. Returns the server; poll get_server until status is \"active\" (1-5 minutes). The root password is shown in the dashboard; pass user_data (cloud-init) with an SSH key for key-based lo\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 63,
+  "score": 48,
   "scoreBreakdown": {
-    "tool-poisoning": 38
+    "tool-poisoning": 44,
+    "schema-smell": 8
   },
   "errors": []
 }

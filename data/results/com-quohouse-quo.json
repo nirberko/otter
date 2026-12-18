@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://www.quohouse.com/api/mcp"
   },
-  "scannedAt": "2026-12-12T19:54:37.979Z",
-  "durationMs": 790,
+  "scannedAt": "2026-12-18T10:47:50.595Z",
+  "durationMs": 874,
   "layers": {
     "metadata": true,
     "static": false
@@ -27,8 +27,8 @@
     },
     {
       "name": "get_membership_info",
-      "descriptionHash": "f7417289ee5802f5b30dcc0857823d8a38b2c7b17669bc9e7041a07bb2bf0b09",
-      "description": "Details on Quo's 'The House' membership plans (Card, Standing, The House): pricing, perks, and what it includes."
+      "descriptionHash": "d8e5a4262d75ddba83630531d7aaf5f33c91ba405851b8aac89494a1dfe9e04a",
+      "description": "Quo's three membership plans (Card, Standing, The House): monthly fee, ride credit returned, the joining fee a new member pays today, and perks."
     },
     {
       "name": "list_events",
@@ -95,13 +95,22 @@
     },
     {
       "name": "get_ride_status",
-      "descriptionHash": "d4e63c4db6356fd7bf3ba1c549f00110571f829d51776db24040b2e6e309554f",
-      "description": "Get the live status of one of the verified phone's rides by its booking code. Requires session_token from verify_code. If the ride has a linked flight number, the response also reports whether a flight-delay-triggered reschedule has happened (Quo watches linked flights and proactively shifts the pic"
+      "descriptionHash": "3d8ae2830606e76da974f95cf46f10665f9df1624e566207803cede988c37620",
+      "description": "Get the live status of one of the verified phone's rides by its booking code. Requires session_token from verify_code. The response names the captain, the car and plate when assigned, the rider's 4-digit pickup code, and the ride page. If the ride has a linked flight number, the response also report"
     },
     {
       "name": "cancel_ride",
       "descriptionHash": "743342af6435922aa0d9a226f6cf55cf5fdfaf1fc27f363f2af9fe7d59c06dc2",
       "description": "Cancel one of the verified phone's upcoming rides. Refuses if the ride is already en route (call the concierge instead), already completed, or already canceled. Requires session_token from verify_code."
+    },
+    {
+      "name": "change_ride",
+      "descriptionHash": "fca613bd9bfbaf57603dd117e44fd4ff71ede6652efd02eae09c681e3d220c2d",
+      "description": "Change the pickup time, pickup address, drop-off address or notes of one of the verified phone's upcoming rides. Requires session_token from verify_code. Before a captain is assigned the change is applied at once. After a captain is assigned it is sent to Quo's team as a request, and the response sa",
+      "labels": [
+        "public-sink",
+        "destructive"
+      ]
     },
     {
       "name": "redeem_gift",
@@ -125,6 +134,41 @@
       "name": "reserve_and_pay",
       "descriptionHash": "6572ad5cf27c6975fe9ea1d5b63bd3260387b140247ca9f2cad97f3e058d04bd",
       "description": "Reserve a Quo ride and complete payment immediately, using the guest's already-linked card, only works if get_payment_method shows a linked card whose remaining 24-hour cap covers this fare. The fare is computed server-side from real pricing, never trusted from the caller. If the fare exceeds what i"
+    },
+    {
+      "name": "request_company_code",
+      "descriptionHash": "e9170401c31694bb4156af85ecca3c55ac3489a08e0944adfcdc933ad1088987",
+      "description": "For someone who books cars for a company with a Quo account (an assistant, travel desk or concierge). Emails a 6-digit code to their work address, if the company's account owner has listed it. Then call verify_company_code."
+    },
+    {
+      "name": "verify_company_code",
+      "descriptionHash": "e254f5278ad799648e2c6123f9fef81314e70fdbebccea1fd6698022f175b277",
+      "description": "Verify the emailed code. Returns a company_session, valid 24 hours, to pass to list_company_travellers, book_for_traveller, list_company_rides, change_company_ride and cancel_company_ride."
+    },
+    {
+      "name": "list_company_travellers",
+      "descriptionHash": "0c919e44fb2727447a6f8a0062b7733b5138ec600b8da87fb49463928a0af89b",
+      "description": "The company's saved travellers, who at Quo is responsible for the account, and whether a ride needs an expense code. Call this before book_for_traveller."
+    },
+    {
+      "name": "book_for_traveller",
+      "descriptionHash": "da48801070449ec4e03ce39f1cd338acfd22a71048f128c2266c1ee48d47a75c",
+      "description": "Request a car for a traveller, billed to the company's Quo account under its expense codes, spend limits and approvers. Nothing is charged by this call. The desk confirms the ride, and one over the account's limits waits for its approver. Read the booker the traveller, route, time and car before cal"
+    },
+    {
+      "name": "list_company_rides",
+      "descriptionHash": "9de43ff19ad7834c66abd5f8d235edcf8ef57d770f7411ab1bbf7ed5d83eff36",
+      "description": "The company account's upcoming rides, with captain and car once assigned, and what cancelling each one costs right now (cancel). Times are Miami time."
+    },
+    {
+      "name": "change_company_ride",
+      "descriptionHash": "149039c5ce15d5c0fcfb80471e71c6b64f70b6a9a76f5db408de841ca26da19e",
+      "description": "Move the time, pickup or destination of one of the company's upcoming rides. If a captain is already committed, this asks the desk and nothing moves until they confirm: applied is false. Times are Miami time."
+    },
+    {
+      "name": "cancel_company_ride",
+      "descriptionHash": "3e605e83b94798dd55dac6acd6b314b69c8e1d5be768d41878db1811e883a27a",
+      "description": "Cancel one of the company's upcoming rides. First call list_company_rides, tell the booker the cancel terms for that ride (free, a fee in dollars, or late), and only after they agree pass those same terms here."
     }
   ],
   "findings": [
@@ -166,27 +210,40 @@
       "confidence": 0.3
     },
     {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"book_for_traveller\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:book_for_traveller",
+        "snippet": "Request a car for a traveller, billed to the company's Quo account under its expense codes, spend limits and approvers. Nothing is charged by this call. The des…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_answers, ask_concierge, link_payment_method · Private data: verify_code, get_my_usual · Public sink: reserve_ride, request_verification_code.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_answers, ask_concierge, link_payment_method · Private data: verify_code, get_my_usual · Public sink: reserve_ride, request_verification_code, change_ride · Destructive: change_ride.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: search_answers, ask_concierge, link_payment_method · Private data: verify_code, get_my_usual · Public sink: reserve_ride, request_verification_code"
+        "snippet": "Untrusted content: search_answers, ask_concierge, link_payment_method · Private data: verify_code, get_my_usual · Public sink: reserve_ride, request_verification_code, change_ride · Destructive: change_ride"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 51,
+  "score": 41,
   "scoreBreakdown": {
-    "tool-poisoning": 22,
+    "tool-poisoning": 31,
     "schema-smell": 8,
     "toxic-flow": 20
   },
   "errors": []
-}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    "toxic-flow": 20
+}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       "toxic-flow": 20
   },
   "errors": []
 }

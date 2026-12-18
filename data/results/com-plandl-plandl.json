@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://plandl.com/mcp"
   },
-  "scannedAt": "2026-12-12T19:54:22.481Z",
-  "durationMs": 529,
+  "scannedAt": "2026-12-18T10:47:34.104Z",
+  "durationMs": 520,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "get_plandl_spec",
-      "descriptionHash": "b6077bc7021ed622cd3849a2deee05580d4653d67df982764cb287e95cf54e3d",
-      "description": "The PlanDL specification, a part at a time. With no arguments, the core (about 14 KB): the syntax, every line a plan can hold with its parameters, what a simple plan needs, an example and the workflow, ending with an index of sections. Read it before writing or editing a plan. section: \"<id>\" return"
+      "descriptionHash": "8aaf00ae370ebe59f3941ecbe9afb18fee2bfca2725f5c02d85cd56613b0afb1",
+      "description": "The PlanDL specification, a part at a time. With no arguments, the core (about 15 KB): the syntax, every line of an ordinary home with its parameters, what a simple plan needs, an example and the workflow, ending with an index of sections. Read it before writing or editing a plan. The lines of the a"
     },
     {
       "name": "load_plan",
@@ -67,20 +67,34 @@
         "untrusted-content",
         "public-sink"
       ]
+    },
+    {
+      "name": "import_picture",
+      "descriptionHash": "30d5d2921b17fef8ea1ad70c30eea51c1ffc692c74406a587fdc3357bd502ed2",
+      "description": "Reads a picture of a floor plan (a scan, a photo, a listing's image, a hand drawing) and writes it as a PlanDL plan: walls, rooms, doors, windows and sizes, with furniture only roughly. For an existing plan in a picture; to design a new plan, write PlanDL yourself. Give the picture in one way: file ",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_import",
+      "descriptionHash": "3abb5a3c4db8ec2c7c0b8f9b08a5bc276719196c4417da36364b245708f4ad11",
+      "description": "The result of import_picture: the plan's PlanDL text once it is ready, or how far the import is. Waits a few seconds for it. While status is \"reading\", call it again, after a pause of 10 seconds or so if you can make one; most imports take one to two minutes. Results are kept for a day."
     }
   ],
   "findings": [
     {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: open_plan · Public sink: save_plan, open_plan · Destructive: orient_plan, render_svg.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: open_plan · Private data: import_picture · Public sink: save_plan, open_plan, import_picture · Destructive: orient_plan, render_svg.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: open_plan · Public sink: save_plan, open_plan · Destructive: orient_plan, render_svg"
+        "snippet": "Untrusted content: open_plan · Private data: import_picture · Public sink: save_plan, open_plan, import_picture · Destructive: orient_plan, render_svg"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     },
     {
@@ -88,69 +102,19 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"load_plan\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"get_plandl_spec\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:load_plan",
-        "snippet": "before: \"Reads a plan saved on plandl.com by its id or link (https://plandl.com/edit#<id>, /view#<id> or /p/<id>) and returns its PlanDL text and links. For a view link (https://plandl.com/view#<id>?<view>) it also returns the view the link carries (state: 2D or 3D, rotate, mirror, storey, toggles, roof, sun\" → after: \"Reads a plan saved on plandl.com by its id or link (https://plandl.com/edit#<id>, /view#<id> or /p/<id>) and returns its PlanDL text and links. For a view link (https://plandl.com/view#<id>?<view>) it also returns the view the link carries (state: 2D or 3D, rotate, mirror, storey, toggles, roof, sun\""
+        "source": "tool:get_plandl_spec",
+        "snippet": "before: \"The PlanDL specification, a part at a time. With no arguments, the core (about 14 KB): the syntax, every line a plan can hold with its parameters, what a simple plan needs, an example and the workflow, ending with an index of sections. Read it before writing or editing a plan. section: \"<id>\" return\" → after: \"The PlanDL specification, a part at a time. With no arguments, the core (about 15 KB): the syntax, every line of an ordinary home with its parameters, what a simple plan needs, an example and the workflow, ending with an index of sections. Read it before writing or editing a plan. The lines of the a\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"check_plan\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:check_plan",
-        "snippet": "before: \"Validates a plan as plandl check does, and stores nothing. Use it after writing or changing a plan, before save_plan, infer_plan, orient_plan, render_svg or render_3d: they refuse a plan with errors. Returns the errors and warnings, each with its line, column and code, and for a valid plan the room \" → after: \"Validates a plan as plandl check does, and stores nothing. Use it after writing or changing a plan, before save_plan, infer_plan, orient_plan or render_svg: they refuse a plan with errors. Returns the errors and warnings, each with its line, column and code, and for a valid plan the room table (size\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"orient_plan\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:orient_plan",
-        "snippet": "before: \"Rewrites the whole plan turned clockwise and/or mirrored left to right (mirror first), as plandl orient does, so the drawing's top is the wall that ends up there, and stores nothing. Use it only to turn or mirror a plan for good, for example to put the street side at the bottom. To change rooms, doo\" → after: \"Rewrites the whole plan turned clockwise and/or mirrored left to right (mirror first), as plandl orient does, so the drawing's top is the wall that ends up there, and stores nothing. Use it only to turn or mirror a plan for good, for example to put the street side at the bottom. To change rooms, doo\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"render_3d\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:render_3d",
-        "snippet": "removed: render_3d"
-      },
-      "confidence": 0.5
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool removed since last scan",
-      "detail": "Tool \"show_plan\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
-      "evidence": {
-        "source": "tool:show_plan",
-        "snippet": "removed: show_plan"
-      },
-      "confidence": 0.5
     }
   ],
-  "score": 56,
+  "score": 60,
   "scoreBreakdown": {
-    "toxic-flow": 8,
-    "tool-poisoning": 37
+    "toxic-flow": 20,
+    "tool-poisoning": 20
   },
   "errors": []
 }

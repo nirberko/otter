@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://www.saasment.com/api/mcp"
   },
-  "scannedAt": "2026-12-03T04:25:22.183Z",
-  "durationMs": 1067,
+  "scannedAt": "2026-12-18T11:15:38.204Z",
+  "durationMs": 1157,
   "layers": {
     "metadata": true,
     "static": false
@@ -41,6 +41,15 @@
       "name": "get_install_instructions",
       "descriptionHash": "8d1b158a4c2164276d6fcc2cf7ef134d15f5bbb6a15da253efe805b049ebfe35",
       "description": "Instructions to connect this MCP server and install skills for Cursor, Claude Code, Codex, VS Code / Copilot, or a generic client. Pass a slug to include a download-and-install snippet for that skill. Read-only."
+    },
+    {
+      "name": "subscribe_security_alerts",
+      "descriptionHash": "4d4848c748d8de8f7d232aaa5cb14b6b86f77609c98349db19830e0aa2cade10",
+      "description": "Register an email for occasional Saasment security alerts about new skills and security notes. Optional topics filter (mcp, pqc, ci-cd, ai-agents; omit for all). A confirmation email is required; no alerts are sent until confirmed. Idempotent: repeating the call with the same address returns the sam",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
     },
     {
       "name": "get_cve",
@@ -115,6 +124,14 @@
       ]
     },
     {
+      "name": "check_pqc_tls",
+      "descriptionHash": "158b75ce7236c6e7a0498acd2f3cb7050f449f9a95d95b5499a16923a1fc3fea",
+      "description": "Connect to port 443 of a public host only (same SSRF controls and timeouts as check_tls). Offers X25519MLKEM768 alone to see whether hybrid PQ key exchange is accepted, then offers classical X25519 to show fallback. Returns negotiated yes/no, runtime OpenSSL version, source URL, and retrievedAt. Cac",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
       "name": "scan_dependencies",
       "descriptionHash": "7649a158248a5e847127acb969908419420d565aed681963f0a33b79c98bbcac",
       "description": "Accept the text of package.json, package-lock.json, requirements.txt, poetry.lock, go.mod, Gemfile.lock, or pom.xml (limited-probe). Detect ecosystem, extract exact name+version pins (skip unpinned ranges with a note), batch-query OSV.dev /v1/querybatch, and return vulnerable packages with OSV/CVE i"
@@ -126,10 +143,49 @@
       "labels": [
         "untrusted-content"
       ]
+    },
+    {
+      "name": "exposure_preview",
+      "descriptionHash": "acbcb1c7342ef8af4a3d2c081026ad58248f131f3104b2fe461092ff758b0d09",
+      "description": "Passive public-information preview for a domain (same checks as https://www.saasment.com/ai-pen-testing/exposure-preview): Certificate Transparency subdomains + DNS resolution, possible dangling DNS, TLS and hybrid PQC TLS, security headers, cookie flags, tech fingerprint, cloud bucket mentions in H",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"exposure_preview\" references sensitive artifacts (cookie). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:exposure_preview",
+        "snippet": "Passive public-information preview for a domain (same checks as https://www.saasment.com/ai-pen-testing/exposure-preview): Certificate Transparency subdomains +…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_skills, subscribe_security_alerts, get_cwe, search_nist_publications, find_subdomains, check_pqc_tls, get_secure_baseline, exposure_preview · Private data: get_skill, get_cve, search_cves, check_kev, search_nist_publications, check_tls, exposure_preview · Public sink: subscribe_security_alerts, exposure_preview · Destructive: list_skills.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: list_skills, subscribe_security_alerts, get_cwe, search_nist_publications, find_subdomains, check_pqc_tls, get_secure_baseline, exposure_preview · Private data: get_skill, get_cve, search_cves, check_kev, search_nist_publications, check_tls, exposure_preview · Public sink: subscribe_security_alerts, exposure_preview · Destructive: list_skills"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
   "errors": []
 }

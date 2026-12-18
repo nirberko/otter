@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.terminal.tax/v1/hosted-mcp"
   },
-  "scannedAt": "2026-12-03T04:15:33.913Z",
-  "durationMs": 1001,
+  "scannedAt": "2026-12-18T11:06:45.849Z",
+  "durationMs": 1377,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,23 +17,24 @@
   "tools": [
     {
       "name": "create_filing_session",
-      "descriptionHash": "01affd5a6c02112e7d87936faf7d256a4ea0a1d010abd76c878c0292f8de90ee",
-      "description": "Starts a filing session for a US federal individual income tax return when the taxpayer asks to file. Input: none. Output: a continuationHandle that identifies this filing session in later calls, and packetRules, the packet rules as text. This call receives no tax facts and creates no return and no ",
+      "descriptionHash": "b25cdfb81b9f1f3d1fd7dc8fd41befa861ecc2611ee15531f6fe75deb0b89d2a",
+      "description": "Starts a filing session for a US federal individual income tax return when the taxpayer asks to file. Input: none required (direct-HTTPS or shell callers may optionally pass clientSurface or set their client name in User-Agent for aggregate reliability metrics). Output: a continuationHandle that ide",
       "labels": [
         "private-data"
       ]
     },
     {
       "name": "get_packet_schema",
-      "descriptionHash": "1fff8b8ad2fa44ff494ddff83ebc436ace11ad575590987417afe791fb184fc3",
-      "description": "Takes the filing session's continuationHandle. Returns the packet schema a completed return packet is checked against (the packet holds no Social Security number, ITIN or PIN: the taxpayer types those on the filing page): requestPacketSchema=true returns the schema digest (packetSchemaSha256, sent w",
+      "descriptionHash": "36bf6ed652e67d04db59ef515f0363bd5d01e1014a5190eb9aaae612cdb36cea",
+      "description": "Takes the filing session's continuationHandle. Returns the packet schema a completed return packet is checked against (only SSNs/ITINs, IP PINs, signing PINs, email verification codes, and payment cards stay page-only; on individual returns, refund direct-deposit and EFW bank routing/account numbers",
       "labels": [
-        "untrusted-content"
+        "untrusted-content",
+        "public-sink"
       ]
     },
     {
       "name": "continue_filing_session",
-      "descriptionHash": "069d470717b2f10e16d416d22408d2acfedd519d6ffaafeaf59a60f63aaad18e",
+      "descriptionHash": "3c0047e6946abeed9606aad6d36b0583d11c8070307c0383180cd78eab9afe84",
       "description": "Checks the taxpayer's completed draft packet for a federal return and, when it passes, holds it as an unsigned draft and returns the link to the filing page; otherwise returns a list of problems to correct. This call files nothing and sends nothing to the IRS: the taxpayer reviews, signs and files o",
       "labels": [
         "untrusted-content",
@@ -41,8 +42,64 @@
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"hosted-mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_packet_schema, continue_filing_session · Private data: create_filing_session, continue_filing_session · Public sink: get_packet_schema.",
+      "evidence": {
+        "source": "server:hosted-mcp",
+        "snippet": "Untrusted content: get_packet_schema, continue_filing_session · Private data: create_filing_session, continue_filing_session · Public sink: get_packet_schema"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_filing_session\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_filing_session",
+        "snippet": "before: \"Starts a filing session for a US federal individual income tax return when the taxpayer asks to file. Input: none. Output: a continuationHandle that identifies this filing session in later calls, and packetRules, the packet rules as text. This call receives no tax facts and creates no return and no \" → after: \"Starts a filing session for a US federal individual income tax return when the taxpayer asks to file. Input: none required (direct-HTTPS or shell callers may optionally pass clientSurface or set their client name in User-Agent for aggregate reliability metrics). Output: a continuationHandle that ide\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_packet_schema\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_packet_schema",
+        "snippet": "before: \"Takes the filing session's continuationHandle. Returns the packet schema a completed return packet is checked against (the packet holds no Social Security number, ITIN or PIN: the taxpayer types those on the filing page): requestPacketSchema=true returns the schema digest (packetSchemaSha256, sent w\" → after: \"Takes the filing session's continuationHandle. Returns the packet schema a completed return packet is checked against (only SSNs/ITINs, IP PINs, signing PINs, email verification codes, and payment cards stay page-only; on individual returns, refund direct-deposit and EFW bank routing/account numbers\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"continue_filing_session\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:continue_filing_session",
+        "snippet": "before: \"Checks the taxpayer's completed draft packet for a federal return and, when it passes, holds it as an unsigned draft and returns the link to the filing page; otherwise returns a list of problems to correct. This call files nothing and sends nothing to the IRS: the taxpayer reviews, signs and files o\" → after: \"Checks the taxpayer's completed draft packet for a federal return and, when it passes, holds it as an unsigned draft and returns the link to the filing page; otherwise returns a list of problems to correct. This call files nothing and sends nothing to the IRS: the taxpayer reviews, signs and files o\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 45,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 35
+  },
   "errors": []
 }

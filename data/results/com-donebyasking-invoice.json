@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://invoice.donebyasking.com/mcp"
+  },
+  "scannedAt": "2026-12-18T11:12:53.637Z",
+  "durationMs": 1120,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "create_invoice",
+      "descriptionHash": "15075138786955f732de7dcc0ed2d93a31effe2603fbe3fb0d30dc7cf2443f41",
+      "description": "Create an invoice and get a shareable link, a PDF and a ready-to-paste message for your customer. Use when someone asks \"make an invoice for...\", \"bill my customer\", \"how do I invoice a client?\" or \"send an invoice with a pay link\". Give line items (description, quantity, unit price) or a plain desc",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "create_invoice_from_quote",
+      "descriptionHash": "84079fde2a52c120cb5061f3315f34f0221d215ccb256bb014b2cfaff595185d",
+      "description": "Create an invoice from a quote saved on this account, copying the customer and line items. Use for \"invoice quote Q-0003\", \"the customer accepted, bill them\" or \"turn that quote into an invoice\". For a good/better/best quote, say which option was chosen."
+    },
+    {
+      "name": "mark_invoice_paid",
+      "descriptionHash": "1b46b44c9cdd1ab3ab3c367d4b7129d8132ab13ed7103d0b88e89fdd99bcf6bc",
+      "description": "Record that an invoice was paid (or undo it). Use for \"INV-0004 was paid\", \"mark the Smith invoice paid\" or \"that payment bounced, mark it unpaid\". The invoice page and PDF show PAID.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "list_invoices",
+      "descriptionHash": "5dba4d7f2af7d65655a687c93f6a3ba4a6252c0f7228b87e4f2839838a93a4a6",
+      "description": "List saved invoices and what is still owed. Use for \"who owes me money?\", \"show unpaid invoices\", \"what is overdue?\" or \"how much is outstanding?\". Defaults to unpaid invoices."
+    },
+    {
+      "name": "draft_invoice_message",
+      "descriptionHash": "f7364ef6844b88288e5dda75fa9b247ef10295f68df491ecb39911437312874b",
+      "description": "Write a ready-to-paste message for a saved invoice: the first send, a friendly reminder, or an overdue notice. Use for \"write a payment reminder for INV-0002\" or \"what should I say to chase this invoice?\". Nothing is sent; you copy the text.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_business_details",
+      "descriptionHash": "089e8559540888a5bfb0e929a08b606afe297b8091ca561935a5eec9590717e6",
+      "description": "Show the business name, address, phone, email, logo, default terms and tax rate saved on this account. Use for \"what are my saved details?\", \"what terms are on my quotes?\" or before changing any of them.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "set_business_details",
+      "descriptionHash": "f56285f4588b1792aad8f0b5f9a2a9f8157bb9850efa0c583a80469cf322a143",
+      "description": "Save your business name, address, phone, email, logo, default terms and tax rate once, so every quote and invoice uses them. Use when someone says \"put my logo on quotes\", \"set my payment terms\" or \"my business name is...\". Details are shared across all tools on this account.",
+      "labels": [
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"draft_invoice_message\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:draft_invoice_message",
+        "snippet": "Write a ready-to-paste message for a saved invoice: the first send, a friendly reminder, or an overdue notice. Use for \"write a payment reminder for INV-0002\" o…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_invoice, get_business_details · Private data: mark_invoice_paid · Public sink: create_invoice, draft_invoice_message, get_business_details, set_business_details.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: create_invoice, get_business_details · Private data: mark_invoice_paid · Public sink: create_invoice, draft_invoice_message, get_business_details, set_business_details"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

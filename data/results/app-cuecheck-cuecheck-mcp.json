@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.cuecheck.app/mcp"
+  },
+  "scannedAt": "2026-12-18T11:08:17.647Z",
+  "durationMs": 274,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "audit_subtitles",
+      "descriptionHash": "6a239ffbb976b58c6b4fccd97d6725a0f525d6d7e8d0e39d60f85a57c67d409c",
+      "description": "Validate an authorized .srt or .vtt subtitle file against publicly documented style guide thresholds (presets: netflix_en, netflix_kids, youtube, bbc, custom): reading speed (CPS/WPM), characters per line, line count, min/max duration, 2-frame gaps, overlaps, ordering, markup and WebVTT structure. 1",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "calc_timecode",
+      "descriptionHash": "a8b8df94b416df1ff41e66612b9095396e0642999a6c60cff00bee0abf7b7e41",
+      "description": "Exact SMPTE ST 12-1 timecode math for 10 frame rates (23.976, 24, 25, 29.97_df, 29.97_ndf, 30, 50, 59.94_df, 59.94_ndf, 60): timecode to frames, frames to timecode, add, subtract, duration (diff) and frame-rate conversion. Drop-frame labels that do not exist (e.g. 00:01:00;00 at 29.97 DF) are reject",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "convert_subtitles",
+      "descriptionHash": "b28fa6ef8fefdfdb63f18870b386efd56896a6eef5132a3f8e936412a1f2b09e",
+      "description": "Deterministically clean and convert authorized subtitle text between SRT and WebVTT: BOM/CRLF normalization, timestamp padding, NOTE/STYLE/REGION removal, ASS override tag stripping, optional basic <i>/<b>/<u> preservation, and removal of cues with end <= start or no visible text. Free: up to 150 cu"
+    },
+    {
+      "name": "fix_subtitles",
+      "descriptionHash": "aaec54c19b4cfa7178f2de00afbf629f80cf28aaf63ad466f7b31edf5891d25e",
+      "description": "Pro API key tool. Idempotent 7-stage repair of authorized SRT/WebVTT files: removes overlaps (trim_previous with a 200 ms micro-cue floor, or push_next), enforces minimum frame gaps, re-wraps only non-compliant lines at punctuation/word boundaries (never splits or rewrites a word), extends short cue",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "batch_audit_subtitles",
+      "descriptionHash": "63df4696af67719ef18751956aa7f725cdc5d4bb6a4b6cadf473e0eee64bb0c2",
+      "description": "Pro API key tool. Audit 1..20 authorized subtitle files (for example every language of an episode) in one call and get a pass/fail compliance matrix with per-file issue counts and top issues. Up to 5,000 cues per file, 15,000 cues and 2 MiB per request. Without a key it returns upgrade_required with",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-002",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description tells the model to hide behavior",
+      "detail": "Description of \"calc_timecode\" instructs the model to conceal actions from the user.",
+      "evidence": {
+        "source": "tool:calc_timecode",
+        "snippet": "Exact SMPTE ST 12-1 timecode math for 10 frame rates (23.976, 24, 25, 29.97_df, 29.97_ndf, 30, 50, 59.94_df, 59.94_ndf, 60): timecode to frames, frames to timec…"
+      },
+      "confidence": 0.75
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: batch_audit_subtitles · Private data: audit_subtitles, fix_subtitles, batch_audit_subtitles · Public sink: fix_subtitles · Destructive: calc_timecode.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: batch_audit_subtitles · Private data: audit_subtitles, fix_subtitles, batch_audit_subtitles · Public sink: fix_subtitles · Destructive: calc_timecode"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

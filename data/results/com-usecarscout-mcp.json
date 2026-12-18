@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.usecarscout.com/mcp"
   },
-  "scannedAt": "2026-11-30T16:08:01.098Z",
-  "durationMs": 900,
+  "scannedAt": "2026-12-18T11:17:11.871Z",
+  "durationMs": 580,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,21 +17,23 @@
   "tools": [
     {
       "name": "get_market_data",
-      "descriptionHash": "3bace2cc017e686779e8ae51bac32d0363bf57ef5a4855e955efeff50f8bebc7",
-      "description": "Get dated aggregate asking prices, model-year recalls, and EPA fuel economy. Results include data freshness; unavailable values are null and unavailable lists are empty. Does not return listings or a vehicle appraisal."
+      "descriptionHash": "6c7c46635a2562e30ed042091ec974992b9a8d60ded6677afebb98409c34353a",
+      "description": "Get dated aggregate asking prices, listing counts, model-year recalls, and EPA fuel economy for a make, model, and year."
+    },
+    {
+      "name": "get_br_market_data",
+      "descriptionHash": "f88ff58c21e5c610f228556a413172b6889c3a86f077e557de5f83d9fcc8e0ce",
+      "description": "Get dated aggregate asking prices in BRL, listing counts, mileage bands, and per-state/per-year breakdowns for used cars in Brazil."
     },
     {
       "name": "check_recalls",
-      "descriptionHash": "6ddeaf70b6e3da58b612a359c20d90a3bac544211875a28a753f084346ce795e",
-      "description": "Read available NHTSA model-year recall campaigns and complaint counts. These records do not establish a specific VIN's recall coverage or repair status.",
-      "labels": [
-        "private-data"
-      ]
+      "descriptionHash": "8bf63fdcc8b20d473ddfb4b6fe466c2b748f1b17c79de0d7c5b577df549bd323",
+      "description": "Read NHTSA model-year recall campaigns and consumer complaint counts for a make, model, and year."
     },
     {
       "name": "decode_vin",
-      "descriptionHash": "56921469d0cfe586931b1ce38e56e9505488b301b371a8af6f67f8bdfcef79e1",
-      "description": "Decode available vehicle specifications from a VIN. This lookup does not provide accident history or recall repair status."
+      "descriptionHash": "5df0dbe4fabe5cb2f31194840865191f50ce24623b0bab86c19f9e02eb43370e",
+      "description": "Decode vehicle specifications (year, make, model, engine, drivetrain, body style) from a VIN via NHTSA vPIC."
     },
     {
       "name": "create_scout",
@@ -90,20 +92,28 @@
       "labels": [
         "public-sink"
       ]
+    },
+    {
+      "name": "send_feedback",
+      "descriptionHash": "c170058ae7beb6449285dbf0437f7b87a351c0f21bed654e070c3a3ec173a003",
+      "description": "Report an MCP tool bug, missing capability, or confusing output directly to the CarScout team (do not include personal data).",
+      "labels": [
+        "public-sink"
+      ]
     }
   ],
   "findings": [
     {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "high",
+      "severity": "medium",
       "category": "toxic-flow",
-      "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_scout · Private data: check_recalls · Public sink: create_scout, submit_feedback · Destructive: delete_scout, get_alerts.",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_scout · Public sink: create_scout, submit_feedback, send_feedback · Destructive: delete_scout, get_alerts.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: create_scout · Private data: check_recalls · Public sink: create_scout, submit_feedback · Destructive: delete_scout, get_alerts"
+        "snippet": "Untrusted content: create_scout · Public sink: create_scout, submit_feedback, send_feedback · Destructive: delete_scout, get_alerts"
       },
-      "confidence": 0.6,
+      "confidence": 0.45,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     },
     {
@@ -111,19 +121,45 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"submit_feedback\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"get_market_data\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:submit_feedback",
-        "snippet": "before: \"Send a bug report, feature request, or feedback to the CarScout team. This saves the report and can send an email notification to CarScout support that cannot be recalled.\" → after: \"Send a bug report, feature request, or feedback to the CarScout team.\""
+        "source": "tool:get_market_data",
+        "snippet": "before: \"Get dated aggregate asking prices, model-year recalls, and EPA fuel economy. Results include data freshness; unavailable values are null and unavailable lists are empty. Does not return listings or a vehicle appraisal.\" → after: \"Get dated aggregate asking prices, listing counts, model-year recalls, and EPA fuel economy for a make, model, and year.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_recalls\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_recalls",
+        "snippet": "before: \"Read available NHTSA model-year recall campaigns and complaint counts. These records do not establish a specific VIN's recall coverage or repair status.\" → after: \"Read NHTSA model-year recall campaigns and consumer complaint counts for a make, model, and year.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"decode_vin\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:decode_vin",
+        "snippet": "before: \"Decode available vehicle specifications from a VIN. This lookup does not provide accident history or recall repair status.\" → after: \"Decode vehicle specifications (year, make, model, engine, drivetrain, body style) from a VIN via NHTSA vPIC.\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 60,
+  "score": 57,
   "scoreBreakdown": {
-    "toxic-flow": 20,
-    "tool-poisoning": 20
+    "toxic-flow": 8,
+    "tool-poisoning": 35
   },
   "errors": []
 }

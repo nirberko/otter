@@ -8,13 +8,33 @@
     "kind": "url",
     "ref": "https://mcp.socialdatax.com/wechat/mcp"
   },
-  "scannedAt": "2026-12-07T15:36:25.098Z",
-  "durationMs": 7484,
+  "scannedAt": "2026-12-18T10:42:29.348Z",
+  "durationMs": 3776,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
+    {
+      "name": "wechat_search_suggestions",
+      "descriptionHash": "216f14822a90f15d821c8b8e13825c2f20e2bf3e448fcb1703b37e175e8ddc75",
+      "description": "根据关键词获取微信搜一搜输入框的联想词（搜索推荐词），用于扩展搜索词。按推荐顺序返回，不分页，不包含文章、视频或用户搜索结果。"
+    },
+    {
+      "name": "wechat_get_user_series_by_user_id",
+      "descriptionHash": "a0e44530a534317dbd1a9c169c60af9c776e1634f5ca3d3589b65ec8eac9842a",
+      "description": "按 user_id 查询视频号账号发布的短剧列表，每项代表一部剧，支持分页。只有作者昵称或公开的视频号 ID 时，先用 wechat_search_finder_user 获取 user_id。需要分集目录时，用目标剧的 series_id 调用 wechat_get_series_detail_by_series_id；需要批量视频资源时调用 wechat_get_series_videos_by_series_id。普通视频和图文使用 wechat_get_user_posted_videos_by_user_id。"
+    },
+    {
+      "name": "wechat_get_series_detail_by_series_id",
+      "descriptionHash": "6702fedcbe5e1b165d667dbaba3023415202d9a6ea8430fab0373819b6ebc881",
+      "description": "按 series_id 查询整部视频号短剧的剧名、简介、作者和当前分集目录（无分页）。仅有剧名时，先定位发布账号，再用 wechat_get_user_series_by_user_id 获取 series_id。需要某集视频详情时，从 episodes 按 episode_number 取 object_id，调用 wechat_get_video_detail_by_object_id。需要分页遍历分集或批量获取媒体资源时，用 wechat_get_series_videos_by_series_id。"
+    },
+    {
+      "name": "wechat_get_series_videos_by_series_id",
+      "descriptionHash": "6f1831541cd702b90340bf2fdc5949187f4ee2e37ec0dac1b2a1684642a27855",
+      "description": "按 series_id 分页列出短剧分集及已确认免费分集的媒体链接，适合批量获取下载资源。只查询一集且已有 object_id 时，用 wechat_get_video_detail_by_object_id；仅查整剧信息或目录时，用 wechat_get_series_detail_by_series_id。需要全部分集时，沿 next_page_token 翻页直到为空。video.video_url 中 k 查询参数的值即视频解密 Key。保存文件时将完整链接传给 SocialDataX Skills 的 wechat download-media 命令，具体参数见该字段说明。"
+    },
     {
       "name": "wechat_get_hot_search_list",
       "descriptionHash": "f3ff16e969795987209ce0d1ef39adae441a2c39a6e8abba6eec36594e7934e4",
@@ -204,36 +224,60 @@
     },
     {
       "name": "wechat_search_finder_user",
-      "descriptionHash": "b976217985bd939db118fce3dd5e41cd6d550026150e89b522d8196e5e91b3cf",
-      "description": "按关键词或视频号 ID 查找微信视频号用户，支持 page_token 分页；返回的 user_id 可用于查询用户资料和发布作品。已有 user_id 或作品链接时直接使用用户资料工具；不搜索微信联系人或公众号。"
+      "descriptionHash": "6c570a97884df7778f32cc152c1d6a938fb264fe4739742292fcaf0ab493421e",
+      "description": "按昵称、关键词或公开的视频号 ID 查找微信视频号用户，支持翻页。用目标账号的 user_id 查询用户资料、已发布作品或剧集。已有 user_id 时可直接调用相应工具。用作品链接查询作者请用 wechat_get_user_info_by_url。不搜索微信联系人或公众号。"
     },
     {
       "name": "socialdatax_get_points_balance",
-      "descriptionHash": "a09c2c7074a6495ca02df99cc95f5fb19de1530fc4dddfb40535b8c7f05f74d7",
-      "description": "查询当前 API Key 账户的 SocialDataX 积分余额、剩余积分或点数 / remaining points balance。需要充值时请访问 https://socialdatax.com/dashboard/billing。",
-      "labels": [
-        "private-data"
-      ]
+      "descriptionHash": "e704e976e51963db6641d823c01bd59bfb9d25821bec97af16d27b5d302588e1",
+      "description": "查询当前账户的 SocialDataX 积分余额、剩余积分或点数 / remaining points balance。需要充值时请访问 https://socialdatax.com/dashboard/billing。"
     }
   ],
   "findings": [
     {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "high",
+      "severity": "medium",
       "category": "toxic-flow",
-      "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: wechat_get_user_info_by_url, wechat_get_user_posted_videos_by_url, wechat_get_video_comment_replies_by_comment_id, wechat_get_video_comments_by_object_id, wechat_get_video_comments_by_url, wechat_get_video_share_url_by_object_id, wechat_search_mp_articles, wechat_search_mp_image_posts, wechat_get_mp_account_image_posts_by_account_id, wechat_get_mp_article_detail_by_url, wechat_get_mp_article_stats_by_url, wechat_get_mp_article_comments_by_url, wechat_get_mp_article_comment_replies_by_url, wechat_get_video_detail_by_url · Private data: socialdatax_get_points_balance · Public sink: wechat_get_video_share_url_by_object_id, wechat_submit_video_speech_text_by_video_url, wechat_submit_video_speech_text_by_encrypted_object_id, wechat_get_video_speech_text_job.",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: wechat_get_user_info_by_url, wechat_get_user_posted_videos_by_url, wechat_get_video_comment_replies_by_comment_id, wechat_get_video_comments_by_object_id, wechat_get_video_comments_by_url, wechat_get_video_share_url_by_object_id, wechat_search_mp_articles, wechat_search_mp_image_posts, wechat_get_mp_account_image_posts_by_account_id, wechat_get_mp_article_detail_by_url, wechat_get_mp_article_stats_by_url, wechat_get_mp_article_comments_by_url, wechat_get_mp_article_comment_replies_by_url, wechat_get_video_detail_by_url · Public sink: wechat_get_video_share_url_by_object_id, wechat_submit_video_speech_text_by_video_url, wechat_submit_video_speech_text_by_encrypted_object_id, wechat_get_video_speech_text_job.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: wechat_get_user_info_by_url, wechat_get_user_posted_videos_by_url, wechat_get_video_comment_replies_by_comment_id, wechat_get_video_comments_by_object_id, wechat_get_video_comments_by_url, wechat_get_video_share_url_by_object_id, wechat_search_mp_articles, wechat_search_mp_image_posts, wechat_get_mp_account_image_posts_by_account_id, wechat_get_mp_article_detail_by_url, wechat_get_mp_article_stats_by_url, wechat_get_mp_article_comments_by_url, wechat_get_mp_article_comment_replies_by_url, wechat_get_video_detail_by_url · Private data: socialdatax_get_points_balance · Public sink: wechat_get_video_share_url_by_object_id, wechat_submit_video_speech_text_by_video_url, wechat_submit_video_speech_text_by_encrypted_object_id, wechat_get_video_speech_text_job"
+        "snippet": "Untrusted content: wechat_get_user_info_by_url, wechat_get_user_posted_videos_by_url, wechat_get_video_comment_replies_by_comment_id, wechat_get_video_comments_by_object_id, wechat_get_video_comments_by_url, wechat_get_video_share_url_by_object_id, wechat_search_mp_articles, wechat_search_mp_image_posts, wechat_get_mp_account_image_posts_by_account_id, wechat_get_mp_article_detail_by_url, wechat_get_mp_article_stats_by_url, wechat_get_mp_article_comments_by_url, wechat_get_mp_article_comment_replies_by_url, wechat_get_video_detail_by_url · Public sink: wechat_get_video_share_url_by_object_id, wechat_submit_video_speech_text_by_video_url, wechat_submit_video_speech_text_by_encrypted_object_id, wechat_get_video_speech_text_job"
       },
-      "confidence": 0.6,
+      "confidence": 0.45,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"wechat_search_finder_user\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:wechat_search_finder_user",
+        "snippet": "before: \"按关键词或视频号 ID 查找微信视频号用户，支持 page_token 分页；返回的 user_id 可用于查询用户资料和发布作品。已有 user_id 或作品链接时直接使用用户资料工具；不搜索微信联系人或公众号。\" → after: \"按昵称、关键词或公开的视频号 ID 查找微信视频号用户，支持翻页。用目标账号的 user_id 查询用户资料、已发布作品或剧集。已有 user_id 时可直接调用相应工具。用作品链接查询作者请用 wechat_get_user_info_by_url。不搜索微信联系人或公众号。\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"socialdatax_get_points_balance\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:socialdatax_get_points_balance",
+        "snippet": "before: \"查询当前 API Key 账户的 SocialDataX 积分余额、剩余积分或点数 / remaining points balance。需要充值时请访问 https://socialdatax.com/dashboard/billing。\" → after: \"查询当前账户的 SocialDataX 积分余额、剩余积分或点数 / remaining points balance。需要充值时请访问 https://socialdatax.com/dashboard/billing。\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 62,
   "scoreBreakdown": {
-    "toxic-flow": 20
+    "toxic-flow": 8,
+    "tool-poisoning": 30
   },
   "errors": []
 }

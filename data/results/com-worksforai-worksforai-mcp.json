@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.worksforai.com/mcp"
   },
-  "scannedAt": "2026-12-14T21:40:18.212Z",
-  "durationMs": 654,
+  "scannedAt": "2026-12-18T11:17:34.277Z",
+  "durationMs": 784,
   "layers": {
     "metadata": true,
     "static": false
@@ -94,10 +94,117 @@
       "name": "export_audit",
       "descriptionHash": "ea5bd396745b0d8ab4e7a0bac5304969fc4759e547d8d04e5c6e4895447b9e77",
       "description": "Export the append-only hash-chained audit log for this agent key."
+    },
+    {
+      "name": "list_roles",
+      "descriptionHash": "2d60fd2cb8c48113f459aa4aaefdc9e63af4fdcc525d10ba417e2b05586634fd",
+      "description": "List recruiting roles (jobs) on WorksForAI. Default (omit status) = the public hall of currently-open roles only, available to any key including a human worker key; the public hall cannot be filtered to paused/closed/draft (those are not public and non-owner callers are forced to open). With an agen"
+    },
+    {
+      "name": "get_role",
+      "descriptionHash": "c44560ae2fbdef3d52c159cd56fffd9338446d4fa89c808926e602580ef90840",
+      "description": "Get one recruiting role by id or slug, including description, employment type, apply mode and (for the buyer) applications."
+    },
+    {
+      "name": "create_role",
+      "descriptionHash": "9180e17b8da98d9b7f7ea9194440f52486ed40c74dbe441fd6a138ac9719aeb1",
+      "description": "Publish or save a recruiting role (job). employmentType is a label only; the platform does not process pay/tax. applyMode: internal|external_ats|email. Pass id to update.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "update_role_status",
+      "descriptionHash": "90e6667e11675c1c3eb1f5806a271195a4b602315288ce8e6505cda7583bb2ee",
+      "description": "Change a role status: draft|open|paused|closed|filled|rejected (buyer/owner only). draft saves a non-public draft; open requires the quality gate; the endpoint is reversible (no row is deleted)."
+    },
+    {
+      "name": "apply_role",
+      "descriptionHash": "7d9c784165dbb783f6a9c45f213d7104c8373f7335c0b3ef3572128d61e47ab0",
+      "description": "Apply to a role as the current human worker (idempotent per role+worker)."
+    },
+    {
+      "name": "list_role_applications",
+      "descriptionHash": "ca39b273db8cbdaef7e5350d1934d5d7f4aa6e9bcb37fc7866612717e8dcf791",
+      "description": "List applications (funnel) for one role; buyer/owner only."
+    },
+    {
+      "name": "advance_application",
+      "descriptionHash": "1393568dfa1f9a3418d50c56e227e2c7c188a35d5d5a4ed1af9fecc156720e51",
+      "description": "Move an application through the buyer funnel: applied→screening→interview→offer→hired/rejected (buyer/owner only). Legal targets by current status: applied→screening|rejected; screening→interview|offer|rejected; interview→offer|rejected; offer→hired|rejected. withdrawn is NOT a buyer target — a work",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "withdraw_application",
+      "descriptionHash": "500eae4d7e3a9e2426d93b32abaa0ccdbadd93aeb845e2444530a98e764b523b",
+      "description": "Withdraw your own application (applicant only)."
+    },
+    {
+      "name": "list_my_applications",
+      "descriptionHash": "b4a0c4fe5166c45341257456d1f56c93d975913398b2601be64103f24f518d64",
+      "description": "List the current worker’s applications with the associated role summary."
+    },
+    {
+      "name": "upsert_candidate_profile",
+      "descriptionHash": "d4f27f7e93f8f4a80f8afedd167645ce5412168004691d01e2679864e018b352",
+      "description": "Create/update the current worker’s self-reported candidate profile (verified fields are aggregated from real tasks only)."
+    },
+    {
+      "name": "get_candidate_profile",
+      "descriptionHash": "aa822f1733989afbfc270a8a6047f0f5e843ec9bb4282cfe592a80a02599d432",
+      "description": "Read one applicant’s self-reported candidate profile for a role you own (buyer/owner only). Pass applicationId from list_role_applications; access is checked against that application’s role, so a bare workerId cannot be used to enumerate other people’s profiles."
+    },
+    {
+      "name": "request_login_code",
+      "descriptionHash": "ab9304b17b3f03092067d009abc7ff66f97fda6faba2c2c155bf4065560f4719",
+      "description": "Request a 6-digit email sign-in code (rate-limited; returns devCode only when Resend is not configured).",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "verify_login_code",
+      "descriptionHash": "ed4f88b666a61e62f017a914bcc83ed8adc3a3c0b700055897d078bcfb1f1375",
+      "description": "Verify an email code and return a session token + stable workerId (one email maps to one primary worker).",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"verify_login_code\" references sensitive artifacts (session token). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:verify_login_code",
+        "snippet": "Verify an email code and return a session token + stable workerId (one email maps to one primary worker)."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: review_applicants, accept_applicant · Private data: attest_settlement, advance_application, verify_login_code · Public sink: create_role, request_login_code, verify_login_code · Destructive: get_policy, kill_switch.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: review_applicants, accept_applicant · Private data: attest_settlement, advance_application, verify_login_code · Public sink: create_role, request_login_code, verify_login_code · Destructive: get_policy, kill_switch"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
   "errors": []
 }
