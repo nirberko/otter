@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://eutdgemlrpvnxfkkpvlu.supabase.co/functions/v1/cred-mcp"
   },
-  "scannedAt": "2026-12-14T21:14:46.700Z",
-  "durationMs": 627,
+  "scannedAt": "2026-12-19T10:21:13.872Z",
+  "durationMs": 494,
   "layers": {
     "metadata": true,
     "static": false
@@ -100,6 +100,15 @@
       ]
     },
     {
+      "name": "erase_user",
+      "descriptionHash": "6b2b7813adab88d4c254a8942f1a40e3124d68239ee27833d451beb0293c13f7",
+      "description": "Erase an end user's personal data when their account is deleted (privacy / COPPA / GDPR). Matches every wallet in this project with the user_email (any case) or user_id (external id). Pass credit_type_id when several apps share the project: only that app's records go, and the identity and saved card",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
       "name": "bulk_create_users",
       "descriptionHash": "293a338cef36d90ca1673d6d7119e082944c8c4742f7fd8715ee9382778c0b1d",
       "description": "Create or update up to 1000 users in one call (one CRD for the batch). Returns counts of created/updated and per-row errors; a bad row does not fail the batch. A row's own signup_url/signup_host overrides the request-level signup_url. Costs 1 CRD (platform credit) per call, charged even when the cal"
@@ -108,6 +117,11 @@
       "name": "get_signup_analytics",
       "descriptionHash": "7dbb184e8d116274265be8b26cbd9bac49adfae425ef3815d269d4824270b295",
       "description": "Signup attribution breakdown per signup_host (which of your apps users came from): users, purchases and revenue per host over the last `days` (default 30; 0 = all time). Costs 1 CRD (platform credit) per call, charged even when the call is then rejected (a 429 RATE_LIMITED costs nothing). Error resu"
+    },
+    {
+      "name": "list_signup_hosts",
+      "descriptionHash": "d154dcd3ffe1edffb1391022f9ce596f7cf04e26dac66f9903189ce8dfee37da",
+      "description": "The distinct signup hosts (which of your apps users came from) seen in this project. Use one as get_users' signup_host filter. Costs 1 CRD (platform credit) per call, charged even when the call is then rejected (a 429 RATE_LIMITED costs nothing). Error results include request_id; quote it to support"
     },
     {
       "name": "suspend_user",
@@ -170,6 +184,11 @@
       "labels": [
         "private-data"
       ]
+    },
+    {
+      "name": "get_checkout_status",
+      "descriptionHash": "8d6628648b2455757d9754898c8f62b78d318aebdd9b2579ea89f99a03662aa9",
+      "description": "Confirm server-side whether a hosted checkout was paid, by the purchase_id or session_id that create_checkout_session returned. status: paid (credited), open (still payable), expired, failed (Stripe refused; a late payment can still turn it paid) or refunded; with user_id, amount, price_paid, curren"
     },
     {
       "name": "list_subscriptions",
@@ -377,6 +396,22 @@
       "labels": [
         "private-data"
       ]
+    },
+    {
+      "name": "create_payment_address",
+      "descriptionHash": "99e0e96e61f208870d3a03ac88ac550f2dd1c00b7898e00bc85778531e37b800",
+      "description": "Get a new ETH or BTC address for one payment, from a payment wallet the operator added under Dashboard → Payment Wallets. The same reference always returns the same address, so a retry is safe. Cred holds no private key and does not watch the address: check the chain, then issue_credits. 403 PAYMENT",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "list_payment_addresses",
+      "descriptionHash": "498d99709e079bae0f09c26db75db4aa93e8bd602e2c38921c76a887af55ae48",
+      "description": "List the payment addresses handed out, newest first: wallet, network, reference, address, derivation path. Costs 1 CRD (platform credit) per call, charged even when the call is then rejected (a 429 RATE_LIMITED costs nothing). Error results include request_id; quote it to support.",
+      "labels": [
+        "private-data"
+      ]
     }
   ],
   "findings": [
@@ -441,22 +476,46 @@
       "confidence": 0.65
     },
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"create_payment_address\" references sensitive artifacts (private key). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:create_payment_address",
+        "snippet": "Get a new ETH or BTC address for one payment, from a payment wallet the operator added under Dashboard → Payment Wallets. The same reference always returns the …"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"create_payment_address\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:create_payment_address",
+        "snippet": "Get a new ETH or BTC address for one payment, from a payment wallet the operator added under Dashboard → Payment Wallets. The same reference always returns the …"
+      },
+      "confidence": 0.3
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"cred-mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_balance, get_transactions, refund_credits, get_users, request_wallet_challenge · Private data: deduct_credits, update_user, delete_user, get_signup_bonus_settings, create_checkout_session, x402_supported, buy_credits_x402, list_x402_receipts, set_user_wallet, get_user_wallet, request_wallet_challenge, verify_wallet_signature, list_deposits · Public sink: get_balance, issue_credits, deduct_credits, get_transactions, create_user, get_users, update_user, cancel_subscription, update_subscription_quantity, create_subscription_portal_link, verify_wallet_signature · Destructive: update_user, delete_user, update_signup_bonus_settings, delete_pricing_tier, delete_saved_payment_method, delete_auto_topup, execute_swap, get_referral_settings.",
+      "detail": "Server \"cred-mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_balance, get_transactions, refund_credits, get_users, request_wallet_challenge · Private data: deduct_credits, update_user, delete_user, erase_user, get_signup_bonus_settings, create_checkout_session, x402_supported, buy_credits_x402, list_x402_receipts, set_user_wallet, get_user_wallet, request_wallet_challenge, verify_wallet_signature, list_deposits, create_payment_address, list_payment_addresses · Public sink: get_balance, issue_credits, deduct_credits, get_transactions, create_user, get_users, update_user, erase_user, cancel_subscription, update_subscription_quantity, create_subscription_portal_link, verify_wallet_signature · Destructive: update_user, delete_user, update_signup_bonus_settings, delete_pricing_tier, delete_saved_payment_method, delete_auto_topup, execute_swap, get_referral_settings.",
       "evidence": {
         "source": "server:cred-mcp",
-        "snippet": "Untrusted content: get_balance, get_transactions, refund_credits, get_users, request_wallet_challenge · Private data: deduct_credits, update_user, delete_user, get_signup_bonus_settings, create_checkout_session, x402_supported, buy_credits_x402, list_x402_receipts, set_user_wallet, get_user_wallet, request_wallet_challenge, verify_wallet_signature, list_deposits · Public sink: get_balance, issue_credits, deduct_credits, get_transactions, create_user, get_users, update_user, cancel_subscription, update_subscription_quantity, create_subscription_portal_link, verify_wallet_signature · Destructive: update_user, delete_user, update_signup_bonus_settings, delete_pricing_tier, delete_saved_payment_method, delete_auto_topup, execute_swap, get_referral_settings"
+        "snippet": "Untrusted content: get_balance, get_transactions, refund_credits, get_users, request_wallet_challenge · Private data: deduct_credits, update_user, delete_user, erase_user, get_signup_bonus_settings, create_checkout_session, x402_supported, buy_credits_x402, list_x402_receipts, set_user_wallet, get_user_wallet, request_wallet_challenge, verify_wallet_signature, list_deposits, create_payment_address, list_payment_addresses · Public sink: get_balance, issue_credits, deduct_credits, get_transactions, create_user, get_users, update_user, erase_user, cancel_subscription, update_subscription_quantity, create_subscription_portal_link, verify_wallet_signature · Destructive: update_user, delete_user, update_signup_bonus_settings, delete_pricing_tier, delete_saved_payment_method, delete_auto_topup, execute_swap, get_referral_settings"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 41,
+  "score": 40,
   "scoreBreakdown": {
-    "tool-poisoning": 39,
+    "tool-poisoning": 40,
     "toxic-flow": 20
   },
   "errors": []

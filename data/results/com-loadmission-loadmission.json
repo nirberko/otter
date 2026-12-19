@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://loadmission.com/mcp"
+  },
+  "scannedAt": "2026-12-19T10:14:50.546Z",
+  "durationMs": 1907,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_account_status",
+      "descriptionHash": "804dc810d542f07636c704dc1516fe4b7602705ef1a4e3217308bbfc88f1b86f",
+      "description": "Use before creating an approved LoadMission invitation or when asked which account is connected or what limits apply. Pass the returned mode as destination on creation. For account mission queries call list_missions directly, even in Guest mode, to start connection if needed. A null balance is unkno",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "create_mission",
+      "descriptionHash": "d89f8f06f381ede1f54f7b730434358e60576edabec15948c6ac658616804810",
+      "description": "Create a LoadMission link for an AI-guided conversation. Ask another person for a decision, prototype feedback, requirements or steps to reproduce a bug. The recipient confirms what to return. If that input is missing and the user has not requested a link, offer one first. Call only with explicit ap",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_missions",
+      "descriptionHash": "daa0ddb1b30ef15031681c2306e9f78b05527e9f1aff0233436e747caf57078a",
+      "description": "Call this for requests about the user’s LoadMission missions, even if not connected yet. If prompted, connect LoadMission, allow access and retry the same query. Use view attention for pending requests, delivered for confirmed results, active for open invitations or archive for expired and withdrawn"
+    },
+    {
+      "name": "list_models",
+      "descriptionHash": "7e438d36004b9623adc80cdf53bda45a29e359d941dfca298875f981cd8cbdf7",
+      "description": "Use when choosing the AI level that will guide a LoadMission recipient. Show only the returned levels, default to Standard and pass the selected inferenceMode to create_mission. Keep provider IDs internal. Use get_account_status for identity and limits."
+    },
+    {
+      "name": "get_mission_result",
+      "descriptionHash": "26f510686705f4a09abac7c19880146e52b33545d9daaa913bb419ec1320b4fe",
+      "description": "Use when a sender asks what someone decided, what feedback arrived or whether a specific LoadMission is complete. Read the connected account’s mission by code. Returns status, usage and the recipient’s confirmed delivery with selected file references. A null result means no delivery yet. Flag partia",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "list_mission_requests",
+      "descriptionHash": "5414464bc76b04606069d014506f9832e8e7a2ecfc2b654a2909f32535a6adb2",
+      "description": "Use when a LoadMission recipient may be waiting for an answer or more capacity. Read submitted clarification and extension requests for one mission in the connected account, including after expiry or completion. Check status and request ID before responding. Excludes drafts and private conversation.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "respond_to_request",
+      "descriptionHash": "feca2d46413069fcee6bed22061777989ee93f31424e76523273c3ece1905196",
+      "description": "Send an answer to a LoadMission recipient or approve or decline a requested extension. This changes a real mission. Only act on the sender’s explicit authorization for this exact reply or limit change. For drafts, stay in chat. Match a pending request from list_mission_requests. Approve turns with a",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"get_mission_result\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:get_mission_result",
+        "snippet": "code"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"list_mission_requests\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:list_mission_requests",
+        "snippet": "Use when a LoadMission recipient may be waiting for an answer or more capacity. Read submitted clarification and extension requests for one mission in the conne…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"list_mission_requests\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:list_mission_requests",
+        "snippet": "code"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"respond_to_request\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:respond_to_request",
+        "snippet": "Send an answer to a LoadMission recipient or approve or decline a requested extension. This changes a real mission. Only act on the sender’s explicit authorizat…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_account_status, create_mission, get_mission_result · Private data: create_mission, get_mission_result, list_mission_requests, respond_to_request · Public sink: create_mission, respond_to_request.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_account_status, create_mission, get_mission_result · Private data: create_mission, get_mission_result, list_mission_requests, respond_to_request · Public sink: create_mission, respond_to_request"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 38,
+  "scoreBreakdown": {
+    "schema-smell": 12,
+    "tool-poisoning": 30,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

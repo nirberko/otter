@@ -5,18 +5,139 @@
     "rules": "402995650b68"
   },
   "target": {
-    "kind": "npm",
-    "ref": "@paystage/mcp",
-    "resolvedVersion": "0.8.19"
+    "kind": "url",
+    "ref": "https://api.paystage.xyz/mcp"
   },
-  "scannedAt": "2026-12-11T21:26:00.873Z",
-  "durationMs": 636,
+  "scannedAt": "2026-12-19T10:36:38.808Z",
+  "durationMs": 1328,
   "layers": {
-    "metadata": false,
-    "static": true
+    "metadata": true,
+    "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "tools": [
+    {
+      "name": "evaluate_mcp_payment",
+      "descriptionHash": "b80e5d56dd772c6bea9eb132edb0519e74cda3dcc6c617bc3f4e576c31971853",
+      "description": "verify the recipient. Call this BEFORE signing any x402 payment. Verdict is pay | review | do_not_pay, each with stable reason codes (e.g. 'amount 1.00 USDC exceeds max_amount 0.05 USDC'). Fail-closed by design: do not invent authority — when policy, identity, cost or evidence is missing the answer ",
+      "labels": [
+        "untrusted-content",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "list_outstanding_auths",
+      "descriptionHash": "83cd1720814090268b1ec2d715cfa4b249801917ec76a3c846dcdb300b8fb92e",
+      "description": "spending limits. Call this when auditing what an agent could still spend without a new signature — ERC-20 allowances, Permit2 and EIP-3009 authorisations. Returns each authorisation with spender, amount and expiry. Read-only and needs only a public RPC; no key, no funds moved. Use it after an incide"
+    },
+    {
+      "name": "evaluate_outstanding_auths",
+      "descriptionHash": "28fa43abf774227abc5c2c8f025fd8431f47b77204215cf43e3840e872d4134e",
+      "description": "spending limits. Call this when an agent already holds authorisations and you need to know which are dangerous. Verdict is pay | review | do_not_pay per authorisation, with reason codes naming the rule that fired (unlimited allowance, expiry already passed, spender not on the allow-list). Returns pe",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "evaluate_hip3_trade",
+      "descriptionHash": "2731940ed0f32bc3fe72b13dc543504de73498e900c0339fe9e49e27dc2d5534",
+      "description": "transaction scope. Call this BEFORE an agent places a HIP-3 / trade.xyz order. Verdict is allow | review | do_not_trade, with the rule that fired (notional above cap, market not allowed, leverage too high). Returns the decision and a one-line reason. Local policy only: this is not financial advice, ",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "evaluate_velocity",
+      "descriptionHash": "c84f3a5caf126bfd5fc3c92631aa55a6896853a82bd9ba1b952723f2bb2facd4",
+      "description": "transparent risk assessments. Call this when an agent is about to make its Nth payment and you need to know whether the rate itself is the risk. Verdict is pay | review | do_not_pay over a rolling window (per-hour and per-day spend, count of payees). Returns the decision plus which window was breach",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "verify_receipt",
+      "descriptionHash": "617c5d3ed5eddd0b91eeb714124045fd3a925554066fa5338b7144c04c7f9970",
+      "description": "verify the recipient. Call this when you have a receipt and want to know whether it is genuine, without trusting the server that issued it. Returns VALID with the verdict it attests to, INVALID if the payload was altered, or UNVERIFIABLE when the key cannot be fetched — and UNVERIFIABLE is a refusal",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "decode_payment_required",
+      "descriptionHash": "668e8ab867de395a521f511718bf7450ab0ac1b1d4f312266bf834adf707b3ec",
+      "description": "verify the recipient. Call this first when a 402 response arrives and you cannot read the payment-required header. Returns the decoded x402 v2 challenge: scheme, network, asset, atomic amount, payee, resource and timeout. Pure decoding: no network call, no signature, no verdict — use evaluate_mcp_pa"
+    },
+    {
+      "name": "validate_policy",
+      "descriptionHash": "4781f448df4dbf21cdb40ae32d69eec22ee37591a3e65ef9b9ec2b4d286ad780",
+      "description": "spending limits. Call this before wiring a policy into anything: a policy that fails validation makes every evaluation refuse, which looks like a product bug and is not one. Returns valid: true, or the exact field and message that is wrong. No payment needed, no network call, no key. Use it in CI on",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "request_testnet_funds",
+      "descriptionHash": "84e2c0301e57e2aa559ba5e31d169dd9ee8722e9cd69e3fe39fdba8f4184a9d4",
+      "description": "test funds. Call this when you need Base Sepolia USDC to exercise the paid path end to end — one drip of 0.5 USDC per address per 24 hours, and the refusal tells you when it resets rather than just failing. Reads a public faucet: no key needed, no account, and it can only ever send testnet USDC. Use",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "evaluate_batch",
+      "descriptionHash": "7e451af445a39240a6f48bbfda72052ac3d924365b5c2c07a3d7df885f986012",
+      "description": "transaction scope. Call this when an agent might pay several times in one turn and you want one policy decision covering all of them. Verdict is pay | review | do_not_pay per item, in input order, with reason codes — so the agent can stop at the first refusal rather than discovering it after three p",
+      "labels": [
+        "untrusted-content"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"evaluate_velocity\" appears informational but accepts parameters (history) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:evaluate_velocity",
+        "snippet": "history, proposed, policy, policy_path, now_ms"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"verify_receipt\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:verify_receipt",
+        "snippet": "verify the recipient. Call this when you have a receipt and want to know whether it is genuine, without trusting the server that issued it. Returns VALID with t…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: evaluate_mcp_payment, evaluate_outstanding_auths, evaluate_hip3_trade, evaluate_velocity, verify_receipt, evaluate_batch · Private data: verify_receipt, validate_policy · Public sink: evaluate_mcp_payment, evaluate_outstanding_auths, request_testnet_funds · Destructive: evaluate_mcp_payment.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: evaluate_mcp_payment, evaluate_outstanding_auths, evaluate_hip3_trade, evaluate_velocity, verify_receipt, evaluate_batch · Private data: verify_receipt, validate_policy · Public sink: evaluate_mcp_payment, evaluate_outstanding_auths, request_testnet_funds · Destructive: evaluate_mcp_payment"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 52,
+  "scoreBreakdown": {
+    "schema-smell": 8,
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
   "errors": []
 }

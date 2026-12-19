@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://payerlenz.com/wp-json/mcp/payerlenz-public"
+  },
+  "scannedAt": "2026-12-19T10:16:12.946Z",
+  "durationMs": 1595,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "payerlenz-query-payer-benchmark",
+      "descriptionHash": "3d706930254b517906a991d4d12c45e965462708b59892ab057811ce0deb100a",
+      "description": "Returns expected reimbursement range (p25/p50/p75/p90) for a specific (payer_group × state × level_of_care) tuple from PayerLenz's 500,000+ adjudicated claims pool. Honors the 11-claim publication floor — returns \"insufficient_data\" when the cell has fewer than 11 matched claims."
+    },
+    {
+      "name": "payerlenz-get-denial-rate",
+      "descriptionHash": "a470449c2fd15bbd0e22e1442534808eba05948e6e8d82eb5a25e74f8da24ae0",
+      "description": "Returns the denial rate (percentage of submitted claims denied on first pass) for a (payer_group × state × level_of_care) tuple from the adjudicated claims pool. Honors the 11-claim publication floor."
+    },
+    {
+      "name": "payerlenz-get-reimbursement-spread",
+      "descriptionHash": "bde8e1639f1c7d23785cb372df0aee727193c2a7783a536764a99c8cc51062ef",
+      "description": "Returns the full reimbursement distribution (p25/p50/p75/p90 in USD) for a (payer_group × state × level_of_care) tuple from the adjudicated claims pool. Lower-overhead version of query-payer-benchmark for agents doing downstream math."
+    },
+    {
+      "name": "payerlenz-search-payer-groups",
+      "descriptionHash": "30856e6eaa39fe583f868e2a82e6c354a0b02146de1f9d208bd7e5c4d4ab7606",
+      "description": "Search payer groups in PayerLenz's pool by name, parent payer, or alias. Returns matching groups with their IDs, display names, parent payers, and alias lists."
+    },
+    {
+      "name": "payerlenz-get-coverage-depth",
+      "descriptionHash": "4f6e7243f9ec9175c577424f9c2a8d321f2696ccea860f798067138b81365951",
+      "description": "Returns which (state × level_of_care) combinations have published benchmarks for a given payer group. Useful to understand where a payer has meaningful reimbursement data before requesting a specific cell."
+    },
+    {
+      "name": "payerlenz-get-pricing-guidance",
+      "descriptionHash": "3a2d79015f0d6d6a15f32ecaf21b2515ceb6fcc09a8a5b0352965dc86ba2fc2f",
+      "description": "Returns PayerLenz product plan pricing (Free, Essentials $399/mo, Professional $665/mo) with inclusion criteria for each tier."
+    },
+    {
+      "name": "payerlenz-start-demo-request",
+      "descriptionHash": "a0dbe3fe2a1c81a4eb807aa737d4353267ea19fb95a6bc9f75b1bd91eae2e996",
+      "description": "First call of the two-step verified-email demo-request flow. Agent submits the operator's contact details and facility profile. PayerLenz emails a 6-digit code to the operator's email address and returns a short-lived token to the agent. The agent must then prompt the operator for the code and call ",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "payerlenz-complete-demo-request",
+      "descriptionHash": "b4fc7257f1a04a7710ebd2c56eecbe64bb81a77cb978c14a2449aa938db069d7",
+      "description": "Second call of the verified-email demo-request flow. Agent submits the token from start-demo-request and the 6-digit code the operator read from their email. On success, PayerLenz creates a demo-request record in the CRM and notifies the product team.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"payerlenz-complete-demo-request\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:payerlenz-complete-demo-request",
+        "snippet": "token, code"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"payerlenz-public\" exposes tools that together enable an exfiltration flow. Untrusted content: payerlenz-complete-demo-request · Private data: payerlenz-start-demo-request, payerlenz-complete-demo-request · Public sink: payerlenz-start-demo-request, payerlenz-complete-demo-request.",
+      "evidence": {
+        "source": "server:payerlenz-public",
+        "snippet": "Untrusted content: payerlenz-complete-demo-request · Private data: payerlenz-start-demo-request, payerlenz-complete-demo-request · Public sink: payerlenz-start-demo-request, payerlenz-complete-demo-request"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 72,
+  "scoreBreakdown": {
+    "schema-smell": 8,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

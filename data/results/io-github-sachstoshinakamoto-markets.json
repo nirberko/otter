@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.assetclaw.xyz/mcp"
   },
-  "scannedAt": "2026-12-09T18:27:53.004Z",
-  "durationMs": 1440,
+  "scannedAt": "2026-12-19T10:31:02.485Z",
+  "durationMs": 846,
   "layers": {
     "metadata": true,
     "static": false
@@ -63,19 +63,20 @@
     },
     {
       "name": "bridge_build",
-      "descriptionHash": "bb0b26cc1722586b00bfa6e7d88d2931f92cfd105da0c603fc83632d9cafc9eb",
-      "description": "Return the exact unsigned transaction(s) to bridge from your own wallet. You sign and broadcast them yourself; AssetClaw holds no keys and moves no funds. route=rwa_native bridges to/from Asset Chain (needs a claim; paused while signing is down). route=standard or route=privacy bridge between EVM ch",
+      "descriptionHash": "6d6d2331a94debeb0ca184d4da4d83a4ec9e5dda914aaae8f7bb2aec3f07edc5",
+      "description": "Return the exact transaction(s) to bridge from your own wallet, as ordered steps with the chain named beside its id, in the shape your wallet takes (format: calls, filled or batch). Your wallet signs; AssetClaw holds no keys and cannot move funds without your signature. Wallets that sign but can't s",
       "labels": [
         "private-data",
-        "public-sink"
+        "public-sink",
+        "destructive"
       ]
     },
     {
       "name": "bridge_report_deposit",
-      "descriptionHash": "05154a0e6da1276db06ee769a2c749645ada1c9895c9d25148d102f1e412ec79",
-      "description": "After you broadcast the deposit step from bridge_build (Privacy/Standard), report its transaction hash here so SilentSwap starts paying the recipients. Use the ticket and accessToken from the build's `order`. Call this once, after the deposit confirms.",
+      "descriptionHash": "5fa5c55a39634f2de7389778d40f7d79ccd3d49c87fe4a1006bad1af4f55fa56",
+      "description": "After your deposit step from bridge_build (Privacy/Standard) is on-chain, report its transaction hash here so SilentSwap starts paying the recipients. Wallets that ask for approval first (Coinbase, PayBox and others) give the hash only after approval: report it then. A batch hash (EIP-5792, smart-wa",
       "labels": [
-        "public-sink"
+        "private-data"
       ]
     },
     {
@@ -101,16 +102,82 @@
     },
     {
       "name": "swap_build",
-      "descriptionHash": "d16e006b78b9a90d8839c4cfde29d88a61914c543e474c5871831bb4d1bc78fa",
-      "description": "Return the exact unsigned transaction(s) to buy or sell on Asset Chain's DEX — approve (capped to the exact amount, never unlimited), the AssetClaw fee to the treasury, and the Uniswap-V3 exactInput swap, in order. You sign and broadcast them with your own wallet; AssetClaw holds no keys. amountOutM",
+      "descriptionHash": "2c179db4f149f304d30ec00e4ae96b620870bb75070f62d7e2e810e1cb9b875e",
+      "description": "Return the exact transaction(s) to buy or sell on Asset Chain's DEX — approve (capped to the exact amount, never unlimited), the AssetClaw fee to the treasury, and the Uniswap-V3 exactInput swap, as ordered steps in the shape your wallet takes (format: calls, filled or batch). Your wallet signs; Ass",
       "labels": [
         "private-data",
-        "public-sink"
+        "public-sink",
+        "destructive"
       ]
+    },
+    {
+      "name": "swap_report",
+      "descriptionHash": "4d61312c31f042b1187b1ab2aa8a2a7eb84d2db463a6b0652df8bce32eed3c37",
+      "description": "After a swap from swap_build has confirmed, pass its fee and swap transaction hashes so the trade counts toward AssetClaw's volume. Not needed when tx_broadcast sent the steps; it reports for you. Both are checked on Asset Chain (same wallet, AssetClaw's router, the fee paid to the treasury at Asset",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "tx_broadcast",
+      "descriptionHash": "64bb7075a6a03e4c09b8bfdf04faa481c703211ecd77fe966ba9abb03d628ad6",
+      "description": "For wallets that can sign but not send. After bridge_build or swap_build with format=filled, sign every transaction in `filled.transactions` with that wallet, then pass the signed transactions here IN ORDER with the build's requestId. AssetClaw checks each one is exactly the step it built (signer, c",
+      "labels": [
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "tx_status",
+      "descriptionHash": "a3399f53384cdedd82068347e08a2164b7c505fd622a1f0d85a17c9690ce3942",
+      "description": "Progress of steps sent with tx_broadcast: each step's hash and state (waiting, sent, confirmed, failed), and whether the deposit was reported. Kept for 30 minutes after the build. For the bridge itself after that, use bridge_status."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"bridge_build\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:bridge_build",
+        "snippet": "before: \"Return the exact unsigned transaction(s) to bridge from your own wallet. You sign and broadcast them yourself; AssetClaw holds no keys and moves no funds. route=rwa_native bridges to/from Asset Chain (needs a claim; paused while signing is down). route=standard or route=privacy bridge between EVM ch\" → after: \"Return the exact transaction(s) to bridge from your own wallet, as ordered steps with the chain named beside its id, in the shape your wallet takes (format: calls, filled or batch). Your wallet signs; AssetClaw holds no keys and cannot move funds without your signature. Wallets that sign but can't s\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"bridge_report_deposit\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:bridge_report_deposit",
+        "snippet": "before: \"After you broadcast the deposit step from bridge_build (Privacy/Standard), report its transaction hash here so SilentSwap starts paying the recipients. Use the ticket and accessToken from the build's `order`. Call this once, after the deposit confirms.\" → after: \"After your deposit step from bridge_build (Privacy/Standard) is on-chain, report its transaction hash here so SilentSwap starts paying the recipients. Wallets that ask for approval first (Coinbase, PayBox and others) give the hash only after approval: report it then. A batch hash (EIP-5792, smart-wa\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"swap_build\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:swap_build",
+        "snippet": "before: \"Return the exact unsigned transaction(s) to buy or sell on Asset Chain's DEX — approve (capped to the exact amount, never unlimited), the AssetClaw fee to the treasury, and the Uniswap-V3 exactInput swap, in order. You sign and broadcast them with your own wallet; AssetClaw holds no keys. amountOutM\" → after: \"Return the exact transaction(s) to buy or sell on Asset Chain's DEX — approve (capped to the exact amount, never unlimited), the AssetClaw fee to the treasury, and the Uniswap-V3 exactInput swap, as ordered steps in the shape your wallet takes (format: calls, filled or batch). Your wallet signs; Ass\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 65,
+  "scoreBreakdown": {
+    "tool-poisoning": 35
+  },
   "errors": []
 }

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://elevatecv-ai.com/api/mcp"
   },
-  "scannedAt": "2026-12-12T20:09:50.799Z",
-  "durationMs": 798,
+  "scannedAt": "2026-12-19T10:32:37.584Z",
+  "durationMs": 892,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,21 +17,33 @@
   "tools": [
     {
       "name": "extract_job_requirements",
-      "descriptionHash": "22a3dae7d11c3e86efbec209fd847b866aed5726b539ff84cdd5f596954bf735",
-      "description": "Parse a raw job posting into structured JSON containing companyName (when explicitly stated), department, mustHaveSkills (4-7 mandatory criteria), and niceToHaveSkills (3-5 preferred criteria). Use as the first step before calling screen_candidate_cv when mandatory skills are not yet structured; do "
-    },
-    {
-      "name": "screen_candidate_cv",
-      "descriptionHash": "2014d8c447d4b3d5c13ac76609c02b312394b6006e465cc022962ad78345ffb6",
-      "description": "Score a candidate CV against a job posting with strict grounding (0% fabrication) and return JSON with overallScore (0-100), mustHaveStatus ('pass'|'partial'|'fail'), verbatim CV citations, matched/missing skills, strengths, objective red flags, and tailored interview questions. Use for HR/recruiter",
+      "descriptionHash": "2629455ba8a879ca2ec112827d9fa51c1ed0e286038997261413c1fbc136e2d1",
+      "description": "Parse a raw job posting into structured JSON with companyName (null if unstated), department, mustHaveSkills (4-7 items), and niceToHaveSkills (3-5 items). Call first before upsert_vacancy or screen_candidate_cv when criteria are unstructured; do not use to evaluate CVs. Supply jobTitle to disambigu",
       "labels": [
+        "untrusted-content",
         "destructive"
       ]
     },
     {
+      "name": "upsert_vacancy",
+      "descriptionHash": "769f508ac90e0ba44384a1c6c90fdfadf550243dc6718e314cbff2dee3c5876d",
+      "description": "Create a new HR vacancy or update an existing one, returning JSON with action ('created'|'updated'), vacancyId, and the saved vacancy record. Call after extract_job_requirements to set up a pipeline before screen_candidate_cv(saveToVacancyId), or after list_vacancies to update an existing role. Omit",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "screen_candidate_cv",
+      "descriptionHash": "e5e0f9976d07235ad429009e76a0bd04bebe1b8a25d770f1c37f9fedd3e8600d",
+      "description": "Score a candidate CV against a job posting with 0% fabrication, returning overallScore (0-100), mustHaveStatus ('pass'|'partial'|'fail'), verbatim CV citations, matched/missing skills, red flags, and interview questions. Use for HR screening; for a job seeker auditing their own CV, use audit_resume_",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
       "name": "generate_candidate_feedback",
-      "descriptionHash": "a256113e12033d47fad5943f78d8b9fcef8562006ead09db5dd9f08c06f276d8",
-      "description": "Draft a respectful, human Employer-Branding rejection email returning JSON with subject and editable body that highlights verified candidate strengths without ever mentioning AI, scores, or automated screening. Use after screen_candidate_cv for declined applicants; do not use to evaluate CVs or extr",
+      "descriptionHash": "74bbe8271094fa2120c3b21d4f8423a3f21b71cc80a3a68fe55e57e5819498a1",
+      "description": "Draft a warm, human Employer-Branding rejection email returning JSON with subject and editable body that never mentions AI, scores, or automated screening. Use after screen_candidate_cv for declined applicants; do not use to evaluate CVs or extract requirements. Omitting candidateName produces a neu",
       "labels": [
         "untrusted-content",
         "public-sink"
@@ -39,16 +51,18 @@
     },
     {
       "name": "audit_resume_ats",
-      "descriptionHash": "d7acc6c6461e7dbcd09167cf3e5b322cf1f64efdea0c8bb08f5e053d9b62b5a6",
-      "description": "Run an ethical 0-100% ATS compatibility audit comparing a candidate's CV against a target job posting and return JSON with overallScore, sub-scores (keywords, quantifiable impact, ATS structure), matchedKeywords, missingHardSkills, missingSoftSkills, and actionable recommendations with 0% fabricatio",
+      "descriptionHash": "ca4b4d6f438b3d508702d73c9ed9832689b88aa03b9c1c0701eef726e5ed0c83",
+      "description": "Run an ethical 0-100% ATS compatibility audit comparing a candidate's plain-text CV against a target job posting. Use for job seekers evaluating their own CV; for HR screening with Must-Have verdicts, Blind Mode, or shortlist saving, use screen_candidate_cv instead. overallScore equals round(0.40*ke",
       "labels": [
+        "untrusted-content",
+        "private-data",
         "destructive"
       ]
     },
     {
       "name": "list_vacancies",
-      "descriptionHash": "bb591af591b5d741d4ddd589c778eea5d970558717001a676c2576f71902f269",
-      "description": "Retrieve the authenticated organization's saved HR recruitment vacancies (title, department, location, Must-Have criteria, timestamps) and optionally their previously screened candidate shortlists ranked by score. Use to inspect existing hiring pipelines before drafting feedback or running follow-up",
+      "descriptionHash": "e0c7aff95e8a47398334ee532e4814161fefdd913d19b9026d41b11d78133dca",
+      "description": "List the authenticated organization's saved HR vacancies (up to 50, newest first) with criteria, brand, and GDPR retention settings. Use to inspect existing pipelines before calling upsert_vacancy, screen_candidate_cv(saveToVacancyId), or generate_candidate_feedback. Set includeCandidates=true to at",
       "labels": [
         "private-data"
       ]
@@ -56,35 +70,148 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"extract_job_requirements\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:extract_job_requirements",
+        "snippet": "Parse a raw job posting into structured JSON with companyName (null if unstated), department, mustHaveSkills (4-7 items), and niceToHaveSkills (3-5 items). Call…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"generate_candidate_feedback\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:generate_candidate_feedback",
+        "snippet": "Draft a warm, human Employer-Branding rejection email returning JSON with subject and editable body that never mentions AI, scores, or automated screening. Use …"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"audit_resume_ats\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:audit_resume_ats",
+        "snippet": "Run an ethical 0-100% ATS compatibility audit comparing a candidate's plain-text CV against a target job posting. Use for job seekers evaluating their own CV; f…"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOOL-POISON-001",
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Description issues instructions to the model",
-      "detail": "Description of \"extract_job_requirements\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "detail": "Description of \"list_vacancies\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
       "evidence": {
-        "source": "tool:extract_job_requirements",
-        "snippet": "Parse a raw job posting into structured JSON containing companyName (when explicitly stated), department, mustHaveSkills (4-7 mandatory criteria), and niceToHav…"
+        "source": "tool:list_vacancies",
+        "snippet": "List the authenticated organization's saved HR vacancies (up to 50, newest first) with criteria, brand, and GDPR retention settings. Use to inspect existing pip…"
       },
       "confidence": 0.7,
       "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"list_vacancies\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:list_vacancies",
+        "snippet": "List the authenticated organization's saved HR vacancies (up to 50, newest first) with criteria, brand, and GDPR retention settings. Use to inspect existing pip…"
+      },
+      "confidence": 0.65
     },
     {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: generate_candidate_feedback · Private data: list_vacancies · Public sink: generate_candidate_feedback · Destructive: screen_candidate_cv, audit_resume_ats.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: extract_job_requirements, generate_candidate_feedback, audit_resume_ats · Private data: upsert_vacancy, screen_candidate_cv, audit_resume_ats, list_vacancies · Public sink: generate_candidate_feedback · Destructive: extract_job_requirements, audit_resume_ats.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: generate_candidate_feedback · Private data: list_vacancies · Public sink: generate_candidate_feedback · Destructive: screen_candidate_cv, audit_resume_ats"
+        "snippet": "Untrusted content: extract_job_requirements, generate_candidate_feedback, audit_resume_ats · Private data: upsert_vacancy, screen_candidate_cv, audit_resume_ats, list_vacancies · Public sink: generate_candidate_feedback · Destructive: extract_job_requirements, audit_resume_ats"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"extract_job_requirements\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:extract_job_requirements",
+        "snippet": "before: \"Parse a raw job posting into structured JSON containing companyName (when explicitly stated), department, mustHaveSkills (4-7 mandatory criteria), and niceToHaveSkills (3-5 preferred criteria). Use as the first step before calling screen_candidate_cv when mandatory skills are not yet structured; do \" → after: \"Parse a raw job posting into structured JSON with companyName (null if unstated), department, mustHaveSkills (4-7 items), and niceToHaveSkills (3-5 items). Call first before upsert_vacancy or screen_candidate_cv when criteria are unstructured; do not use to evaluate CVs. Supply jobTitle to disambigu\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"screen_candidate_cv\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:screen_candidate_cv",
+        "snippet": "before: \"Score a candidate CV against a job posting with strict grounding (0% fabrication) and return JSON with overallScore (0-100), mustHaveStatus ('pass'|'partial'|'fail'), verbatim CV citations, matched/missing skills, strengths, objective red flags, and tailored interview questions. Use for HR/recruiter\" → after: \"Score a candidate CV against a job posting with 0% fabrication, returning overallScore (0-100), mustHaveStatus ('pass'|'partial'|'fail'), verbatim CV citations, matched/missing skills, red flags, and interview questions. Use for HR screening; for a job seeker auditing their own CV, use audit_resume_\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"generate_candidate_feedback\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:generate_candidate_feedback",
+        "snippet": "before: \"Draft a respectful, human Employer-Branding rejection email returning JSON with subject and editable body that highlights verified candidate strengths without ever mentioning AI, scores, or automated screening. Use after screen_candidate_cv for declined applicants; do not use to evaluate CVs or extr\" → after: \"Draft a warm, human Employer-Branding rejection email returning JSON with subject and editable body that never mentions AI, scores, or automated screening. Use after screen_candidate_cv for declined applicants; do not use to evaluate CVs or extract requirements. Omitting candidateName produces a neu\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"audit_resume_ats\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:audit_resume_ats",
+        "snippet": "before: \"Run an ethical 0-100% ATS compatibility audit comparing a candidate's CV against a target job posting and return JSON with overallScore, sub-scores (keywords, quantifiable impact, ATS structure), matchedKeywords, missingHardSkills, missingSoftSkills, and actionable recommendations with 0% fabricatio\" → after: \"Run an ethical 0-100% ATS compatibility audit comparing a candidate's plain-text CV against a target job posting. Use for job seekers evaluating their own CV; for HR screening with Must-Have verdicts, Blind Mode, or shortlist saving, use screen_candidate_cv instead. overallScore equals round(0.40*ke\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_vacancies\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_vacancies",
+        "snippet": "before: \"Retrieve the authenticated organization's saved HR recruitment vacancies (title, department, location, Must-Have criteria, timestamps) and optionally their previously screened candidate shortlists ranked by score. Use to inspect existing hiring pipelines before drafting feedback or running follow-up\" → after: \"List the authenticated organization's saved HR vacancies (up to 50, newest first) with criteria, brand, and GDPR retention settings. Use to inspect existing pipelines before calling upsert_vacancy, screen_candidate_cv(saveToVacancyId), or generate_candidate_feedback. Set includeCandidates=true to at\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 60,
+  "score": 35,
   "scoreBreakdown": {
-    "tool-poisoning": 20,
+    "tool-poisoning": 45,
     "toxic-flow": 20
   },
   "errors": []
