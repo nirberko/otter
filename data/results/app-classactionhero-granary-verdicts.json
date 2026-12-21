@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.classactionhero.app/mcp"
+  },
+  "scannedAt": "2026-12-21T11:59:09.815Z",
+  "durationMs": 253,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_settlements",
+      "descriptionHash": "ba2c104994c717bb14979d7ca0ce373f92a636a1785a74cd8fa034ea4d691741",
+      "description": "Search open U.S. class action settlements currently tracked by Class Action Hero by keyword (matches name, eligibility text, and administrator). Returns matching settlements with deadlines, funds, and official claim links. Example: {\"query\": \"data breach\", \"limit\": 5}."
+    },
+    {
+      "name": "get_settlement",
+      "descriptionHash": "454b2ac5cd3cda1e39024e63ecb13dcbfb69aa21ac13443bb0bd8f74a3ec16f4",
+      "description": "Get one settlement by its Class Action Hero slug (the id used in classactionhero.app/s/<slug>/ URLs). Searches open settlements first, then the closed archive (closed results include payment stage when known). Example: {\"slug\": \"equifax-data-breach\"} (use a slug returned by search_settlements).",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "list_closing_soon",
+      "descriptionHash": "94c0f1437c068b5a87689ef1654097a664ea34b3576d7a184f248ca47c044e8d",
+      "description": "List open settlements whose claim deadline falls within the next N days (Pacific time), soonest first. Only settlements with a dated deadline are included. Example: {\"days\": 14, \"limit\": 20}."
+    },
+    {
+      "name": "list_closed_settlements",
+      "descriptionHash": "275eb02c11c95e2bf0889d09f3261952b79fe549a9d87923690f4ffaaacdc6c1",
+      "description": "List closed settlements from the Class Action Hero archive, optionally filtered by keyword. Each result includes the payment stage from Payment Watch when the case is tracked there. A payment stage of 'unknown' or a missing payment date means no distribution has been announced that we have found — i"
+    },
+    {
+      "name": "get_payout_status",
+      "descriptionHash": "78eebdd072c36e5a45ab2bfa83376baae078aae0db268383a45d6989f46cc371",
+      "description": "Get the payment status of one closed settlement by slug, from Payment Watch: current stage, announced payment date if any, and when it was last checked. 'No payment date announced yet' means exactly that — no distribution date has been published that we have found. Example: {\"slug\": \"equifax-data-br"
+    },
+    {
+      "name": "check_breach",
+      "descriptionHash": "7f1065b0f1f993cb9c96d8779c6fbf3245169aa40147ff315d8b6527183e2cb3",
+      "description": "Find open data-breach class action settlements for a company or organization (for example, a company that sent the user a breach notification letter). Returns the matching open breach settlements with claim deadlines and official claim links. A count of 0 means Class Action Hero has not verified an ",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "verify_settlement_site",
+      "descriptionHash": "47916476007e9ac82333cfb647d1babf33c571966c68b4c65d3f21ff6278a11f",
+      "description": "Check whether a settlement or claim website is legitimate: give a settlement name and/or a claim-site URL and this checks it against the Class Action Hero open and closed datasets (same matching as GET /v1/verify). Returns found: true with the settlement's official claim URL when the name or site ma",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "get_claim_kit",
+      "descriptionHash": "d4dd40a17fa9d36a3536c19e538227a4d618b2d703abe7bc689f29893b5155e0",
+      "description": "Everything needed to file one settlement claim in one call: deadline and days left (Pacific), who qualifies, what proof is required (including the verbatim proof wording when captured), the official claim URL, administrator contact, court and case number when known, and a short filing checklist. Rea",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "check_eligibility",
+      "descriptionHash": "6cd0c5694d43f85b6750f15172f2409341a769dc8e4ef5636ce7cc8be371435f",
+      "description": "Match a person to open settlements by signals: U.S. state(s) of residence, topic categories (e.g. 'data breach', 'privacy', 'tcpa', 'wage', 'consumer', 'financial'), and free keywords (companies, products, employers). At least one signal is required. No account or key is required: keyless calls retu",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"check_eligibility\" references sensitive artifacts (authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:check_eligibility",
+        "snippet": "Match a person to open settlements by signals: U.S. state(s) of residence, topic categories (e.g. 'data breach', 'privacy', 'tcpa', 'wage', 'consumer', 'financi…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_settlement, check_breach, verify_settlement_site, get_claim_kit, check_eligibility · Private data: get_claim_kit, check_eligibility · Public sink: check_eligibility.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_settlement, check_breach, verify_settlement_site, get_claim_kit, check_eligibility · Private data: get_claim_kit, check_eligibility · Public sink: check_eligibility"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

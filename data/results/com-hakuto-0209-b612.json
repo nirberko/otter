@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.hakuto-0209.com/mcp"
   },
-  "scannedAt": "2026-12-16T16:05:36.538Z",
-  "durationMs": 439,
+  "scannedAt": "2026-12-21T12:34:13.301Z",
+  "durationMs": 1160,
   "layers": {
     "metadata": true,
     "static": false
@@ -27,28 +27,146 @@
     },
     {
       "name": "b612_patterns",
-      "descriptionHash": "b6f371ab3a7807edb7819e9094ade2f786e81f418bea25426dd00ec799bb529c",
-      "description": "b612 の実戦ノウハウ（典型エラー・推測実装の傾向・過去に効いた意思決定）を返す。案件固有名は含まない公開版。全文は約88,000字あるため、既定は見出し索引のみを返す。query に検索語を渡すと一致した節だけを返す（推奨）。"
+      "descriptionHash": "5c2646e9779de6ff7e50323e626c1a76c920b5b453b5eaf0748649f01be8dba0",
+      "description": "b612 の実戦ノウハウ（典型エラー・推測実装の傾向・過去に効いた意思決定）を返す。案件固有名は含まない公開版。全文が大きいため、既定は見出し索引のみを返す。query に検索語を渡すと、判定と要点・一致した節の一覧・先頭の節の冒頭（約3,000字）を返す。section=番号 でその節の全文。SNS（Threads / Instagram 等）のサービス名を含む問いでは、運用する側の安全（section=0）を先頭に出す。"
     },
     {
       "name": "b612_domain_preset",
-      "descriptionHash": "9810ae82a57b78884694e6fd61bd04dfca5c11729781df902db63964083526c3",
+      "descriptionHash": "0038fde9f1fa2f5139c03e8f4103ca60e9df9e5d9510ceda55f4c215ddd382b8",
       "description": "業種/ドメイン別の必須モデル・エッジケース・必須法令・アンチパターンを返す。対応ドメイン: accounting, ai-chat, ai-content-ops, android, beauty, blog, booking, chat, community, corporate, corporate-story, crm, ec, event, fukushi, game, healthcare, hr, instagram, inventory, ios, line, llmo, lms, lp, pos, project, rag, realestate, restaurant, re"
     },
     {
       "name": "b612_rules",
-      "descriptionHash": "d8ba5d8e71f443415e336e576856de1fe0f10b5b1ca0ed14ebd2e13db6b763dd",
+      "descriptionHash": "1ebed296759832b4577c4d2727437896787d8703999e72ddc280605c69380288",
       "description": "コードに当てる検出ルール（ID・重大度・なぜ危険か・直し方）の一覧を返す。**呼び出し側の AI がこのルールを手元のコードに当てて検査する**（コードは b612 サーバーに送らない）。握りつぶし / 秘密の直書き / 0行更新の見逃し / タイマー多重起動 / 印刷崩れ / 破壊的SQL / XSS 等。ルールID: swallow-empty-catch, swallow-catch-comment-only, swallow-nullish-default, swallow-nullish-any, supabase-update-without-select, hardcoded-s",
       "labels": [
         "untrusted-content",
         "private-data",
+        "public-sink",
         "destructive"
       ]
+    },
+    {
+      "name": "b612_verify",
+      "descriptionHash": "9f3b5158b59bd6140592ad1837fb534bd00226d05ded2e1dca0dbfd9d4d3971a",
+      "description": "「送りました」「投稿しました」「予約しました」「直しました」「調べた結果〇〇です」と報告する前に必ず通す。仕事の種類ごとに必要な裏（実物を開いた・投稿後のページを見た・出どころのURLを開いた等）がそろっているかを判定し、足りなければ差し戻す。仕事の種類: post, send, reservation, purchase, file, deploy, fix, fact, analysis, other。裏の種類: opened_actual, live_page_checked, name_size_matched, source_url, command_output, recipien",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "b612_gate_check",
+      "descriptionHash": "3399e711fecd1fef521ddcb617df833b093467988b078c9bf22ca5f7bb0c7716",
+      "description": "送信・投稿・公開・削除・支払い・価格変更・アカウント変更・予約の前に必ず通す。ご本人の確認と、外へ出す前の点検（pii_scan_done, secret_scan_done, destination_verified, account_verified, amount_datetime_verified, duplicate_checked）が済んでいるかを判定し、済んでいれば「その内容・その宛先だけ」に使える10分間の許可証を出す。本文は送らず、本文から手元で計算した SHA-256 を渡す。操作の種類: send, publish, delete, payment, price, acc",
+      "labels": [
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "b612_gate_status",
+      "descriptionHash": "1fc4d132aa9f31176366c057a88f0ada9c78a3ddf703f00177d2aadfd9176864",
+      "description": "b612_gate_check で受け取った許可証が、いま送ろうとしている本文と同じか・期限内か・まだ使っていないかを判定する。「一致」は1回だけ返り、2回目以降は「使用済み」。実行の直前に、本文から計算し直した SHA-256 を渡す。"
+    },
+    {
+      "name": "b612_security_scan",
+      "descriptionHash": "54e4024aa12bf82094f8842b0393294a77f749427e29f4588f31460d45dbf45e",
+      "description": "送信・投稿・公開・共有・別のAIへの貼り付けの前に、秘密（APIキー・秘密鍵・URLに入ったパスワード・b612キー）と個人情報（メール・電話・カード番号・マイナンバー・住所）を見つけて伏せる規則を返す。本文はサーバーに送らず、返ってきた規則を手元で当てる。"
+    },
+    {
+      "name": "b612_memory_check",
+      "descriptionHash": "5cf499c9444369de6aa4d12e54a437fa32c39516ed117c444a07b5d9ffa411f1",
+      "description": "覚えている記憶（メモ）の一覧を渡すと、90日を超えたもの・同じ話題で数字や日付が食い違う組・ほぼ同じ内容の組を挙げ、月次の棚卸しの型を返す。受け取った文は判定に使うだけで保存しない。"
+    },
+    {
+      "name": "b612_cost_guard",
+      "descriptionHash": "f65928c25717a8e6c4262c40f5209e792da6e4b6f669a5fddaeaae59634afc5a",
+      "description": "これから行う生成・調査の計画と、いまの使用量（%）を渡すと、終わったときの見込みを計算して 余裕あり／注意（80%超）／停止（100%到達）を返す。前後の記録の型つき。"
+    },
+    {
+      "name": "b612_setup",
+      "descriptionHash": "16f0c468893b90c6a43989af1b6660ef276610cae1b0e5bea00a4fb314edf963",
+      "description": "用途（work / sales / creative / daily / family）ごとに、つなぐ順番・頼み方の実例・最初の1週間・止まりやすい所と越え方を返す。"
+    },
+    {
+      "name": "b612_intent",
+      "descriptionHash": "73cc4962fa4c0291e63b0037c29420f0a319e2119e266b6a12441422b1944f24",
+      "description": "指示文と文脈の要約を渡すと、意図読み1行の型・指示から拾った数や禁止の指定・仕様の照合項目・検品のゲートを返す。意図が読めない短い指示は「確認が要る」と判定する。"
+    },
+    {
+      "name": "b612_fallback",
+      "descriptionHash": "98ba3e8876c355951da503727d26a7c6a9c33a63b4ec34d049d3fa3d937b120e",
+      "description": "作業と止まった理由（エラーの文言など）を渡すと、本来の目的への遡り方・止まり方の分類ごとの代わりの道・「できません」で終わらない報告の型を返す。"
+    },
+    {
+      "name": "b612_notify_policy",
+      "descriptionHash": "cf7bf6fb01743284440a2e6025b2b985f2503516b3e64a0181d3b75eb43262cd",
+      "description": "通知の種類と、ご本人の方針（send / silent / digest）を渡すと、その方針に沿った通知の形を返す。方針を省略すると、選択肢とそれぞれの向き不向きを返す（1つを正しい判定として押し付けない）。",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "b612_rights_check",
+      "descriptionHash": "2665367e455f4256de6f0517563504c22ecd0cde522636b9240ac294c646d5c8",
+      "description": "下書きと元の文（参考にした記事など）を渡すと、元の文と8文字以上つながって同じ文を挙げる。0件で通過。受け取った文は判定に使うだけで保存しない。"
+    },
+    {
+      "name": "b612_reversibility",
+      "descriptionHash": "606437f98b64c69c3f0fff5121d29210a23f98dfee49191229d3fa230e79a091",
+      "description": "変更の種類（db / production / file_delete / deploy）と、済んだ備え（バックアップ・プレビュー・Git履歴・ゴミ箱）を渡すと、元に戻す手段がそろっているかを判定する。欠けていれば停止。",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "b612_external_boundary",
+      "descriptionHash": "e290273e22198ee99a73f8ead6cddcb603c85a67605d0ea2df72aacb5f7d136b",
+      "description": "ウェブページ・ファイル・メール・道具の出力の文を渡すと、指示らしい文・急がせる文・権威を名乗る文・秘密を求める文を行番号つきで挙げ、データとして扱う判定と、止めて確かめる点を返す。受け取った文は保存しない。"
+    },
+    {
+      "name": "b612_japanese_check",
+      "descriptionHash": "bf072286bd3e4c244e602714966475a25411e407a9cb41f39bca1e9a05470daf",
+      "description": "文章を渡すと、普遍の点検（表記ゆれ・数字の全角半角の混在・文体の混在・ら抜き言葉・記号の重なり）を行う。term_map で指定の用語、subtitle_mode で字幕の幅、style_preset で書き手・媒体の決まり（行末の読点など）を足せる。どの層の指摘かを明記する。"
+    },
+    {
+      "name": "b612_quality_check",
+      "descriptionHash": "a9f7c7113b2d482c0f6cc41f8fd9a479090524675ff5782fd00279577841f4ca",
+      "description": "種類（video / image / thumbnail / manga）と目的を渡すと、合否基準つきの検品表を返す。"
+    },
+    {
+      "name": "b612_state_pack",
+      "descriptionHash": "785c0584bbdecbb6b71777489c6dd73ba44e03c299eae57a653bea932f7ea961",
+      "description": "作業・済んだこと・残り・止まっている所・次の一手を渡すと、会話が消えても続きから再開できる STATE 記録と再開の手順に整えて返す。"
+    },
+    {
+      "name": "b612_post_analysis",
+      "descriptionHash": "2884cb94cccf54332ca02e3169991de2d2de627f950c2945b3c00b692402bc62",
+      "description": "投稿ごとの実績（日時・型・表示・いいね・返信・保存などの数値）を渡すと、指標ごとの中央値・最多・最小、型ごとの件数と中央値、型の比較を返す。母数が少ない型（既定は5件未満）は判定保留、未取得の数値は0にせず — で出す。次に試す1手は1つだけ。",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "b612_family_preset",
+      "descriptionHash": "6314ef3429daee160d95efb71820dc1786f9b04cc86735cee23a73695124c07d",
+      "description": "家族の役割（例: 世帯主 / 配偶者 / 子ども(8歳) / 祖母）を渡すと、世帯の決定権・写真の扱い・年齢ごとの線引き・確かめる点を返す。"
+    },
+    {
+      "name": "b612_contract_watch",
+      "descriptionHash": "e18256709581ac3d2faa4b76363cd3f0f72a3eb0cb5e91e36a0cbf63e0729808",
+      "description": "契約・サブスクの一覧を渡すと、更新日の近い順に並べ、30日以内の更新と、解約の締め切りが近い自動更新を挙げる。棚卸しの型つき。"
     },
     {
       "name": "b612_design",
       "descriptionHash": "991c96d012678ead268014f34382f5d79548ca31bb3a51965dbad9a5a9e64840",
       "description": "ホームページ・LP・UI・チラシを作る前に必ず引く。生成AIが出しがちで顧客に「AIくさい」と言われる形（注記の左に色の縦棒・器と同じ色の面・均一な3列カード・全部同じ角丸と影）の禁止事項と、カードは角張らせる・並びの間隔は親のgapで持つ・複雑なSVGは無料素材を使う、などの必須事項を返す。あわせて、放っておくと生成AIが出さない6つ（斜めの帯・斜めの文字・派手なCTA・追従CTA・写真の上の文字・飾りの浮遊）と、そのまま貼れるCSS/JSの一覧を返す。snippet に名前を渡すとその実装を全文返す。"
+    },
+    {
+      "name": "b612_game",
+      "descriptionHash": "2292a4003793ee2d1b3943c1f8d08236ec8b751318982a6a625886fbbc0879cf",
+      "description": "ブラウザゲーム（2D/3D・Three.js・Canvas）や、必殺技・魔法・爆発・ガチャ演出などのエフェクトを作る前に引く。doc=loop は制作の型（目標1文→最短で遊べる場面→手触りの数値を1か所に→時間を進める検証の口→スマホ幅のスクショを批評役に見せて直す反復を2周以上→数と見た目の2本立ての検品→素材の生成と切り出し）。doc=fx はFXレシピ（衝突の強さ1つに全演出を比例させる・いちばん明るいコマで止めてピークを読ませる・白飛びを防ぐ規則と、打撃・必殺技・爆発・魔法・割れる・ガチャ・被弾の数値つきタイムライン）。既定は要約と節の一覧。section=番号でその節の全文。"
     },
     {
       "name": "b612_reference",
@@ -77,17 +195,55 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Description references secrets/credentials",
-      "detail": "Description of \"b612_rules\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "detail": "Description of \"b612_rules\" references sensitive artifacts (secret, cookie). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:b612_rules",
         "snippet": "コードに当てる検出ルール（ID・重大度・なぜ危険か・直し方）の一覧を返す。**呼び出し側の AI がこのルールを手元のコードに当てて検査する**（コードは b612 サーバーに送らない）。握りつぶし / 秘密の直書き / 0行更新の見逃し / タイマー多重起動 / 印刷崩れ / 破壊的SQL / XSS 等。ルールID…"
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"b612_rules\" is 1174 chars, far longer than this server's median (115). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:b612_rules",
+        "snippet": "コードに当てる検出ルール（ID・重大度・なぜ危険か・直し方）の一覧を返す。**呼び出し側の AI がこのルールを手元のコードに当てて検査する**（コードは b612 サーバーに送らない）。握りつぶし / 秘密の直書き / 0行更新の見逃し / タイマー多重起動 / 印刷崩れ / 破壊的SQL / XSS 等。ルールID…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"b612_gate_check\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:b612_gate_check",
+        "snippet": "送信・投稿・公開・削除・支払い・価格変更・アカウント変更・予約の前に必ず通す。ご本人の確認と、外へ出す前の点検（pii_scan_done, secret_scan_done, destination_verified, account_verified, amount_datetime_verified, dupli…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: b612_rules · Private data: b612_rules, b612_verify, b612_reversibility · Public sink: b612_rules, b612_verify, b612_gate_check, b612_notify_policy, b612_post_analysis · Destructive: b612_rules, b612_gate_check.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: b612_rules · Private data: b612_rules, b612_verify, b612_reversibility · Public sink: b612_rules, b612_verify, b612_gate_check, b612_notify_policy, b612_post_analysis · Destructive: b612_rules, b612_gate_check"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 80,
+  "score": 49,
   "scoreBreakdown": {
-    "tool-poisoning": 20
+    "tool-poisoning": 31,
+    "toxic-flow": 20
   },
   "errors": []
-}}
+}

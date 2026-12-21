@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://visionxixlabs.com/api/v1/mcp"
+  },
+  "scannedAt": "2026-12-21T12:08:32.453Z",
+  "durationMs": 1033,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "axiom_check_policy",
+      "descriptionHash": "dafe06c1241740b61f1115809753fe2358759179f932ecf8c945975c5d282eea",
+      "description": "Ask V19 whether an action is allowed, needs human approval, or is denied. Stores nothing. Call this before any consequential action."
+    },
+    {
+      "name": "axiom_request_approval",
+      "descriptionHash": "ae9fd56bc03aa1d708f3727e9a4d9943a8c223bf5b4a91274d650d534e9c7a96",
+      "description": "Request approval for one exact action. Low-risk actions are allowed at once; others wait for a workspace admin. Do not proceed until axiom_get_approval returns mayProceed=true."
+    },
+    {
+      "name": "axiom_get_approval",
+      "descriptionHash": "1af1defd6ef3e4f491cc9f1b5be5b26a993fb5c2539181cb12f6cb931f710509",
+      "description": "Get the status of an approval request. Proceed only when mayProceed is true."
+    },
+    {
+      "name": "axiom_record_outcome",
+      "descriptionHash": "c4dc1e6c3fad29bef0ed189680b3d896e7fafbe956bef1f7dc5170537b1e0819",
+      "description": "After acting on an allowed or approved request, report what happened so V19 keeps an audit record.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "axiom_get_credentials",
+      "descriptionHash": "c40c566bcdea71a35e80c1352b04ecf4461660e3bedbe32fb852ea3a4538c5a8",
+      "description": "After a person approves a deploy, infra_change, data_migration or run_command in a named environment, get one short-lived OpenID Connect token for that environment instead of using a stored cloud key. Exchange it with your cloud (for AWS: AssumeRoleWithWebIdentity on the role the workspace set up fo",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "v19_whoami",
+      "descriptionHash": "5b73bffb5c940165ee38ad01bb9897917f6c02a59fe03102aba7987cb0948c04",
+      "description": "Which V19 workspace and scopes this key has. Call first to see what you may read."
+    },
+    {
+      "name": "v19_watch_status",
+      "descriptionHash": "329887da258f9e84c3461a08ea07b6e0e2da96dd8ab0caff8a677fa40437b8fb",
+      "description": "V19 Watch: each service's release verdict, checks, status pages, open incidents and heartbeats. Needs scope watch:read."
+    },
+    {
+      "name": "v19_list_changes",
+      "descriptionHash": "567b9ada39f501ec23955ea82da8fba0fb55c0f8d0a6fd17a78ddbf4d6b457a6",
+      "description": "Governed changes (secrets, flags, settings, outside tools) and whether each is approved. Needs scope change:submit.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "v19_change_tickets",
+      "descriptionHash": "6db042a9242d8e59a953a020a41c538a98393fd2c121946f754ac6103b6085a6",
+      "description": "V19 change tickets: one by key (V19-12), those for an environment, or a search. Needs scope change:tickets.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "v19_deploy_slots",
+      "descriptionHash": "a02fd2a1a9528dbf2d9e177ab137ddc83aa3494c6952beaffdc7606b3bb1b187",
+      "description": "Deploy calendar: whether a deploy may go now, slots ahead and clear times. Needs scope deploy:slots."
+    },
+    {
+      "name": "v19_flags",
+      "descriptionHash": "b9e710a1c489426f19d6fcfd87ff22c9e05174687cb6c4e2c2fa2493ceed430a",
+      "description": "V19 Flags and what each serves per environment. Needs scope flags:read."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"v19_list_changes\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:v19_list_changes",
+        "snippet": "Governed changes (secrets, flags, settings, outside tools) and whether each is approved. Needs scope change:submit."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"v19_change_tickets\" appears informational but accepts parameters (environment) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:v19_change_tickets",
+        "snippet": "key, environment, q"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: v19_change_tickets · Private data: axiom_record_outcome, axiom_get_credentials, v19_list_changes · Public sink: v19_list_changes.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: v19_change_tickets · Private data: axiom_record_outcome, axiom_get_credentials, v19_list_changes · Public sink: v19_list_changes"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 52,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "schema-smell": 8,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

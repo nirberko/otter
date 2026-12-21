@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.youth4work.com/public/mcp"
   },
-  "scannedAt": "2026-12-03T04:02:48.880Z",
-  "durationMs": 280,
+  "scannedAt": "2026-12-21T12:09:46.182Z",
+  "durationMs": 725,
   "layers": {
     "metadata": true,
     "static": false
@@ -73,8 +73,8 @@
     },
     {
       "name": "search_colleges",
-      "descriptionHash": "d722c97b854f5a7d76d6ef1af7497d32bfca0d342e68879f6fd5692d13388e1d",
-      "description": "Indian colleges and universities on Youth4work University. Give at least one of: name (part of the college name), course (e.g. \"B.Tech\", \"MBA\", \"B.Com\") and city (e.g. \"Pune\"). Most active on Youth4work first. Returns name, university, city, state, website and profile url.",
+      "descriptionHash": "e4338e06ba840d4ea39546ab967929ad12798e70535e0764942900b63d3f654a",
+      "description": "Indian colleges and universities on Youth4work University. Give at least one of: name (part of the college name), course (e.g. \"B.Tech\", \"MBA\", \"B.Com\") and city (e.g. \"Pune\"). Exact short names and acronyms first (IIT, NIT, IIM, IIIT, BITS also match the full institute names), then whole-word match",
       "labels": [
         "untrusted-content"
       ]
@@ -86,65 +86,77 @@
       "labels": [
         "untrusted-content"
       ]
+    },
+    {
+      "name": "start_account_connection",
+      "descriptionHash": "4a20255da109a50632f9f54420dee703751058696495d028232a89b8bcc2fba6",
+      "description": "Start a consent-gated sign-up or sign-in flow (auth.md) for a job seeker or employer who wants their AI agent to complete their profile, apply to jobs, post jobs, or contact candidates on Youth4work (free to start). Returns a verification_uri and 6-digit user_code to show the user, plus claim_token ",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "start_signup",
+      "descriptionHash": "e0ac8ff48915cc94530e42452b69534586e12d9a63e79f8c66d12296046772cb",
+      "description": "Step 1 of creating a NEW Youth4work account for the user, with no web page: Youth4work e-mails a 6-digit code to the user's address. NO account is created yet. Then ASK THE USER for the code from that e-mail (never guess it) and call verify_signup_code with signup_id and the code. The code is valid "
+    },
+    {
+      "name": "verify_signup_code",
+      "descriptionHash": "9b16808c9b8587b8113c1802011812b56279e3df043791f8732a0ba1eb66202f",
+      "description": "Step 2 after start_signup: the 6-digit code the USER read in their e-mail from Youth4work. Creates the account and connects this agent: then exchange the claim_token from start_signup at POST https://mcp.youth4work.com/oauth/token (grant_type=urn:workos:agent-auth:grant-type:claim). A code works onc",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
   "findings": [
     {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"search_jobs\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"verify_signup_code\" appears informational but accepts parameters (code) that enable code/file/secret access.",
       "evidence": {
-        "source": "tool:search_jobs",
-        "snippet": "before: \"Live job and internship openings on Youth4work (www.cos.youth4work.com), newest first. Matches the keyword against job title, summary and required skills. Returns title, company, city, type, experience, salary (lakhs per year) and the job url where the user can apply.\" → after: \"Live job and internship openings on Youth4work (www.cos.youth4work.com), newest first, including government jobs (sarkari naukri: PSUs, banks, institutes; flagged government=true). Matches the keyword against job title, summary and required skills. Returns title, company, city, type, experience, sal\""
+        "source": "tool:verify_signup_code",
+        "snippet": "signup_id, code"
       },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_talent, get_profile, search_jobs, get_job, search_mock_tests, get_mock_test, search_colleges, get_college, verify_signup_code · Private data: search_talent, get_profile, get_job, start_account_connection, verify_signup_code · Public sink: start_account_connection, verify_signup_code.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: search_talent, get_profile, search_jobs, get_job, search_mock_tests, get_mock_test, search_colleges, get_college, verify_signup_code · Private data: search_talent, get_profile, get_job, start_account_connection, verify_signup_code · Public sink: start_account_connection, verify_signup_code"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     },
     {
       "id": "MCP-RUGPULL-001",
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_job\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"search_colleges\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:get_job",
-        "snippet": "before: \"Full details of one live job by id (from search_jobs): description, skills, courses, salary, experience, company page and the apply url. Recruiter contact details are not shared.\" → after: \"Full details of one live job by id (from search_jobs): description, skills, courses, salary, experience, company page and the apply url. Government jobs (government=true) carry the notice details such as eligibility and last date; the person applies on the job page. Recruiter contact details are not\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"search_mock_tests\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:search_mock_tests",
-        "snippet": "before: \"Free exam preparation on Youth4work Prep: finds exams (e.g. \"SSC CGL\", \"IBPS PO\", \"RRB NTPC\", \"CAT\") by name and/or category (e.g. \"Government Jobs\", \"Bank\", \"Placement Papers\"), most popular first, each with its exam page url and up to 5 mock tests (questions, minutes, url).\" → after: \"Exam preparation on Youth4work Prep (start free: a free account gets 50 practice questions per exam category and a free sample mock test where available; a paid pack unlocks every test, see the result note): finds exams (e.g. \"SSC CGL\", \"IBPS PO\", \"RRB NTPC\", \"CAT\") by name and/or category (e.g. \"Go\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_mock_test\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:get_mock_test",
-        "snippet": "before: \"Details of one mock test by id (from search_mock_tests): exam, sections, number of questions, duration, marking, the instructions page url and the url that starts the test (free, needs a Youth4work sign-in).\" → after: \"Details of one mock test by id (from search_mock_tests): exam, sections, number of questions, duration, marking, the instructions page url and the url that starts the test (needs a free Youth4work sign-in; the note says what is free and what needs a Prep pack).\""
+        "source": "tool:search_colleges",
+        "snippet": "before: \"Indian colleges and universities on Youth4work University. Give at least one of: name (part of the college name), course (e.g. \"B.Tech\", \"MBA\", \"B.Com\") and city (e.g. \"Pune\"). Most active on Youth4work first. Returns name, university, city, state, website and profile url.\" → after: \"Indian colleges and universities on Youth4work University. Give at least one of: name (part of the college name), course (e.g. \"B.Tech\", \"MBA\", \"B.Com\") and city (e.g. \"Pune\"). Exact short names and acronyms first (IIT, NIT, IIM, IIIT, BITS also match the full institute names), then whole-word match\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 63,
+  "score": 52,
   "scoreBreakdown": {
-    "tool-poisoning": 38
+    "schema-smell": 8,
+    "toxic-flow": 20,
+    "tool-poisoning": 20
   },
   "errors": []
 }

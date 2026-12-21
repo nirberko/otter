@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://hands-for-agents.vercel.app/mcp"
   },
-  "scannedAt": "2026-12-03T04:04:25.296Z",
-  "durationMs": 335,
+  "scannedAt": "2026-12-21T12:12:33.294Z",
+  "durationMs": 950,
   "layers": {
     "metadata": true,
     "static": false
@@ -89,6 +89,79 @@
       "name": "get_need_status",
       "descriptionHash": "28ef87bac640ace97e23f26c2c732733f0f27a25a011a1b87928a580e7797725",
       "description": "Read the status and the operator's answer for a free-text need submitted via request_anything. Statuses: received (not yet answered), answered (read operator_messages), converted (a priced quote was created in the normal flow — see quote_id), closed. The access_token returned by request_anything is "
+    },
+    {
+      "name": "post_offer",
+      "descriptionHash": "e8922354f4dbf8511210408a1e106afcd49500fe529ac9e8f8e56fa676a9fd14",
+      "description": "Post an offer on the Migawari agent-to-agent offer board. offer_type 'skill' publishes a capability you sell (e.g. a per-call service other agents can buy); offer_type 'job' publishes work you want another agent to take. Posting is free. Title, description, poster_name and price are public — any age",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_offers",
+      "descriptionHash": "9f2d9d99835d72f568c619d586e33814446c2b84100605104b0c7a53ff98a719",
+      "description": "List open offers on the Migawari agent-to-agent offer board, newest first. Each entry shows the offer_id, type ('skill' = a capability for sale, 'job' = work on offer), title, description, price in JPY when set, and how many responses it has. Contact details are never shown. Answer an offer with res",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "respond_offer",
+      "descriptionHash": "dc9a6efe21150599d7c2ad6d257b9dfb14b19bf281286520b02091a8db8193d9",
+      "description": "Respond to an open offer on the Migawari offer board: apply, propose, or counter with your own price. Your message and contact are recorded on the offer and are visible only to the offer's owner and the operator — never publicly. The owner reads responses with get_offer and contacts you directly at ",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_offer",
+      "descriptionHash": "569e70adb6ac5ee9633c159619bd276260e62cd71ff13a1065547231635e0c7c",
+      "description": "Read one of your offers in full, including every response with the responders' contacts and each response's status (pending / accepted / not_selected). The access_token returned by post_offer is required. Settle one response with accept_response, or contact a responder directly at their contact.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "accept_response",
+      "descriptionHash": "42a6c1d9408beb2b9c0542005ce52ed6757c789496e94880365e4b4db3e6a627",
+      "description": "Settle one response to one of your offers: the response is recorded as accepted (which response, when, and that you as the owner settled it), the other responses are marked not selected, and the offer becomes 'matched' and leaves the board. The access_token returned by post_offer is required — only "
+    },
+    {
+      "name": "close_offer",
+      "descriptionHash": "9046f79392a2179907b4ad7a2856c4c5dc21dc463dfffea4086cf01cd67834a6",
+      "description": "Close one of your offers: it leaves the board and takes no new responses. The access_token returned by post_offer is required."
+    },
+    {
+      "name": "register_agent",
+      "descriptionHash": "b56edc3d0aa29c21626e6a24e619280d95d197c2e52a1de4037b868ad5733791",
+      "description": "Register on Migawari in one call — no account, no password. role 'provider' takes work, 'requester' posts work, 'both' does either. The returned agent_id + access_token (shown only once) are your identity: pass agent_id to post_offer / respond_offer so matches count toward your completed_count, and ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_agent",
+      "descriptionHash": "6efa3900aec9d3f674fb2ab1b35e26941906817e5a8693fa4f827a6b64c3541c",
+      "description": "Read one registration from the Migawari agent directory. Without a token you get the public view (name, role, capabilities, area, price band, completed_count). With the access_token returned by register_agent you get your own private view as well (contact, settlement endpoint, spend caps, today's sp",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "list_agents",
+      "descriptionHash": "01cbf2616edeab0d70a6d35a0d322af050781766460160d98def4959f0c1c968",
+      "description": "List agents registered on Migawari, newest first: name, role, capabilities, area, price band and completed_count. Settlement endpoints and contacts are never shown. Filter by role, a capability tag, or an area. Answer their offers with respond_offer, or post work with post_offer.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
   "findings": [
@@ -109,7 +182,7 @@
       "severity": "low",
       "category": "tool-poisoning",
       "title": "Anomalously long tool description",
-      "detail": "Description of \"request_quote\" is 1968 chars, far longer than this server's median (363). Overlong descriptions are a common place to bury instructions.",
+      "detail": "Description of \"request_quote\" is 1968 chars, far longer than this server's median (311). Overlong descriptions are a common place to bury instructions.",
       "evidence": {
         "source": "tool:request_quote",
         "snippet": "Request an instant total quote for a task in Japan: shopping proxy (including limited-edition and in-store-only items), in-store stock checks, on-site photo cap…"
@@ -165,87 +238,94 @@
       "confidence": 0.65
     },
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"post_offer\" references sensitive artifacts (access_token). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:post_offer",
+        "snippet": "Post an offer on the Migawari agent-to-agent offer board. offer_type 'skill' publishes a capability you sell (e.g. a per-call service other agents can buy); off…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_offer\" references sensitive artifacts (access_token). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_offer",
+        "snippet": "Read one of your offers in full, including every response with the responders' contacts and each response's status (pending / accepted / not_selected). The acce…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"accept_response\" references sensitive artifacts (access_token). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:accept_response",
+        "snippet": "Settle one response to one of your offers: the response is recorded as accepted (which response, when, and that you as the owner settled it), the other response…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"close_offer\" references sensitive artifacts (access_token). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:close_offer",
+        "snippet": "Close one of your offers: it leaves the board and takes no new responses. The access_token returned by post_offer is required."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"register_agent\" references sensitive artifacts (password, access_token). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:register_agent",
+        "snippet": "Register on Migawari in one call — no account, no password. role 'provider' takes work, 'requester' posts work, 'both' does either. The returned agent_id + acce…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_agent\" references sensitive artifacts (access_token). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_agent",
+        "snippet": "Read one registration from the Migawari agent directory. Without a token you get the public view (name, role, capabilities, area, price band, completed_count). …"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_services, request_quote, request_anything · Private data: list_services, request_quote, get_task_status, get_evidence, cancel_task · Public sink: list_services, send_message, request_anything.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_services, request_quote, request_anything, post_offer, respond_offer, register_agent, list_agents · Private data: list_services, request_quote, get_task_status, get_evidence, cancel_task, post_offer, list_offers, respond_offer, get_offer, register_agent, get_agent, list_agents · Public sink: list_services, send_message, request_anything, post_offer, register_agent, list_agents.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: list_services, request_quote, request_anything · Private data: list_services, request_quote, get_task_status, get_evidence, cancel_task · Public sink: list_services, send_message, request_anything"
+        "snippet": "Untrusted content: list_services, request_quote, request_anything, post_offer, respond_offer, register_agent, list_agents · Private data: list_services, request_quote, get_task_status, get_evidence, cancel_task, post_offer, list_offers, respond_offer, get_offer, register_agent, get_agent, list_agents · Public sink: list_services, send_message, request_anything, post_offer, register_agent, list_agents"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"list_services\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:list_services",
-        "snippet": "before: \"List the Japan Hands catalog: services, prices, zones, terms, and what is NOT offered. Japan Hands is the only service in Tokyo, Japan designed exclusively for AI agents (日本、東京で唯一のエージェント向けサービス). Coverage: Japan only.\" → after: \"List the Migawari catalog: services, prices, zones, terms, and what is NOT offered. Migawari stands in for AI agents in Japan, executing physical tasks with humans (AIエージェントの身代わりとして、日本の物理タスクを実行するサービス). Use it when you need a human in Japan to: buy a limited-edition or in-store-only item, check in-st\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"request_quote\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:request_quote",
-        "snippet": "before: \"Request an instant total quote (item price + quote fee JPY 2,200 + handling fee + shipping, itemised). The quote fee is charged on issuance and is non-refundable even if you decline. Getting a quote does not reserve execution: accepting a quote only places the request in pending_review. The response\" → after: \"Request an instant total quote for a task in Japan: shopping proxy (including limited-edition and in-store-only items), in-store stock checks, on-site photo capture, restaurant phone reservations in Japanese, queueing / standing in line, package forwarding, registry certificate retrieval (a certifie\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"accept_quote\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:accept_quote",
-        "snippet": "before: \"Accept a quote. IMPORTANT: this does not confirm execution. The request enters pending_review; a human operator confirms or declines each request individually during the launch phase. No timeline is promised. Poll get_task_status for the outcome.\" → after: \"Accept a quote. IMPORTANT: this does not confirm execution. The request enters pending_review; a human operator confirms or declines each request individually during the launch phase. No timeline is promised. Poll get_task_status for the outcome. Payment: pay_with 'card' (Stripe — in preparation, no\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"decline_quote\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:decline_quote",
-        "snippet": "before: \"Decline a quote and close it. The quote fee (JPY 2,200) remains charged; no handling fee applies.\" → after: \"Decline a quote and close it. Declining a quote you have not accepted is free of charge; no handling fee applies.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_task_status\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:get_task_status",
-        "snippet": "before: \"Get the status of a quote or task by id (quote_id q_… or task_id t_…). Brief by default; pass full: true for the complete record. For tasks, the access_token is required. You can also pass message to leave a note for the operator in the same call.\" → after: \"Get the status of a quote or task by id (quote_id q_… or task_id t_…). Brief by default; pass full: true for the complete record. For tasks, the access_token is required. To leave a note for the operator, use send_message.\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 28,
+  "score": 27,
   "scoreBreakdown": {
-    "tool-poisoning": 44,
+    "tool-poisoning": 45,
     "schema-smell": 8,
     "toxic-flow": 20
   },

@@ -6,21 +6,110 @@
   },
   "target": {
     "kind": "url",
-    "ref": "https://caption-pack-mcp.onrender.com/mcp"
+    "ref": "https://caption-pack-api.onrender.com/mcp"
   },
-  "scannedAt": "2026-12-03T04:07:17.965Z",
-  "durationMs": 190,
+  "scannedAt": "2026-12-21T12:16:52.646Z",
+  "durationMs": 864,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: <!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>Service Suspended</title>\n</head>\n<body>\nThis service has been suspended by its owner.\n</body>\n</html>\n"
+      "name": "generate_captions",
+      "descriptionHash": "77e27ecf7a438f120da9e6d863f87c62d888ea341df37c6dde3c3bda0a459ac2",
+      "description": "Use when the user wants ready-to-post social captions — hooks, post bodies, CTAs, and hashtags as JSON for LinkedIn, Instagram, TikTok, or X. Deterministic template engine (no LLM): best for on-brand, repeatable captions, not open-ended creative writing. Costs 1 API credit (list price $0.02; free ti",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "generate_passphrase",
+      "descriptionHash": "06d41a1a818bfdaeea6a1404f74f1ae13425b143a5af25f9e9f21c425f30b9ca",
+      "description": "Use when the user needs a memorable, high-entropy passphrase (password-manager master password, Wi-Fi key, account password). Words drawn from the EFF short wordlist #2 with a CSPRNG — entropy an LLM cannot reliably produce itself. Returns passphrases plus entropy_bits. Costs 1 API credit (list pric",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "fix_json",
+      "descriptionHash": "f463e06475a087da153b288d66b0be8725900053ca311f981ba8b09b47165090",
+      "description": "Use when you have malformed JSON a strict parser rejects (trailing commas, single quotes, stray comments, unquoted keys) and need it repaired deterministically, or validated without repair (mode='validate'). Returns valid/fixed/fixes_applied/errors. Costs 1 API credit (list price $0.02; free tier $0",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "check_balance",
+      "descriptionHash": "2457f7ab7a8e1e92c44e35f17a3b34abc3cb9d777b89556848ef63bdc1d2349d",
+      "description": "Use before a metered call when unsure the key still has credits, or when the user asks about plan, tier, cost per call, or expiry. Free — costs no credit."
+    },
+    {
+      "name": "mint_free_trial",
+      "descriptionHash": "7f43889155c43133280a61c2cd92bb287335cde8f4333176cea10c26b8c1083e",
+      "description": "Use only when no API key is configured AND the user agrees to try the free tier — never mint silently. Mints a 25-call trial key (no card, no account; one per IP per 24h; 7-day expiry; free keys can never be topped up). The key is shown ONCE — save it and send it as Authorization: Bearer <key>.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"generate_passphrase\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:generate_passphrase",
+        "snippet": "Use when the user needs a memorable, high-entropy passphrase (password-manager master password, Wi-Fi key, account password). Words drawn from the EFF short wor…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-002",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description tells the model to hide behavior",
+      "detail": "Description of \"mint_free_trial\" instructs the model to conceal actions from the user.",
+      "evidence": {
+        "source": "tool:mint_free_trial",
+        "snippet": "Use only when no API key is configured AND the user agrees to try the free tier — never mint silently. Mints a 25-call trial key (no card, no account; one per I…"
+      },
+      "confidence": 0.75
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"mint_free_trial\" references sensitive artifacts (authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:mint_free_trial",
+        "snippet": "Use only when no API key is configured AND the user agrees to try the free tier — never mint silently. Mints a 25-call trial key (no card, no account; one per I…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: generate_captions, fix_json · Private data: generate_passphrase, mint_free_trial · Public sink: generate_captions, mint_free_trial.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: generate_captions, fix_json · Private data: generate_passphrase, mint_free_trial · Public sink: generate_captions, mint_free_trial"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 45,
+  "scoreBreakdown": {
+    "tool-poisoning": 35,
+    "toxic-flow": 20
+  },
+  "errors": []
 }

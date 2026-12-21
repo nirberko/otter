@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.czech-open-data.workers.dev/mcp"
   },
-  "scannedAt": "2026-12-09T18:18:26.587Z",
-  "durationMs": 1253,
+  "scannedAt": "2026-12-21T12:16:15.264Z",
+  "durationMs": 427,
   "layers": {
     "metadata": true,
     "static": false
@@ -65,8 +65,30 @@
     },
     {
       "name": "area_report",
-      "descriptionHash": "8218c7594d7a342906cd790d02b9452c0a8ce7efa4c8ac63e3751d5dbdb5108e",
-      "description": "Key figures for a Czech place from ČSÚ data, in one call: population, average age, age\n    structure, births, deaths and migration, each with its year and the value five years\n    earlier, for the place, its region and Czechia, so trends compare without more queries.\n    Births, deaths and migration"
+      "descriptionHash": "7810f57b8cdd8fda4414240ee190f3783953e609c692a6bbcb6f0b19a1c5a77e",
+      "description": "Key figures for a Czech place from ČSÚ data, in one call: population, average age, age\n    structure, births, deaths, migration, unemployment, municipal budget (also per head),\n    completed dwellings, accommodation beds, land use (forest, built-up), ecological\n    stability and turnout, each with i",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "csu_dataset",
+      "descriptionHash": "7c834616c1dccc07597d64b39424e3ee2915da80cc7d092df749584b4ce1719c",
+      "description": "The dimensions (territory, time, sex, …) with their codes and the indicators of a ČSÚ\n    dataset in DataStat, to write the filters for csu_query. Totals lists each dimension's\n    item that stands for all others (e.g. POHL2 0 = Celkem)."
+    },
+    {
+      "name": "csu_query",
+      "descriptionHash": "678637ae43df9d2b7de0d4c881269e3583a8c377d0539daa8c64e5547cbfced2",
+      "description": "Fetch a slice of a ČSÚ table from DataStat: only the places, years and indicators in\n    filters, in about a second, without downloading the whole table (which query_data would).\n    Territory codes are those resolve_place gives: CZ, regions and districts by NUTS (CZ063,\n    CZ0632), ORP and municip"
+    },
+    {
+      "name": "sparql_query",
+      "descriptionHash": "a3dfe4866960def6bce0282e83c94d83030b9a78dc756f01d7f22978795cbd4a",
+      "description": "Run a read-only SPARQL query (SELECT or ASK) on an endpoint listed in the catalog: the\n    register of public administration (RPP), MPSV, DIA and others publish linked data this\n    way. A LIMIT is added when the query has none; queries stop after 30 seconds.",
+      "labels": [
+        "public-sink",
+        "destructive"
+      ]
     },
     {
       "name": "catalog_changes",
@@ -86,22 +108,49 @@
   ],
   "findings": [
     {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"csu_query\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:csu_query",
+        "snippet": "code, filters, max_rows"
+      },
+      "confidence": 0.55
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_dataset · Private data: preview_data, query_data · Public sink: list_publishers · Destructive: query_data.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_dataset · Private data: preview_data, query_data · Public sink: list_publishers, area_report, sparql_query · Destructive: query_data, sparql_query.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_dataset · Private data: preview_data, query_data · Public sink: list_publishers · Destructive: query_data"
+        "snippet": "Untrusted content: get_dataset · Private data: preview_data, query_data · Public sink: list_publishers, area_report, sparql_query · Destructive: query_data, sparql_query"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"area_report\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:area_report",
+        "snippet": "before: \"Key figures for a Czech place from ČSÚ data, in one call: population, average age, age\n    structure, births, deaths and migration, each with its year and the value five years\n    earlier, for the place, its region and Czechia, so trends compare without more queries.\n    Births, deaths and migration\" → after: \"Key figures for a Czech place from ČSÚ data, in one call: population, average age, age\n    structure, births, deaths, migration, unemployment, municipal budget (also per head),\n    completed dwellings, accommodation beds, land use (forest, built-up), ecological\n    stability and turnout, each with i\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 52,
   "scoreBreakdown": {
-    "toxic-flow": 20
+    "schema-smell": 8,
+    "toxic-flow": 20,
+    "tool-poisoning": 20
   },
   "errors": []
 }

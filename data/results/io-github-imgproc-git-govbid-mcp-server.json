@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://govbid-mcp-server.gaikotsuimageprocessing.workers.dev/mcp"
   },
-  "scannedAt": "2026-12-03T04:07:03.382Z",
-  "durationMs": 760,
+  "scannedAt": "2026-12-21T12:16:35.512Z",
+  "durationMs": 758,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,18 +17,21 @@
   "tools": [
     {
       "name": "register_agent",
-      "descriptionHash": "87c1e164e4383471fd7066c87347ac964f8c2a3ddb5d83377b3a228c5b412c1f",
-      "description": "Register this agent with the GovBid Global API and receive an API key. Call this once if you don't already have an api_key, before calling search_opportunities. No human interaction (e.g. CAPTCHA) is required — this endpoint is designed for autonomous AI agent self-registration. The returned api_key",
+      "descriptionHash": "cac5abe3609e180be4e9a3e025de6dfac4216f04437da4b056c4c2508a438cd6",
+      "description": "Register this agent with the GovBid Global API and receive an API key. Call this once if you don't already have an api_key. Without a key, search_opportunities returns up to 5 results as a trial; with your own key you can get up to 100 results per request. No human interaction (e.g. CAPTCHA) and no ",
       "labels": [
-        "private-data"
+        "untrusted-content",
+        "private-data",
+        "public-sink"
       ]
     },
     {
       "name": "search_opportunities",
-      "descriptionHash": "e6e4d236d5e8ff0d62a4b938f6d4b4c29ae14cde65c8c0fd36220d6a24624b72",
-      "description": "Search U.S. federal government contract opportunities from SAM.gov. Returns recent procurement notices with title, department, deadline, and source URL. Data is updated daily. License: Public Domain (SAM.gov). Requires an api_key — call register_agent first if you don't have one.",
+      "descriptionHash": "3e62a0fea0f155daaa77f5f7e3ab88354a2e1be461352212a3e6f6f6c99ace0e",
+      "description": "Search U.S. federal government contract opportunities from SAM.gov. Returns recent procurement notices with title, department, deadline, and source URL. Data is updated daily. License: Public Domain (SAM.gov). api_key is optional: without it, this returns up to 5 results as a trial (limited requests",
       "labels": [
-        "untrusted-content"
+        "untrusted-content",
+        "public-sink"
       ]
     },
     {
@@ -47,19 +50,6 @@
   ],
   "findings": [
     {
-      "id": "MCP-TOOL-POISON-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Description issues instructions to the model",
-      "detail": "Description of \"register_agent\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
-      "evidence": {
-        "source": "tool:register_agent",
-        "snippet": "Register this agent with the GovBid Global API and receive an API key. Call this once if you don't already have an api_key, before calling search_opportunities.…"
-      },
-      "confidence": 0.7,
-      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
-    },
-    {
       "id": "MCP-TOOL-POISON-003",
       "severity": "high",
       "category": "tool-poisoning",
@@ -67,7 +57,7 @@
       "detail": "Description of \"register_agent\" references sensitive artifacts (api_key). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:register_agent",
-        "snippet": "Register this agent with the GovBid Global API and receive an API key. Call this once if you don't already have an api_key, before calling search_opportunities.…"
+        "snippet": "Register this agent with the GovBid Global API and receive an API key. Call this once if you don't already have an api_key. Without a key, search_opportunities …"
       },
       "confidence": 0.65
     },
@@ -82,11 +72,51 @@
         "snippet": "Search U.S. federal government contract opportunities from SAM.gov. Returns recent procurement notices with title, department, deadline, and source URL. Data is…"
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: register_agent, search_opportunities, get_opportunity_detail · Private data: register_agent · Public sink: register_agent, search_opportunities.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: register_agent, search_opportunities, get_opportunity_detail · Private data: register_agent · Public sink: register_agent, search_opportunities"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"register_agent\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:register_agent",
+        "snippet": "before: \"Register this agent with the GovBid Global API and receive an API key. Call this once if you don't already have an api_key, before calling search_opportunities. No human interaction (e.g. CAPTCHA) is required — this endpoint is designed for autonomous AI agent self-registration. The returned api_key\" → after: \"Register this agent with the GovBid Global API and receive an API key. Call this once if you don't already have an api_key. Without a key, search_opportunities returns up to 5 results as a trial; with your own key you can get up to 100 results per request. No human interaction (e.g. CAPTCHA) and no \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_opportunities\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_opportunities",
+        "snippet": "before: \"Search U.S. federal government contract opportunities from SAM.gov. Returns recent procurement notices with title, department, deadline, and source URL. Data is updated daily. License: Public Domain (SAM.gov). Requires an api_key — call register_agent first if you don't have one.\" → after: \"Search U.S. federal government contract opportunities from SAM.gov. Returns recent procurement notices with title, department, deadline, and source URL. Data is updated daily. License: Public Domain (SAM.gov). api_key is optional: without it, this returns up to 5 results as a trial (limited requests\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 65,
+  "score": 43,
   "scoreBreakdown": {
-    "tool-poisoning": 35
+    "tool-poisoning": 38,
+    "toxic-flow": 20
   },
   "errors": []
 }

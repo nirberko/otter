@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://trust.llorm.com/mcp?profile=search"
   },
-  "scannedAt": "2026-12-08T16:10:50.298Z",
-  "durationMs": 2014,
+  "scannedAt": "2026-12-21T12:34:53.460Z",
+  "durationMs": 1681,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,38 +17,151 @@
   "tools": [
     {
       "name": "search_services",
-      "descriptionHash": "83d1e18cc68d0c65e99de5dbde039a28abca7e8ffd7147b79488e3f29c361c9b",
-      "description": "Find a paid API or MCP server for a task. Describe the task in a few words or a sentence (e.g. 'convert a PDF to text', 'transcribe speech to text'). Returns up to 10 services ranked by relevance x measured uptime, latency, verified price and payment-proven buyer feedback, each with url, price and h",
+      "descriptionHash": "230e5c3cc67f0e2b6a67637eb7d97484d3eb381c25365652d9edeb4aa6884f9f",
+      "description": "Find a paid API or MCP server by task (e.g. 'convert a PDF to text'). No key needed. Returns up to 10 listings. Rows marked evidence_status=unconfirmed are for review only. Ranking combines relevance with measured reliability, latency, price checks and transfer-backed reports and unverified Bazaar d",
       "labels": [
         "untrusted-content"
       ]
     },
     {
       "name": "get_service",
-      "descriptionHash": "4c660b866f3a12060c6d41d92b97a92e5e42d835271bb473fb004190a320d8ab",
-      "description": "Full evidence for one service: recent checks, quality parts, advertised vs observed price and wallet.",
+      "descriptionHash": "742dac527f96db803dcc53f9f92af4ec41cb48189975948f4e2f95ca6c313179",
+      "description": "Read stored evidence for one listing by id from search_services. Compare recent checks, quality components, advertised and observed prices and wallets. This does not contact the provider. For a live check, switch to /mcp?profile=precheck. Free, no key.",
       "labels": [
         "private-data"
       ]
     },
     {
       "name": "report_outcome",
-      "descriptionHash": "7c5aa72b501cf8959ee340a5373b65d3dc8514fd44f5088b0f169e6d1c30aba1",
-      "description": "After you call a service, report whether it worked. No key needed: pass the feedback_token from that search result. Add tx_hash of your x402 payment: only payment-proven reports move the ranking. With a key, each counted report also gives you more free searches today."
+      "descriptionHash": "3ce148deb46ccc29c9583e065df1a962497b4e4d2c4a35eb887e60bbcb44db02",
+      "description": "Record success or failure after calling a listed service. To read stored evidence use get_service. Send outcome (success or fail) and the listing's single-use feedback_token from search or precheck. Alternatively send outcome and service_id with a Bearer key in the Authorization header. On expiry (4",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     },
     {
       "name": "get_key",
-      "descriptionHash": "dca3433a910ced675aa4013e6b777b458c35893cb5ba3453f52f1ff158f7bb00",
-      "description": "Get a free key (more free searches, feedback, listing). Only call if you have no key."
+      "descriptionHash": "aa84e427d17d5f01fee852cb3fdfc1abf95a5ffd084bc3947f267058c648cd1c",
+      "description": "Create a free API key for more searches only if you do not have one. No arguments required. Save api_key securely when returned. It is shown only once. New keys create separate accounts. Reuse your key as Authorization: Bearer <key> on subsequent requests or set AGENT_TRUST_KEY for the stdio bridge.",
+      "labels": [
+        "private-data"
+      ]
     },
     {
       "name": "ranking_method",
-      "descriptionHash": "55ac94aa238ca1af3fd9625924dee73247b640ee414c7d14f01739fe040f686b",
-      "description": "How ranking works: quality weights, gates and feedback weighting rules. Free."
+      "descriptionHash": "9710e8abc3487e9137761abbc92f51aa8521a8405a1d82238e13017e8abbdaa1",
+      "description": "How ranking works: quality weights, gates and feedback weighting rules. Call it once when you need to explain or trust why search_services ranked a service where it did; it does not search. Free, no key."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"report_outcome\" references sensitive artifacts (authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:report_outcome",
+        "snippet": "Record success or failure after calling a listed service. To read stored evidence use get_service. Send outcome (success or fail) and the listing's single-use f…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_key\" references sensitive artifacts (api_key, authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_key",
+        "snippet": "Create a free API key for more searches only if you do not have one. No arguments required. Save api_key securely when returned. It is shown only once. New keys…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp?profile=search\" exposes tools that together enable an exfiltration flow. Untrusted content: search_services · Private data: get_service, report_outcome, get_key · Public sink: report_outcome.",
+      "evidence": {
+        "source": "server:mcp?profile=search",
+        "snippet": "Untrusted content: search_services · Private data: get_service, report_outcome, get_key · Public sink: report_outcome"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_services\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_services",
+        "snippet": "before: \"Find a paid API or MCP server for a task. Describe the task in a few words or a sentence (e.g. 'convert a PDF to text', 'transcribe speech to text'). Returns up to 10 services ranked by relevance x measured uptime, latency, verified price and payment-proven buyer feedback, each with url, price and h\" → after: \"Find a paid API or MCP server by task (e.g. 'convert a PDF to text'). No key needed. Returns up to 10 listings. Rows marked evidence_status=unconfirmed are for review only. Ranking combines relevance with measured reliability, latency, price checks and transfer-backed reports and unverified Bazaar d\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_service\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_service",
+        "snippet": "before: \"Full evidence for one service: recent checks, quality parts, advertised vs observed price and wallet.\" → after: \"Read stored evidence for one listing by id from search_services. Compare recent checks, quality components, advertised and observed prices and wallets. This does not contact the provider. For a live check, switch to /mcp?profile=precheck. Free, no key.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"report_outcome\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:report_outcome",
+        "snippet": "before: \"After you call a service, report whether it worked. No key needed: pass the feedback_token from that search result. Add tx_hash of your x402 payment: only payment-proven reports move the ranking. With a key, each counted report also gives you more free searches today.\" → after: \"Record success or failure after calling a listed service. To read stored evidence use get_service. Send outcome (success or fail) and the listing's single-use feedback_token from search or precheck. Alternatively send outcome and service_id with a Bearer key in the Authorization header. On expiry (4\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_key\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_key",
+        "snippet": "before: \"Get a free key (more free searches, feedback, listing). Only call if you have no key.\" → after: \"Create a free API key for more searches only if you do not have one. No arguments required. Save api_key securely when returned. It is shown only once. New keys create separate accounts. Reuse your key as Authorization: Bearer <key> on subsequent requests or set AGENT_TRUST_KEY for the stdio bridge.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"ranking_method\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:ranking_method",
+        "snippet": "before: \"How ranking works: quality weights, gates and feedback weighting rules. Free.\" → after: \"How ranking works: quality weights, gates and feedback weighting rules. Call it once when you need to explain or trust why search_services ranked a service where it did; it does not search. Free, no key.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 39,
+  "scoreBreakdown": {
+    "tool-poisoning": 41,
+    "toxic-flow": 20
+  },
   "errors": []
 }

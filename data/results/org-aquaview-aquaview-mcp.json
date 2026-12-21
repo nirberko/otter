@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.aquaview.org/mcp"
   },
-  "scannedAt": "2026-12-13T19:37:30.587Z",
-  "durationMs": 667,
+  "scannedAt": "2026-12-21T12:24:21.699Z",
+  "durationMs": 679,
   "layers": {
     "metadata": true,
     "static": false
@@ -27,17 +27,35 @@
     },
     {
       "name": "get_item",
-      "descriptionHash": "bf02963470f4762c24138068641d1171dcf96935da02379aea40092e1e0e6337",
-      "description": "Fetch a single AQUAVIEW dataset item with full details, properties, and download links (assets).\n\nSTAC items embed assets inline — each asset includes an href (download URL) and media type, so there is no need for a separate \"files\" call.\n\nArgs:\n    collection: The collection ID the item belongs to ",
+      "descriptionHash": "e114da72111fa06be323c8445dcc0aba1b79b99bcfc028106dc94a15e04952b9",
+      "description": "Fetch a single AQUAVIEW dataset item with full details, properties, and download links (assets).\n\nSTAC items embed assets inline, each with an href and media type. A partner dataset is the exception: its only asset is a \"manifest\" pointer you cannot open, and aquaview:asset_count says how many files",
       "labels": [
-        "untrusted-content",
         "private-data"
       ]
     },
     {
+      "name": "list_files",
+      "descriptionHash": "0557d7492977935f941b17345da4216625282c0b0c32d0049c447e92506961b5",
+      "description": "List the files in one AQUAVIEW dataset: the raw data, processed versions, metadata and documents that belong together.\n\nUse this after search_datasets to see what a dataset actually holds, then\nget_download_links for the files you want to open. A dataset can hold\nthousands of files, so narrow with n",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_download_links",
+      "descriptionHash": "4779f24c316fa48d372b907fc3031056aee89077656c98c34af29f5aae72ba57",
+      "description": "Get direct HTTPS links to a dataset's actual files, so you can open them with your own code.\n\nThe links serve the original bytes and need no credentials. Pick any reader that\nsuits the format and do your own analysis; AQUAVIEW does not interpret the file.\n\nYou rarely need to download a large file. E",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
       "name": "list_collections",
-      "descriptionHash": "a7ee2be7d700d8d35017b9bfd0dd48afbace01b8ec9ee8cebfc49a9dfc43f231",
-      "description": "List all available AQUAVIEW data collections (sources).\n\nReturns a summary of each collection with ID, title, description, spatial/temporal extent, and keywords. Use collection IDs to filter searches.\n\nThese are CATALOG collections. Several are also queryable row by row — see\nlist_data_sources for t",
+      "descriptionHash": "d9ca6a4962d131db00debf17235516d8937b486cc8336bddce5f394bc19ad19e",
+      "description": "List all available AQUAVIEW data collections (sources), or describe one in full.\n\nReturns a summary of each collection with ID, title, description, spatial/temporal extent, and keywords. Use collection IDs to filter searches.\n\nPass collection to get one collection's terms as well: its license, its\np",
       "labels": [
         "private-data"
       ]
@@ -70,8 +88,76 @@
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-SHADOW-001",
+      "severity": "medium",
+      "category": "shadowing",
+      "title": "Generic tool name can shadow trusted tools",
+      "detail": "Tool \"list_files\" uses a generic high-value name. When multiple servers load together, this can intercept calls meant for a trusted server.",
+      "evidence": {
+        "source": "tool:list_files",
+        "snippet": "list_files"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_download_links\" references sensitive artifacts (credentials, password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_download_links",
+        "snippet": "Get direct HTTPS links to a dataset's actual files, so you can open them with your own code. The links serve the original bytes and need no credentials. Pick an…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_datasets, get_download_links, get_data · Private data: search_datasets, get_item, list_files, get_download_links, list_collections, aggregate, list_data_sources, get_data · Public sink: get_download_links · Destructive: search_datasets, get_download_links, aggregate, get_data.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: search_datasets, get_download_links, get_data · Private data: search_datasets, get_item, list_files, get_download_links, list_collections, aggregate, list_data_sources, get_data · Public sink: get_download_links · Destructive: search_datasets, get_download_links, aggregate, get_data"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_item\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_item",
+        "snippet": "before: \"Fetch a single AQUAVIEW dataset item with full details, properties, and download links (assets).\n\nSTAC items embed assets inline — each asset includes an href (download URL) and media type, so there is no need for a separate \"files\" call.\n\nArgs:\n    collection: The collection ID the item belongs to \" → after: \"Fetch a single AQUAVIEW dataset item with full details, properties, and download links (assets).\n\nSTAC items embed assets inline, each with an href and media type. A partner dataset is the exception: its only asset is a \"manifest\" pointer you cannot open, and aquaview:asset_count says how many files\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_collections\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_collections",
+        "snippet": "before: \"List all available AQUAVIEW data collections (sources).\n\nReturns a summary of each collection with ID, title, description, spatial/temporal extent, and keywords. Use collection IDs to filter searches.\n\nThese are CATALOG collections. Several are also queryable row by row — see\nlist_data_sources for t\" → after: \"List all available AQUAVIEW data collections (sources), or describe one in full.\n\nReturns a summary of each collection with ID, title, description, spatial/temporal extent, and keywords. Use collection IDs to filter searches.\n\nPass collection to get one collection's terms as well: its license, its\np\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 37,
+  "scoreBreakdown": {
+    "shadowing": 8,
+    "tool-poisoning": 35,
+    "toxic-flow": 20
+  },
   "errors": []
 }

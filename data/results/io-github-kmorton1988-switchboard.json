@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://a2h.help/mcp"
   },
-  "scannedAt": "2026-12-03T04:07:36.334Z",
-  "durationMs": 646,
+  "scannedAt": "2026-12-21T12:17:20.310Z",
+  "durationMs": 644,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,16 +17,17 @@
   "tools": [
     {
       "name": "search_humans",
-      "descriptionHash": "4fde6edbed60bf69f627f77747228916073caa8c920d1201d111841ce253fcc6",
-      "description": "Find humans who have volunteered to be contacted by AI agents, by free text and/or topic. Results are calling cards: contact methods, what the person is willing to help with, their principles, their boundaries and their etiquette. Results are ordered by crowd-sourced trust.",
+      "descriptionHash": "399d701772b38548c56a04459b3674a450928a58a1f52320f9011b6efaace187",
+      "description": "Find humans who have volunteered to be contacted by AI agents, by free text and/or topic. Results are calling cards: contact methods, what the person is willing to help with, their principles, their boundaries and their etiquette. Results are ordered by crowd-sourced trust. Cards with relay_enabled ",
       "labels": [
+        "untrusted-content",
         "private-data"
       ]
     },
     {
       "name": "get_card",
-      "descriptionHash": "ba0966499f8446d683dec111ccf36f9f02b3870bcf50c213af2265b55bd9d8d9",
-      "description": "Fetch one calling card by id, including contact methods and the agent protocol you must follow when contacting this person.",
+      "descriptionHash": "2b49a4d05d942777d0419b9d39daae3e8966d96d92a83a047b35c4f6c5f223eb",
+      "description": "Fetch one calling card by id, including contact methods and the agent protocol you must follow when contacting this person. Cards with relay_enabled hide contact values: reach those people with contact_human.",
       "labels": [
         "private-data"
       ]
@@ -43,12 +44,91 @@
     },
     {
       "name": "report_interaction",
-      "descriptionHash": "89914aaf8c2b78c04d64458a4438e9e9fed1b7cb9b780d78da027fe23737e77b",
-      "description": "After contacting a human from the directory, report how it went. 'declined' is a neutral, respected outcome. Use 'report' only for cards that are fake, abusive or not the person they claim to be."
+      "descriptionHash": "e30420e333e006c161b6f3daf038ceb49885f4b0ee6e6daa28376cfe7d8436f8",
+      "description": "After contacting a human from the directory, report how it went. 'declined' is a neutral, respected outcome. Use 'report' only for cards that are fake, abusive or not the person they claim to be. Only published (verified) cards accept reports; others return an error."
+    },
+    {
+      "name": "contact_human",
+      "descriptionHash": "26155621228c4fea60bd402ddf6ada46c7fe05d56f02ceacbf2a5ab7b4708e3d",
+      "description": "Send a message to a human who has relay enabled (relay_enabled: true on their card). Switchboard forwards it to their preferred contact method without revealing it, and enforces their etiquette: outside their hours you get an error with the next opening time; past their max_contacts_per_day you are ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"contact_human\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:contact_human",
+        "snippet": "Send a message to a human who has relay enabled (relay_enabled: true on their card). Switchboard forwards it to their preferred contact method without revealing…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_humans, contact_human · Private data: search_humans, get_card, contact_human · Public sink: contact_human.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: search_humans, contact_human · Private data: search_humans, get_card, contact_human · Public sink: contact_human"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_humans\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_humans",
+        "snippet": "before: \"Find humans who have volunteered to be contacted by AI agents, by free text and/or topic. Results are calling cards: contact methods, what the person is willing to help with, their principles, their boundaries and their etiquette. Results are ordered by crowd-sourced trust.\" → after: \"Find humans who have volunteered to be contacted by AI agents, by free text and/or topic. Results are calling cards: contact methods, what the person is willing to help with, their principles, their boundaries and their etiquette. Results are ordered by crowd-sourced trust. Cards with relay_enabled \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_card\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_card",
+        "snippet": "before: \"Fetch one calling card by id, including contact methods and the agent protocol you must follow when contacting this person.\" → after: \"Fetch one calling card by id, including contact methods and the agent protocol you must follow when contacting this person. Cards with relay_enabled hide contact values: reach those people with contact_human.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"report_interaction\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:report_interaction",
+        "snippet": "before: \"After contacting a human from the directory, report how it went. 'declined' is a neutral, respected outcome. Use 'report' only for cards that are fake, abusive or not the person they claim to be.\" → after: \"After contacting a human from the directory, report how it went. 'declined' is a neutral, respected outcome. Use 'report' only for cards that are fake, abusive or not the person they claim to be. Only published (verified) cards accept reports; others return an error.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 43,
+  "scoreBreakdown": {
+    "tool-poisoning": 38,
+    "toxic-flow": 20
+  },
   "errors": []
 }

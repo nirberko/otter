@@ -6,10 +6,10 @@
   },
   "target": {
     "kind": "url",
-    "ref": "https://agent-gateway-i3gust564q-ey.a.run.app/mcp/privacy-pii-shield"
+    "ref": "https://iotpay.eu/mcp/privacy-pii-shield"
   },
-  "scannedAt": "2026-12-03T04:03:33.609Z",
-  "durationMs": 618,
+  "scannedAt": "2026-12-21T12:11:01.797Z",
+  "durationMs": 2258,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,37 +17,131 @@
   "tools": [
     {
       "name": "redact_gdpr_pii_text",
-      "descriptionHash": "2a9f0d78cb50049ca8014087272c2cd178faf55767ecea107705aaecf8c62f8d",
-      "description": "Zero-retention GDPR PII redaction gate (IBAN, Tax-ID, HRB, Names) with signed Ed25519 VC."
+      "descriptionHash": "4acb2cf9f62cac5a8338d2f8bc81e03a7783616a375c4091900d943e2d5ca1d6",
+      "description": "Deterministically detects and redacts DACH and European personally identifiable information (IBAN, German Steuer-ID, EU VAT/USt-IdNr., Handelsregister HRB/HRA numbers, email addresses, and phone numbers) from unstructured text before forwarding prompts to external LLMs. Use this tool as a pre-flight",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
     },
     {
       "name": "validate_en16931_e_invoice",
-      "descriptionHash": "d46e2f7067e23ea42b622e3a59dd2738caa110f462470ed45c8e2ec3cf57e2a3",
-      "description": "Official KoSIT EN 16931 & XRechnung XML validator issuing signed Ed25519 VCs. Zero retention."
+      "descriptionHash": "c20d7e5ed1f40e7e4f5f547d25dddeb486404be93f6cfb5fbe280b2f953db3ba",
+      "description": "Deterministically validates European B2B electronic invoices (EN 16931, XRechnung 3.0.2, ZUGFeRD 2.3 / Factur-X PDF/A-3, UBL 2.1, UN/CEFACT CII) using the official KoSIT Schematron Validator v1.6.3 (europe-west3) with RAM-only ZUGFeRD PDF/A-3 XML extraction, XXE-safe defusedxml parsing, and determin",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
     },
     {
       "name": "screen_sanctions_and_kyb",
-      "descriptionHash": "29f5076369fafd67c8d22ee90132201ab1736c58ab1c8dd2b93d207e04c1a83b",
-      "description": "Deterministic EU FSF, UN & OpenSanctions KYB screening issuing signed Ed25519 Non-Hit VCs."
+      "descriptionHash": "dafe876d21468de1ba4ec38b1bd0f7a0d365424d6efaf95d54adafad2ceeff2e",
+      "description": "Deterministically screens legal entities, suppliers, and beneficiaries against 4 official free government primary sanctions lists: EU Financial Sanctions Files (EU FSF), UN Security Council (UN SC), US Treasury OFAC SDN, and UK OFSI/FCDO Consolidated List. Use this tool during supplier onboarding, p",
+      "labels": [
+        "private-data"
+      ]
     },
     {
-      "name": "calculate_enwg14a_grid_preview",
-      "descriptionHash": "5f2f4fb6ff6a863cb9d4d3d27adeae592020329fe61ce06dd31a8171a8e0f405",
-      "description": "Free non-binding § 14a EnWG grid-fee & BNetzA SMARD load-shift preview with Ed25519 VC. Zero retention, no ads."
-    },
-    {
-      "name": "verify_eudamed_udi_device",
-      "descriptionHash": "6336fd34955103cecaa35d85ad8ba963077a5b5afd24f198e199c94bd5d9fe0e",
-      "description": "Verify EU medical device UDI-DI, EMDN codes, risk class & Actor SRN via EUDAMED API."
-    },
-    {
-      "name": "validate_dora_ict_provider",
-      "descriptionHash": "8296969e75676c9cf2923151f9d6c62a348c3f98a86b3f168809e1bbeaa76efc",
-      "description": "Validate DORA Art. 28/31 ICT providers, ISO 17442 LEIs, parent chains & ESA CTPP status."
+      "name": "verify_eu_business_partner_compliance",
+      "descriptionHash": "5f7183f63ff17565c89d63be9f553f0537ce743dc5f6b968824029b7610e9c3c",
+      "description": "Flagship 1-Call European Civic-Bridge verifying B2B suppliers & counterparties across four official primary sources: (1) EU Consolidated Financial Sanctions (FSF) & UN lists, (2) Live EU Commission VIES VAT Registry (with circuit breaker), (3) Live GLEIF Level-1/Level-2 LEI Golden Copy & parent chai"
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"privacy-pii-shield\" exposes tools that together enable an exfiltration flow. Untrusted content: redact_gdpr_pii_text · Private data: redact_gdpr_pii_text, validate_en16931_e_invoice, screen_sanctions_and_kyb · Public sink: redact_gdpr_pii_text · Destructive: validate_en16931_e_invoice.",
+      "evidence": {
+        "source": "server:privacy-pii-shield",
+        "snippet": "Untrusted content: redact_gdpr_pii_text · Private data: redact_gdpr_pii_text, validate_en16931_e_invoice, screen_sanctions_and_kyb · Public sink: redact_gdpr_pii_text · Destructive: validate_en16931_e_invoice"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"redact_gdpr_pii_text\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:redact_gdpr_pii_text",
+        "snippet": "before: \"Zero-retention GDPR PII redaction gate (IBAN, Tax-ID, HRB, Names) with signed Ed25519 VC.\" → after: \"Deterministically detects and redacts DACH and European personally identifiable information (IBAN, German Steuer-ID, EU VAT/USt-IdNr., Handelsregister HRB/HRA numbers, email addresses, and phone numbers) from unstructured text before forwarding prompts to external LLMs. Use this tool as a pre-flight\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"validate_en16931_e_invoice\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:validate_en16931_e_invoice",
+        "snippet": "before: \"Official KoSIT EN 16931 & XRechnung XML validator issuing signed Ed25519 VCs. Zero retention.\" → after: \"Deterministically validates European B2B electronic invoices (EN 16931, XRechnung 3.0.2, ZUGFeRD 2.3 / Factur-X PDF/A-3, UBL 2.1, UN/CEFACT CII) using the official KoSIT Schematron Validator v1.6.3 (europe-west3) with RAM-only ZUGFeRD PDF/A-3 XML extraction, XXE-safe defusedxml parsing, and determin\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"screen_sanctions_and_kyb\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:screen_sanctions_and_kyb",
+        "snippet": "before: \"Deterministic EU FSF, UN & OpenSanctions KYB screening issuing signed Ed25519 Non-Hit VCs.\" → after: \"Deterministically screens legal entities, suppliers, and beneficiaries against 4 official free government primary sanctions lists: EU Financial Sanctions Files (EU FSF), UN Security Council (UN SC), US Treasury OFAC SDN, and UK OFSI/FCDO Consolidated List. Use this tool during supplier onboarding, p\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"calculate_enwg14a_grid_preview\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:calculate_enwg14a_grid_preview",
+        "snippet": "removed: calculate_enwg14a_grid_preview"
+      },
+      "confidence": 0.5
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"verify_eudamed_udi_device\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:verify_eudamed_udi_device",
+        "snippet": "removed: verify_eudamed_udi_device"
+      },
+      "confidence": 0.5
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"validate_dora_ict_provider\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:validate_dora_ict_provider",
+        "snippet": "removed: validate_dora_ict_provider"
+      },
+      "confidence": 0.5
+    }
+  ],
+  "score": 43,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 37
+  },
   "errors": []
 }

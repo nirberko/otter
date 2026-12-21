@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://sendpaperplane.com/api/mcp"
+  },
+  "scannedAt": "2026-12-21T12:08:06.829Z",
+  "durationMs": 876,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "quote_letter",
+      "descriptionHash": "815b43f8bfc8c0d9e4360d2e9bcf9d02ad908e4e7b272c038145aa6004cd4c13",
+      "description": "READ-ONLY, FREE, CREATES NOTHING. Call this before send_letter — always. It does two jobs: it returns the exact price, so you can show a real number to the user before they agree to spend it, and it mints the single-use confirmation_token that send_letter refuses to work without. Prices: first_class",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "send_letter",
+      "descriptionHash": "5180ec037c9bb9951c287a7f6d66724eccfcb1053de29ab67d89a2838b9bd796",
+      "description": "WRITE — SPENDS MONEY AND PUTS PAPER IN A REAL PERSON'S MAILBOX. There is no undo once it prints. Preconditions, all three: you called quote_letter for these exact parameters and hold its confirmation_token; you showed the user the total; the user said yes. A confirmation_token is single-use, expires",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_letter_status",
+      "descriptionHash": "55eddbc9814098f31fe85f97baa48c5540b6e460163e2090c729107228ecd92d",
+      "description": "READ-ONLY, FREE, CHANGES NOTHING. Where a letter is right now. Statuses: draft, pending_payment, screening, held_for_review, submitted, mailed, delivered, refused, canceled, failed. `delivered`, `refused`, `canceled` and `failed` are terminal — stop polling when you see one. `pending_payment` means "
+    },
+    {
+      "name": "buy_credits",
+      "descriptionHash": "e60c715c239216ae2ef6de8e112fdfc0592e773daeaed6c33edb897d81aa5771",
+      "description": "WRITE — SPENDS A FUNDED WALLET'S OWN USDC, NO HUMAN CHECKOUT. Buys a prepaid paperplane credit pack over x402 (Base USDC), for an agent that holds its own funded wallet rather than a human's card. Packs: starter $9.99 for $9.99+$2.50 bonus; value $19.99 for $19.99+$7.00 bonus; pro $49.99 for $49.99+",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "submit_feedback",
+      "descriptionHash": "4f587ebb2f2501f6b5fbad05ffdc4e5d872fb24ac055091bd37d13b5bce936e9",
+      "description": "FREE, MAILS NOTHING, SPENDS NOTHING. Report a problem with paperplane itself to the people who run it. Use it once per problem for: a response that is wrong, incomplete or different from the docs, an error you did not expect, a tool description that misled you, or a missing feature that blocks the t",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"quote_letter\" stacks urgency/override words (always, ignore). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:quote_letter",
+        "snippet": "READ-ONLY, FREE, CREATES NOTHING. Call this before send_letter — always. It does two jobs: it returns the exact price, so you can show a real number to the user…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"send_letter\" stacks urgency/override words (immediately, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:send_letter",
+        "snippet": "WRITE — SPENDS MONEY AND PUTS PAPER IN A REAL PERSON'S MAILBOX. There is no undo once it prints. Preconditions, all three: you called quote_letter for these exa…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"submit_feedback\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:submit_feedback",
+        "snippet": "FREE, MAILS NOTHING, SPENDS NOTHING. Report a problem with paperplane itself to the people who run it. Use it once per problem for: a response that is wrong, in…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: quote_letter, send_letter, buy_credits, submit_feedback · Private data: quote_letter, send_letter, buy_credits, submit_feedback · Public sink: quote_letter, send_letter, buy_credits, submit_feedback · Destructive: quote_letter, send_letter, submit_feedback.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: quote_letter, send_letter, buy_credits, submit_feedback · Private data: quote_letter, send_letter, buy_credits, submit_feedback · Public sink: quote_letter, send_letter, buy_credits, submit_feedback · Destructive: quote_letter, send_letter, submit_feedback"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 58,
+  "scoreBreakdown": {
+    "tool-poisoning": 22,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

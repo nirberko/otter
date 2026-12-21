@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.kitsdeals.com"
   },
-  "scannedAt": "2026-11-30T16:05:14.204Z",
-  "durationMs": 1644,
+  "scannedAt": "2026-12-21T12:34:41.153Z",
+  "durationMs": 490,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "search_deals",
-      "descriptionHash": "8b2f59e9041024dec0013ed3d33bd59de6970a9358fc4f0dbbf3f87629091346",
-      "description": "Search live, human-reviewed deals by keyword. Matching is token-AND over product name, brand, category, and merchant. Returns up to 5 active deals (best score first) with price, discount, condition, merchant, product URL, and a server-verified human_summary sentence. Zero matches is a normal result ",
+      "descriptionHash": "9bba68a69fb5945e37fcae25416c7b93d696fcc3fc4f4c273204b7ccb8f8ffd2",
+      "description": "Search live, human-reviewed deals by keyword. Matching is token-AND over product name, brand, model number, category, and merchant. Returns up to 5 active deals by default (max 10, best score first) with price, discount, condition, merchant, product URL, and a server-verified human_summary sentence.",
       "labels": [
         "untrusted-content",
         "private-data"
@@ -75,6 +75,15 @@
       ]
     },
     {
+      "name": "configure_watch_webhook",
+      "descriptionHash": "f36996ead216a3159103cd58b1dddf20512faebde42fa6d291e4fce40fd3262a",
+      "description": "Attach a public HTTPS callback to an existing watch and save signing.secret on first attachment. Use action=test to send a signed synthetic event to the attached receiver. Check its acknowledgement before relying on push.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
       "name": "cancel_watch",
       "descriptionHash": "053857f18155b1808115f1334207ef8705b777b135cd6a1c149f1b7c457f5935",
       "description": "Stop deliveries for a watch: the feed URL dies immediately and the webhook deactivates. Idempotent. Sourcing for an already-promoted product continues (shared watchlist state) — cancellation affects this watch's delivery only.",
@@ -93,21 +102,47 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"configure_watch_webhook\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:configure_watch_webhook",
+        "snippet": "Attach a public HTTPS callback to an existing watch and save signing.secret on first attachment. Use action=test to send a signed synthetic event to the attache…"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp.kitsdeals.com\" exposes tools that together enable an exfiltration flow. Untrusted content: search_deals, register_watch, check_watch · Private data: search_deals, get_deal, register_watch, report_outcome · Public sink: register_watch, check_watch, update_watch, cancel_watch.",
+      "detail": "Server \"mcp.kitsdeals.com\" exposes tools that together enable an exfiltration flow. Untrusted content: search_deals, register_watch, check_watch · Private data: search_deals, get_deal, register_watch, configure_watch_webhook, report_outcome · Public sink: register_watch, check_watch, update_watch, configure_watch_webhook, cancel_watch.",
       "evidence": {
         "source": "server:mcp.kitsdeals.com",
-        "snippet": "Untrusted content: search_deals, register_watch, check_watch · Private data: search_deals, get_deal, register_watch, report_outcome · Public sink: register_watch, check_watch, update_watch, cancel_watch"
+        "snippet": "Untrusted content: search_deals, register_watch, check_watch · Private data: search_deals, get_deal, register_watch, configure_watch_webhook, report_outcome · Public sink: register_watch, check_watch, update_watch, configure_watch_webhook, cancel_watch"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_deals\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_deals",
+        "snippet": "before: \"Search live, human-reviewed deals by keyword. Matching is token-AND over product name, brand, category, and merchant. Returns up to 5 active deals (best score first) with price, discount, condition, merchant, product URL, and a server-verified human_summary sentence. Zero matches is a normal result \" → after: \"Search live, human-reviewed deals by keyword. Matching is token-AND over product name, brand, model number, category, and merchant. Returns up to 5 active deals by default (max 10, best score first) with price, discount, condition, merchant, product URL, and a server-verified human_summary sentence.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 50,
   "scoreBreakdown": {
+    "tool-poisoning": 30,
     "toxic-flow": 20
   },
   "errors": []

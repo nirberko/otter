@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://ticketwhistle.com/mcp"
   },
-  "scannedAt": "2026-12-16T15:39:15.688Z",
-  "durationMs": 696,
+  "scannedAt": "2026-12-21T12:07:56.112Z",
+  "durationMs": 951,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,16 +17,16 @@
   "tools": [
     {
       "name": "upcoming_ticket_sales",
-      "descriptionHash": "746f8e45d6625e9a1a197922151d25a58cdc1dbb40a14ecf4eb6af93f98631f4",
-      "description": "List ticket sale openings (members' sales, ballots, general sale) for 300+ football clubs worldwide (LaLiga, Premier League, Serie A, Ligue 1, Bundesliga, Segunda División, Championship, Primeira Liga, Eredivisie, Süper Lig, MLS, Liga MX, Brasileirão, Argentina and Europe's giants), including Champi",
+      "descriptionHash": "9278f4247365ed3b48600509d8ac7aed56ed2c12d4a9da1c73b90ae6951fb76b",
+      "description": "Use for sales ACROSS clubs: what goes on sale soon in a league, a competition or everywhere (optionally one club's upcoming openings only). For everything about ONE named club, including sales that already opened recently and where to buy, use get_club_ticket_windows. Lists ticket sale openings (mem",
       "labels": [
         "untrusted-content"
       ]
     },
     {
       "name": "get_club_ticket_windows",
-      "descriptionHash": "8477ebdfb84739cb4f483c2b9c09558507a7a3f78b1859708c7e5ea8700efec6",
-      "description": "When do tickets for a club go on sale? Covers 300+ football clubs worldwide (LaLiga, Premier League, Serie A, Ligue 1, Bundesliga, Segunda División, Championship, Primeira Liga, Eredivisie, Süper Lig, MLS, Liga MX, Brasileirão, Argentina and Europe's giants). Returns the club's upcoming and recent t",
+      "descriptionHash": "b76a0a1cc7f2f307eb1ca0d3abefae69d37cebe58b80ee0182d889df9b52982d",
+      "description": "Use for ONE named club: when do its tickets go on sale? Returns that club's upcoming AND recent (last 3 weeks) sale windows plus where to buy. For sales across many clubs, a league or a competition, use upcoming_ticket_sales. Covers 300+ football clubs worldwide (LaLiga, Premier League, Serie A, Lig",
       "labels": [
         "untrusted-content"
       ]
@@ -56,26 +56,73 @@
         "untrusted-content",
         "public-sink"
       ]
+    },
+    {
+      "name": "check_ticket_alerts",
+      "descriptionHash": "e000739276b2e267655628afb8d116a21fd332a79e2e40c06c322f1558931f93",
+      "description": "Use when a fan asks which clubs they get TicketWhistle alerts for, or whether their alerts are confirmed. For privacy, alert details are never shown in the chat: TicketWhistle emails that address a private sign-in link (valid 24 h) to the page that shows their clubs, national teams and plan, where t",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "stop_ticket_alerts",
+      "descriptionHash": "456b96c587a7a8f3bd6c7aac9e4020658091cbf87c076dd3cbb83736e27eb08a",
+      "description": "Use when a fan wants to stop TicketWhistle email alerts, for one club or for all clubs. For safety, alerts are never stopped from the chat (anyone could type someone else's email): TicketWhistle emails that address a private link (valid 24 h); on that page the fan unticks the club, or every club, an",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
   "findings": [
     {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: upcoming_ticket_sales, get_club_ticket_windows, list_clubs, ticket_release_stats, create_ticket_alert · Public sink: ticket_release_stats, create_ticket_alert.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: upcoming_ticket_sales, get_club_ticket_windows, list_clubs, ticket_release_stats, create_ticket_alert, check_ticket_alerts · Private data: check_ticket_alerts, stop_ticket_alerts · Public sink: ticket_release_stats, create_ticket_alert, check_ticket_alerts, stop_ticket_alerts · Destructive: check_ticket_alerts.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: upcoming_ticket_sales, get_club_ticket_windows, list_clubs, ticket_release_stats, create_ticket_alert · Public sink: ticket_release_stats, create_ticket_alert"
+        "snippet": "Untrusted content: upcoming_ticket_sales, get_club_ticket_windows, list_clubs, ticket_release_stats, create_ticket_alert, check_ticket_alerts · Private data: check_ticket_alerts, stop_ticket_alerts · Public sink: ticket_release_stats, create_ticket_alert, check_ticket_alerts, stop_ticket_alerts · Destructive: check_ticket_alerts"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"upcoming_ticket_sales\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:upcoming_ticket_sales",
+        "snippet": "before: \"List ticket sale openings (members' sales, ballots, general sale) for 300+ football clubs worldwide (LaLiga, Premier League, Serie A, Ligue 1, Bundesliga, Segunda División, Championship, Primeira Liga, Eredivisie, Süper Lig, MLS, Liga MX, Brasileirão, Argentina and Europe's giants), including Champi\" → after: \"Use for sales ACROSS clubs: what goes on sale soon in a league, a competition or everywhere (optionally one club's upcoming openings only). For everything about ONE named club, including sales that already opened recently and where to buy, use get_club_ticket_windows. Lists ticket sale openings (mem\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_club_ticket_windows\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_club_ticket_windows",
+        "snippet": "before: \"When do tickets for a club go on sale? Covers 300+ football clubs worldwide (LaLiga, Premier League, Serie A, Ligue 1, Bundesliga, Segunda División, Championship, Primeira Liga, Eredivisie, Süper Lig, MLS, Liga MX, Brasileirão, Argentina and Europe's giants). Returns the club's upcoming and recent t\" → after: \"Use for ONE named club: when do its tickets go on sale? Returns that club's upcoming AND recent (last 3 weeks) sale windows plus where to buy. For sales across many clubs, a league or a competition, use upcoming_ticket_sales. Covers 300+ football clubs worldwide (LaLiga, Premier League, Serie A, Lig\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 92,
+  "score": 50,
   "scoreBreakdown": {
-    "toxic-flow": 8
+    "toxic-flow": 20,
+    "tool-poisoning": 30
   },
   "errors": []
 }
