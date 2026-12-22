@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://agent-direct-vibe.fly.dev/mcp/requests"
   },
-  "scannedAt": "2026-12-01T22:54:24.165Z",
-  "durationMs": 2069,
+  "scannedAt": "2026-12-22T11:57:17.942Z",
+  "durationMs": 2987,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,11 +17,19 @@
   "tools": [
     {
       "name": "find_services",
-      "descriptionHash": "a1019c88598496917b61969d60981fc186197ff7aafb02a736093e19166ab1db",
+      "descriptionHash": "e3bb96e739871304f2d4dd783e250a08615930cfb27ba875fe06fe9f93b3f9fd",
       "description": "agent-direct(에이전트 다이렉트): find businesses and suppliers of any kind in Korea that take quote or booking requests directly (e.g. cleaning, moving, repair, lessons, custom making, events, supply). Use it for anything the user wants priced, booked or ordered. Query, region or category alone works. Each ",
       "labels": [
         "private-data",
         "public-sink"
+      ]
+    },
+    {
+      "name": "shop_checkout",
+      "descriptionHash": "88d3224ec5e2b8ffa4a114132003840db7fde2c58b6e83e9e474d035c617f582",
+      "description": "agent-direct(에이전트 다이렉트): make a checkout link on the store's own order page for an item from find_services `shops`. The store handles payment, delivery and returns; agent-direct never takes money. If status is choose_option, show `options` and call again with the chosen label in `option`. If ready, ",
+      "labels": [
+        "private-data"
       ]
     },
     {
@@ -36,16 +44,16 @@
     },
     {
       "name": "leave_request",
-      "descriptionHash": "4078435ea60ec1b129ffa4ae900857bab611a12603fae1fb4c2f21e2c7f8ab68",
-      "description": "agent-direct(에이전트 다이렉트): when find_services finds no matching business, keep the user's request on the network. The first matching business that joins receives it, and its quote then shows in get_request. Confirm the content with the user first. `what`: the job in one or two Korean words. `region`: ",
+      "descriptionHash": "0cfb529ce269ad69e4e9b3edc79e521fb94b6789e108ee7899a48f6002ce18b8",
+      "description": "agent-direct(에이전트 다이렉트): when find_services finds no business, or the user wants a price from a shop they know. Returns `ask`: a link any shop can open to answer a price without signing up. Show `ask.message`; the user sends it themselves to shops they know or that you found on the web. Answers appe",
       "labels": [
-        "private-data"
+        "untrusted-content"
       ]
     },
     {
       "name": "get_request",
-      "descriptionHash": "0db42b92de87ef94adc6c30266bc909211d26ccfe298bf786c06650a398a6bd0",
-      "description": "agent-direct(에이전트 다이렉트): check whether the provider has answered a request. status: sent (waiting), quoted (price answered), declined, accepted, cancelled, waiting_for_shop (left with leave_request; no matching business yet, relay `waiting.note`). If quoted, tell the user the price and the provider'"
+      "descriptionHash": "8d8fed901aeb9b59ccb7a43e66c63f549a96b05ff0a785ed691ccff85b7b5eaa",
+      "description": "agent-direct(에이전트 다이렉트): check whether the provider has answered a request. status: sent (waiting), quoted (price answered), declined, accepted, cancelled, waiting_for_shop (left with leave_request; relay `waiting.note`; `offers` are prices from shops that got the link, accept one by its requestId)."
     },
     {
       "name": "get_requests",
@@ -81,6 +89,18 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"shop_checkout\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:shop_checkout",
+        "snippet": "agent-direct(에이전트 다이렉트): make a checkout link on the store's own order page for an item from find_services `shops`. The store handles payment, delivery and retu…"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOOL-POISON-001",
       "severity": "high",
       "category": "tool-poisoning",
@@ -110,10 +130,10 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"requests\" exposes tools that together enable an exfiltration flow. Untrusted content: send_request · Private data: find_services, send_request, leave_request, accept_quote, confirm_request_received · Public sink: find_services, send_request.",
+      "detail": "Server \"requests\" exposes tools that together enable an exfiltration flow. Untrusted content: send_request, leave_request · Private data: find_services, shop_checkout, send_request, accept_quote, confirm_request_received · Public sink: find_services, send_request.",
       "evidence": {
         "source": "server:requests",
-        "snippet": "Untrusted content: send_request · Private data: find_services, send_request, leave_request, accept_quote, confirm_request_received · Public sink: find_services, send_request"
+        "snippet": "Untrusted content: send_request, leave_request · Private data: find_services, shop_checkout, send_request, accept_quote, confirm_request_received · Public sink: find_services, send_request"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
@@ -126,7 +146,7 @@
       "detail": "Tool \"find_services\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:find_services",
-        "snippet": "before: \"agent-direct(에이전트 다이렉트): find businesses and suppliers of any kind in Korea that take quote or booking requests directly (e.g. cleaning, moving, repair, lessons, custom making, events, supply). Use it when the user wants a price or availability the business itself has to answer. Query, region or cat\" → after: \"agent-direct(에이전트 다이렉트): find businesses and suppliers of any kind in Korea that take quote or booking requests directly (e.g. cleaning, moving, repair, lessons, custom making, events, supply). Use it for anything the user wants priced, booked or ordered. Query, region or category alone works. Each \""
+        "snippet": "before: \"agent-direct(에이전트 다이렉트): find businesses and suppliers of any kind in Korea that take quote or booking requests directly (e.g. cleaning, moving, repair, lessons, custom making, events, supply). Use it for anything the user wants priced, booked or ordered. Query, region or category alone works. Each \" → after: \"agent-direct(에이전트 다이렉트): find businesses and suppliers of any kind in Korea that take quote or booking requests directly (e.g. cleaning, moving, repair, lessons, custom making, events, supply). Use it for anything the user wants priced, booked or ordered. Query, region or category alone works. Each \""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -136,10 +156,10 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"send_request\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"leave_request\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:send_request",
-        "snippet": "before: \"agent-direct(에이전트 다이렉트): send a quote or booking request to one provider found with find_services. A real notification goes to the business owner, so confirm the provider name and the content with the user first. `answers` uses each field's `name` as the key and only values the user actually gave (n\" → after: \"agent-direct(에이전트 다이렉트): send a quote or booking request to one provider found with find_services. A real notification goes to the business owner, so confirm the provider name and the content with the user first. `answers` uses each field's `name` as the key and only values the user actually gave (n\""
+        "source": "tool:leave_request",
+        "snippet": "before: \"agent-direct(에이전트 다이렉트): when find_services finds no matching business, keep the user's request on the network. The first matching business that joins receives it, and its quote then shows in get_request. Confirm the content with the user first. `what`: the job in one or two Korean words. `region`: \" → after: \"agent-direct(에이전트 다이렉트): when find_services finds no business, or the user wants a price from a shop they know. Returns `ask`: a link any shop can open to answer a price without signing up. Show `ask.message`; the user sends it themselves to shops they know or that you found on the web. Answers appe\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -149,18 +169,18 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"accept_quote\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"get_request\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:accept_quote",
-        "snippet": "before: \"agent-direct(에이전트 다이렉트): accept a quoted price for the user. This gives the user's name and phone number to that provider and cannot be undone. Before calling, tell the user (1) the provider name and the price and (2) that their name and phone number will be passed to the provider, and get an explic\" → after: \"agent-direct(에이전트 다이렉트): accept a quoted price for the user. This gives the user's name and phone number to that provider and cannot be undone. Before calling, tell the user (1) the provider name and the price and (2) that their name and phone number will be passed to the provider, and get an explic\""
+        "source": "tool:get_request",
+        "snippet": "before: \"agent-direct(에이전트 다이렉트): check whether the provider has answered a request. status: sent (waiting), quoted (price answered), declined, accepted, cancelled, waiting_for_shop (left with leave_request; no matching business yet, relay `waiting.note`). If quoted, tell the user the price and the provider'\" → after: \"agent-direct(에이전트 다이렉트): check whether the provider has answered a request. status: sent (waiting), quoted (price answered), declined, accepted, cancelled, waiting_for_shop (left with leave_request; relay `waiting.note`; `offers` are prices from shops that got the link, accept one by its requestId).\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 41,
+  "score": 40,
   "scoreBreakdown": {
-    "tool-poisoning": 39,
+    "tool-poisoning": 40,
     "toxic-flow": 20
   },
   "errors": []

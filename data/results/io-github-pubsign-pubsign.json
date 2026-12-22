@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.pubsign.org/mcp"
   },
-  "scannedAt": "2026-12-18T10:58:52.564Z",
-  "durationMs": 570,
+  "scannedAt": "2026-12-22T12:10:09.380Z",
+  "durationMs": 435,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,31 +17,137 @@
   "tools": [
     {
       "name": "check_domain",
-      "descriptionHash": "ee354906b918a96c2a5db8c09d2bb978a7072f6e5b3802f714139cd6f1d0ab2d",
-      "description": "Run the 8-point read-only Public Sign (_pubsign) DNSSEC, RFC 9530 digest, and RFC 9421 Ed25519 check for any public domain.",
-      "labels": [
-        "destructive"
-      ]
-    },
-    {
-      "name": "get_signed_facts",
-      "descriptionHash": "0f3fd491dae8a1722f39bf764c1b1b8ea5f72bdb31b6312c32f6edb2f36aec34",
-      "description": "Fetch and check a domain's signed /.well-known/pubsign record with NEG-06 injection stripping and exact-domain NEG-07 binding.",
+      "descriptionHash": "41e59fd67e3719a450335393c534f9eaaa9b314b4e5411b12dad162c1e7b7c1d",
+      "description": "Check a public domain's _pubsign DNS TXT record, RFC 9530 digest, and RFC 9421 Ed25519 signature.",
       "labels": [
         "private-data"
       ]
     },
     {
+      "name": "get_signed_facts",
+      "descriptionHash": "8e2179e80f5a33ecbd31f3cb5fcab1121e2bee636a966d0890518fa9d85b2135",
+      "description": "Read a domain's signed /.well-known/pubsign JSON document with NEG-06 sanitization and optional topic filtering.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "check_official_contact",
+      "descriptionHash": "ccc1723853116f276fd143a27a4b8cb578cf28c5fe30fc38ca5189432a66ba68",
+      "description": "Check whether a public email, phone, SMS short code, or URL is signed by an exact domain (POS-02, NEG-07, NEG-08).",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "inspect_dns_record",
+      "descriptionHash": "7e6a7164d58860d110cbbf37287cc70e4b540a8274ed759df3f3d1d4f8005769",
+      "description": "Inspect raw _pubsign DNS TXT records, DNSSEC AD bit, TTL, CNAME status, and JWK thumbprints with zero HTTP fetches.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "validate_http_signature",
+      "descriptionHash": "e64fd4434d848c024625243fda1d7acc6e0133d034c1d8008098c9be8ee8a6e8",
+      "description": "Check an HTTP response's RFC 9530 Content-Digest and RFC 9421 Ed25519 signature against a domain's _pubsign key."
+    },
+    {
       "name": "run_conformance_vectors",
-      "descriptionHash": "6c24a5f7d02e92a0c945282606c1c103d6eae3c3895934a79e10ac1ea54bd2e1",
-      "description": "Run all 10 deterministic Public Sign Golden Conformance Vectors (POS-01..02, NEG-01..08).",
+      "descriptionHash": "9880572fff9c7720bed7b046784337f41713e50f71b193db0a34bd8476e8f784",
+      "description": "Run all 10 deterministic Public Sign Golden Conformance Vectors (POS-01 to 02, NEG-01 to 08) with SHA-256 parity.",
       "labels": [
         "destructive"
       ]
+    },
+    {
+      "name": "check_envelope",
+      "descriptionHash": "cd4b085353f11f1a4a4e99c92e65ac0cf7af5f146033ef48df5370285e792cf7",
+      "description": "Check a portable pubsign.envelope.v1 detached signature against a domain's _pubsign DNS key."
+    },
+    {
+      "name": "recheck_domain_live",
+      "descriptionHash": "9a8268874f69f0550fed60257788332154346732352933dce6c0fc17706a2149",
+      "description": "Bypass the 30-second cache to recheck a domain from the Domain Inspector UI (10s per-domain cooldown)."
+    },
+    {
+      "name": "get_vector_detail",
+      "descriptionHash": "3f9047e706f476e51c11d8e7c302df80f6497dd4c01660b0a8be8705228d3bd1",
+      "description": "Fetch raw cryptographic inputs for one Golden Conformance Vector inside the Conformance Matrix UI."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"check_envelope\" references sensitive artifacts (.env). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:check_envelope",
+        "snippet": "Check a portable pubsign.envelope.v1 detached signature against a domain's _pubsign DNS key."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: check_official_contact · Private data: check_domain, get_signed_facts, check_official_contact, inspect_dns_record · Public sink: check_official_contact · Destructive: run_conformance_vectors.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: check_official_contact · Private data: check_domain, get_signed_facts, check_official_contact, inspect_dns_record · Public sink: check_official_contact · Destructive: run_conformance_vectors"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_domain\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_domain",
+        "snippet": "before: \"Run the 8-point read-only Public Sign (_pubsign) DNSSEC, RFC 9530 digest, and RFC 9421 Ed25519 check for any public domain.\" → after: \"Check a public domain's _pubsign DNS TXT record, RFC 9530 digest, and RFC 9421 Ed25519 signature.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_signed_facts\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_signed_facts",
+        "snippet": "before: \"Fetch and check a domain's signed /.well-known/pubsign record with NEG-06 injection stripping and exact-domain NEG-07 binding.\" → after: \"Read a domain's signed /.well-known/pubsign JSON document with NEG-06 sanitization and optional topic filtering.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"run_conformance_vectors\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:run_conformance_vectors",
+        "snippet": "before: \"Run all 10 deterministic Public Sign Golden Conformance Vectors (POS-01..02, NEG-01..08).\" → after: \"Run all 10 deterministic Public Sign Golden Conformance Vectors (POS-01 to 02, NEG-01 to 08) with SHA-256 parity.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 43,
+  "scoreBreakdown": {
+    "tool-poisoning": 38,
+    "toxic-flow": 20
+  },
   "errors": []
 }

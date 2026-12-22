@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://delivery.geniemobility.ai/mcp"
+  },
+  "scannedAt": "2026-12-22T12:30:00.094Z",
+  "durationMs": 690,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "check_availability",
+      "descriptionHash": "040d8b6c734a30bdf9cd16f5d7e6227ed68fbcd20e22805b677be2c6a712c6cf",
+      "description": "Side effects: none (read-only live courier snapshot; does not book, charge, or dispatch).\n        Check live courier availability BEFORE starting an errand or booking (laundry, package return, grocery/retail\n        pickup, lunch/meal, or parcel). Returns whether a courier is on duty and free (avail",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "get_delivery_quote",
+      "descriptionHash": "6cf1bc800cce64b2d3331d8d92fa96deba8b2d72f8ba9643423996d13677343e",
+      "description": "Side effects: persists an expiring quote (10 minutes); does not book, charge, or dispatch. Step 1 of quote -> reserve -> confirm. Price a same-day San Francisco courier errand (laundry, package return, grocery/retail pickup, lunch/meal, or small sealed package); only pickup and dropoff addresses are",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "reserve_delivery",
+      "descriptionHash": "f3f262f42b5c22b5b63b494b6015a1720a553e1f0e94570c17755b75abc006e4",
+      "description": "Side effects: persists a 5-minute capacity hold; does not confirm, charge, or dispatch. Step 2 of quote -> reserve -> confirm.\n        Holds courier capacity for an unexpired quote for 5 minutes. Next, show the quoted addresses and total and call\n        confirm_delivery once the user approves. Requ"
+    },
+    {
+      "name": "confirm_delivery",
+      "descriptionHash": "e9928097d6a799c3b9307f151c6d88f98c72e527748c5062cb21ceedef2e64a9",
+      "description": "Side effects: books the delivery, authorizes the saved card (fake gateway for the directory-reviewer account), and may\n        queue a courier. Irreversible except cancel_delivery before pickup. Step 3 of quote -> reserve -> confirm. Call only after\n        the user explicitly approves the quoted de"
+    },
+    {
+      "name": "submit_pickup_details",
+      "descriptionHash": "000cec344c651bdca61f9d41d5f234adb6c223986f11c0282d6faa730b410a56",
+      "description": "Side effects: moves a waiting delivery to queued so a courier can start.\n        Opt-in wait-for-pickup only: use this only when the quote set wait_for_pickup_details=true, which waits in\n        awaiting_pickup_details after confirm. Call it after the merchant (restaurant, store, or other pickup) h",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_delivery_status",
+      "descriptionHash": "b0c947d9cbbbb24efb5a6df9c81e52f4f174569028a5bddca2be36ea677d6c0d",
+      "description": "Side effects: none (read-only; does not book, charge, or dispatch). Read a delivery's current status and ordered event timeline.\n        Statuses: payment_pending (card authorization in progress), awaiting_pickup_details (wait_for_pickup_details=true only),\n        queued, in_transit (picked up), co"
+    },
+    {
+      "name": "cancel_delivery",
+      "descriptionHash": "265c5e70255a1f99541e7b2dd9d82243173c0e4bbdcaf4f011dd29e0b9001549",
+      "description": "Side effects: cancels the delivery if not yet picked up and voids the payment hold. Allowed while payment_pending,\n        awaiting_pickup_details or queued. Once the delivery is in_transit (picked up) or finished it can no longer be cancelled."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"get_delivery_quote\" is 2806 chars, far longer than this server's median (526). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:get_delivery_quote",
+        "snippet": "Side effects: persists an expiring quote (10 minutes); does not book, charge, or dispatch. Step 1 of quote -> reserve -> confirm. Price a same-day San Francisco…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"get_delivery_quote\" stacks urgency/override words (immediately, always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:get_delivery_quote",
+        "snippet": "Side effects: persists an expiring quote (10 minutes); does not book, charge, or dispatch. Step 1 of quote -> reserve -> confirm. Price a same-day San Francisco…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_delivery_status\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_delivery_status",
+        "snippet": "Side effects: none (read-only; does not book, charge, or dispatch). Read a delivery's current status and ordered event timeline. Statuses: payment_pending (card…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "medium",
+      "category": "toxic-flow",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: check_availability, get_delivery_quote · Public sink: get_delivery_quote, submit_pickup_details.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: check_availability, get_delivery_quote · Public sink: get_delivery_quote, submit_pickup_details"
+      },
+      "confidence": 0.45,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 70,
+  "scoreBreakdown": {
+    "tool-poisoning": 22,
+    "toxic-flow": 8
+  },
+  "errors": []
+}

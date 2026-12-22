@@ -8,19 +8,245 @@
     "kind": "url",
     "ref": "https://vi.91jiguang.com/api/mcp"
   },
-  "scannedAt": "2026-12-14T21:23:43.689Z",
-  "durationMs": 2011,
+  "scannedAt": "2026-12-22T12:11:48.832Z",
+  "durationMs": 5382,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: {\"error\":{\"code\":\"invalid_api_key\",\"message\":\"API Key 无效或已停用\"},\"request_id\":\"req_XpOzXB4sh1DO5zWv\"}"
+      "name": "get_balance",
+      "descriptionHash": "959958cba89af8617772691c8682cb1ecd67d5449083b4e97c17483e628d43a1",
+      "description": "免费查询当前账号剩余积分和并发额度 data.concurrency_limits。各项是上限，不能当作每秒请求数或剩余名额。带有效 Key 时其它工具的返回里也带 credits_balance（当前余额），报价或提交前先看够不够，不够就告诉用户还差多少。"
+    },
+    {
+      "name": "list_image_models",
+      "descriptionHash": "57cb001d1253f3d8d0fd653f411e06e3b0bc7f10f61c8ac4e51749ae7f098f87",
+      "description": "不带 Key 显示公开价，带有效 Key 显示账号价和并发额度 data.concurrency_limits。查询可用图片模型、输入要求、参数组合和有效积分价格。不收费，生成前必须读取，不猜模型 ID 或价格。"
+    },
+    {
+      "name": "list_video_models",
+      "descriptionHash": "baecc89c183051bb486fbbab75aab2705f9b4054ca6f95efec2e449023e7f084",
+      "description": "不带 Key 显示公开价，带有效 Key 显示账号价和并发额度 data.concurrency_limits。查询可用视频模型的摘要，包括模型 ID、名称、参考图 / 参考视频要求、参数和可选值、价格区间（pricing.min_credits～max_credits）。不收费，生成前必须读取，不猜模型 ID、生成模式或参数。完整价格表和可用的参数组合用 get_model 按 ID 查；这一单准确要多少积分用 quote_generation 算。"
+    },
+    {
+      "name": "get_model",
+      "descriptionHash": "2a6b816ea53be418cfeefa9c564b28536c909513b19e87b4ac742a943c0f2c70",
+      "description": "不带 Key 显示公开价，带有效 Key 显示账号价和并发额度 data.concurrency_limits。按模型 ID 查一个模型的完整信息（图片、视频都行），包括全部参数和可选值、能用的参数组合（parameter_constraints.allowed_combinations）、完整价格表（pricing.rules，每条 when 是一组参数、credits 是这组的价格）。不收费。"
+    },
+    {
+      "name": "prepare_image_upload",
+      "descriptionHash": "d174654535d30fa58db636cd17dc415ad38c08f8bfe832db8d495d46d82c2ae9",
+      "description": "只在参考图是本地文件时使用：申请当前账号参考图上传地址，用 upload.headers 向 upload.url PUT 本地图片，成功后使用 data.id。参考图是网络图片链接（任意公开 HTTP(S) 地址）时直接放进 images，不要上传，上传会占用户存储并产生费用。",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "quote_generation",
+      "descriptionHash": "6195ead2692f4ff24bf01f5cce6676f7439371ac77bef1182f04cbda90e86698",
+      "description": "下单前试算，不建任务、不扣积分：按和真下单完全一样的规则检查模型、素材和参数，返回这一单要扣的准确积分（data.credits）和补齐默认值后的参数（data.parameters）。用户明确要求出图、改图或做视频时，告知模型、参数、数量和预计总积分后直接提交，指定批量也无需再次询问。用户只询价或要求等回复时，报价后暂停。提交时沿用试算的 model、input、parameters。试算并发由 quote_requests 单独限制，超额可立即返回 429 account_busy。按 retry_after_seconds 等待后重试。"
+    },
+    {
+      "name": "create_image_generation",
+      "descriptionHash": "459ab96d6d8e90959d2c3a60d48e6db755611392d2bd1fdb67aa3220f72989fc",
+      "description": "按用户要求生成图片或修改参考图，按积分收费。用 list_image_models 选模型和参数，用 quote_generation 试算。告知模型、数量和预计积分后直接提交，无需再次询问。idempotency_key：每个新任务生成一个新的；超时或网络出错重试同一个任务时用原来的键和完全相同的参数，不会重复创建、重复扣分。返回 gen_* 只代表已受理，之后用 get_generation 查结果。create_requests 限制同时受理的下单请求数，勿按 QPS 解读。收到 gen_* 即可提交下一单，无需等生成完成。下单排队最多等 create_queue_wait_second"
+    },
+    {
+      "name": "create_video_generation",
+      "descriptionHash": "be41091745ca0aafc841efa35d401666723941bbb55fab56a4d07f56338ee0cc",
+      "description": "按用户要求生成视频，按积分收费。用 list_video_models 选模型（完整价格表、参数组合见 get_model），用 quote_generation 试算。告知模型、时长、数量和预计积分后直接提交，无需再次询问。参考图支持 HTTP(S) URL（包括已有出图结果）或 asset ID；参考视频只支持当前账号已上传的视频 asset ID，video_durations 与 videos 一一对应。不支持 audio。idempotency_key：每个新任务生成一个新的；超时重试同一个任务时用原来的键和完全相同的参数。返回 gen_* 后用 get_generation 查询，"
+    },
+    {
+      "name": "get_generation",
+      "descriptionHash": "8d9e61d6fd2b2426973e3790017ab262b7d7568c149108f1fdbaa6c66278ea02",
+      "description": "查询本人当前应用的图片或视频生成任务。传 wait_seconds（建议 20，最多 25）时服务端最多等这么久、任务一结束马上返回，没结束就再调一次；不传就每 10 秒查一次。succeeded/failed/canceled 为终态并停止；成功取 output.assets。等待超时继续查询原 ID，不新建任务。失败时看 error.type 和 error.retryable：retryable 为 true 可以换新的幂等键原样再提交一次；为 false 要先按 error.message 改提示词、素材或参数，原样重试还会失败。",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "list_generations",
+      "descriptionHash": "810c8d5cc2a399b5c79ad01d53891bc6cdbb9c90d35b14b7ebf93bd2ec339d12",
+      "description": "列出当前账号通过接口提交的生成任务，新的在前；可按 status 筛选。用来找回以前的 gen_* 或看最近有没有失败。不收费。"
+    },
+    {
+      "name": "list_assets",
+      "descriptionHash": "67391c6376889432bd88ddb8eee9d382863d3b73a4fcb5bea71355f703f02415",
+      "description": "列出已上传、还能用的素材（asset_*）和还没用过的数量。没用过的最多留 1000 个、24 小时，超过时自动清掉最早的。不收费。"
+    },
+    {
+      "name": "delete_asset",
+      "descriptionHash": "ab85cae719c4ab4b99ef74649961377157074cb58a4f0ffd4fbce2ac55ff9701",
+      "description": "删除一个已上传的素材，释放用户存储空间。正在被任务使用时会返回 409 asset_in_use，等任务结束再删；删除后不能恢复。",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "clear_unused_assets",
+      "descriptionHash": "b0ae037c16d5564f95f7e1a548762c1a9bd5955140dce221f18a92c8dceafabb",
+      "description": "一次清掉所有上传后还没用过的素材。会删掉刚上传、正准备提交的，先向用户确认再传 confirmed=true。"
+    },
+    {
+      "name": "get_webhook",
+      "descriptionHash": "8b01099b14eea7fd8899fd57357f5c2e056efaf92dfaf18c846f2c6b733ac31b",
+      "description": "查看任务完成通知（Webhook）的配置：地址、是否启用、最近一次测试结果。不收费。",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "set_webhook",
+      "descriptionHash": "fbd8658626913c3bac0cfcfc4898eafcd87cb7d5a225b3df473f782bf7dfc6f9",
+      "description": "设置任务完成通知：生成成功或失败时，平台向这个地址 POST 一条 JSON，不用一直轮询。地址必须是公网能访问的 HTTPS；用户没有自己的服务器就不用配，照常用 get_generation 查询即可。第一次设置或 rotate_secret=true 时返回 signing_secret，只出现这一次：直接写进接收服务的环境变量，并在接收代码里校验签名（算法见接入指南 Webhook 一节）。每个账号只有一个地址，再次设置会覆盖，改之前先用 get_webhook 看现有配置并告诉用户。设好后用 test_webhook 验证。",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "delete_webhook",
+      "descriptionHash": "0e35ce315275c7842e3d659bbcc5b44c017c79ec77f663da0af39b5030d11d35",
+      "description": "删除任务完成通知的配置，没送到的通知也不再发。先向用户确认。",
+      "labels": [
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "test_webhook",
+      "descriptionHash": "82fe2797258ec155be90bc7dd363638b057d838d3ecf264b83dc8e4326b08193",
+      "description": "往已配置的地址发一条测试通知（type 为 endpoint.test），返回对方有没有正常收到。每分钟最多 1 次。",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "prepare_video_upload",
+      "descriptionHash": "22dbd91a6ce04b06607d253d77254dc3c72a9469f31a00f3205c3d752ddd0137",
+      "description": "申请 MP4 视频上传地址（≤20MB）：用 upload.headers 向 upload.url PUT 本地视频，成功后使用 data.id。用于爆款拆解的原片，或视频生成的参考视频。",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "create_viral_breakdown",
+      "descriptionHash": "6d907d99cf03b4bd0fc121037357c2617011bc985a3703c7ae93876953fbe408",
+      "description": "爆款复刻第 1 步：把一条爆款带货视频拆成结构（钩子、逐段画面/口播/字幕、卖点、节奏、可复用结构）。收费 0.19 积分/条，失败自动退回；视频要先用 prepare_video_upload 上传（MP4，≤60 秒）。取得用户确认后传 confirmed=true；必填稳定 idempotency_key，超时重试保持同键。返回 brk_* 后用 get_viral_breakdown 查询，一般 30–90 秒完成。"
+    },
+    {
+      "name": "get_viral_breakdown",
+      "descriptionHash": "3c1a57be256e5f15859288c2cc1bf1115eb6939c908d2a1ec14e12c2acb79af5",
+      "description": "查询爆款拆解。每 10 秒查一次，succeeded/failed 为终态；成功时 result 是结构化拆解，markdown 是可直接给用户看的报告。"
+    },
+    {
+      "name": "list_viral_breakdowns",
+      "descriptionHash": "a6ad15dffee988f3e7a51b548b9bc8160c7510e1a0515b58fdedf704c0e1bf1c",
+      "description": "列出当前账号最近 50 条爆款拆解（包括用户在网页上做的），用来找以前拆过的原片。不收费。"
+    },
+    {
+      "name": "create_clone_plan",
+      "descriptionHash": "9f73e2f9e94c219e41206714d6dc2dc9deee183bef78b6466344e357aa76e678",
+      "description": "爆款复刻第 2 步：照着一条已成功的爆款拆解，为用户自己的商品写复刻镜头表，并拼好出片用的 prompt 和参考图顺序。不扣积分；mode=structure（默认）每次占用户一次 AI 助手每日次数，mode=replace（原片当参考视频，换人或换商品）不占次数，原片有人露脸要人物图，商品图可不传（不传就只换人、商品照原片）。在上一版基础上改：current 传上一版 result.shots 并写 instruction；只重写一个镜头再加 shot_index。必填稳定 idempotency_key。返回 cpl_* 后用 get_clone_plan 查询。"
+    },
+    {
+      "name": "get_clone_plan",
+      "descriptionHash": "ee6377b063a63071e095022db1c4f66b7d21d3b13688f0898e44b93c734fdbf5",
+      "description": "查询换品改写结果（每 5–10 秒查一次，一般 20–60 秒）。succeeded 后把 result.generation.input 作为 create_video_generation 的 input，model 和 parameters 按 list_video_models 选（duration 参考 suggested_parameters）。用户已要求出片时，告知模型和预计积分后直接提交。结果保留 24 小时。"
+    },
+    {
+      "name": "list_canvases",
+      "descriptionHash": "3f4ec175d2b287bd13e90e702b72925a031fdda98f16f189d0d8264a8ea523f2",
+      "description": "列出当前账号的画布和版本。"
+    },
+    {
+      "name": "create_canvas",
+      "descriptionHash": "4efde4ee39e4b401ed668efa5aada5171d031187f23f1faa74422cfb6d0877c8",
+      "description": "创建一张空画布，返回画布 ID、revision 和 board_url。不扣生成积分；响应不确定时先查画布列表，避免重复创建。"
+    },
+    {
+      "name": "get_canvas",
+      "descriptionHash": "5b401f850011794876083b6e6e20899ee18219654d861a09369dc143a53bf2b8",
+      "description": "读取当前账号画布内容、revision 和可打开链接。写入前读取最新版本。"
+    },
+    {
+      "name": "import_generation_to_canvas",
+      "descriptionHash": "a5d5a1c31413cd1c55e30232738c17e455e8de284d6a96612c7321651ca60d16",
+      "description": "把本人当前应用已成功的图片或视频生成结果加入画布。result_indexes 从 0 开始，省略表示全部。expected_revision 使用刚读取的版本；409 时重读后按用户意图重试。相同结果不会重复导入，不触发生成或扣费。"
+    },
+    {
+      "name": "tk_get_overview",
+      "descriptionHash": "70fe7fbd7f9cc478d6dca668dfb3cfd0377e11f6e46472a9b07316361ceb204f",
+      "description": "TK运营中心「数据大盘」：全部店铺一次看全，包括店铺数与状态（封店、限单、健康分偏低、已搁置）、违规风险与近 30 天趋势、按币种的保证金合计、评价与差评率、最近违规，以及「需要处理」的待办（快到申诉截止、未回复差评、保证金要补、久未同步的店）。先调这个，再按待办去查明细。只读、不扣积分，只给这个账号自己绑定的店（数据由 TK 插件同步，返回里带最近同步时间，告诉用户数据是什么时候的）。分页看返回里的 total / pagination；403 tk_access_denied 表示账号没开通 TK运营中心，409 tk_shop_health_disabled 表示要用户先打开「店铺健康统"
+    },
+    {
+      "name": "tk_list_shops",
+      "descriptionHash": "b3074fe83d8cc22c08d6456bed89e168ee8b08c9d896afd55399ddb89a737330",
+      "description": "TK运营中心「店铺管理」：每家店的备注、店名、ShopCode、地区、标签、链接数量、SPS、健康分、保证金、最近同步时间、是否搁置。只读、不扣积分，只给这个账号自己绑定的店（数据由 TK 插件同步，返回里带最近同步时间，告诉用户数据是什么时候的）。分页看返回里的 total / pagination；403 tk_access_denied 表示账号没开通 TK运营中心，409 tk_shop_health_disabled 表示要用户先打开「店铺健康统计」。"
+    },
+    {
+      "name": "tk_list_shop_health",
+      "descriptionHash": "c0f76347a415670e8d7e256ed6f4c26191cb6a7a719da1e986c9624ae6e41e1f",
+      "description": "TK运营中心「健康与评价」：每家店的健康分、违规条数（含严重违规）、差评数与差评率、未回复差评，并带最近几条违规。需要用户在 TK运营中心打开「店铺健康统计」。只读、不扣积分，只给这个账号自己绑定的店（数据由 TK 插件同步，返回里带最近同步时间，告诉用户数据是什么时候的）。分页看返回里的 total / pagination；403 tk_access_denied 表示账号没开通 TK运营中心，409 tk_shop_health_disabled 表示要用户先打开「店铺健康统计」。"
+    },
+    {
+      "name": "tk_list_violations",
+      "descriptionHash": "889fc926f62b523bc9c1ddf6bc2f7e3f834f6ac6831eaaad37bea575f0b322ab",
+      "description": "TK运营中心「违规记录」：每条违规的店铺、国家、违规类型与原因、违规大类、处罚、处理建议、申诉状态与申诉截止、被罚商品（判罚库有标题和主图时带上）。可按大类、处罚、申诉状态、申诉截止天数、时间筛选。需要打开「店铺健康统计」。只读、不扣积分，只给这个账号自己绑定的店（数据由 TK 插件同步，返回里带最近同步时间，告诉用户数据是什么时候的）。分页看返回里的 total / pagination；403 tk_access_denied 表示账号没开通 TK运营中心，409 tk_shop_health_disabled 表示要用户先打开「店铺健康统计」。"
+    },
+    {
+      "name": "tk_list_risk_products",
+      "descriptionHash": "2812fc6fc9d3ecb5262587f721c8859b49d4ded853c472da92a5cb52b1f742dc",
+      "description": "TK运营中心「侵权商品」：自动比对命中判罚库 / 品牌词的商品，和自己被平台判罚过的商品；每条带风险等级、命中原因与证据。view=all 时是同步上来的全部商品。只读、不扣积分，只给这个账号自己绑定的店（数据由 TK 插件同步，返回里带最近同步时间，告诉用户数据是什么时候的）。分页看返回里的 total / pagination；403 tk_access_denied 表示账号没开通 TK运营中心，409 tk_shop_health_disabled 表示要用户先打开「店铺健康统计」。"
+    },
+    {
+      "name": "tk_list_deposits",
+      "descriptionHash": "38066295192051a841a1c7e5a8eab480967caaa49e25680050f201e52255b8c3",
+      "description": "TK运营中心「保证金管理」：每家店的保证金余额、可提、冻结、是否不足 / 待补缴、最近提取；带 shop_id + region_code 时返回这家店的保证金流水。只读、不扣积分，只给这个账号自己绑定的店（数据由 TK 插件同步，返回里带最近同步时间，告诉用户数据是什么时候的）。分页看返回里的 total / pagination；403 tk_access_denied 表示账号没开通 TK运营中心，409 tk_shop_health_disabled 表示要用户先打开「店铺健康统计」。"
+    },
+    {
+      "name": "tk_list_funds",
+      "descriptionHash": "b645a05f3992def6c0e626e8093b4c2929fc8adb5a4a02d9a945305abcca6a0e",
+      "description": "TK运营中心「在途资金与回款」：每家店的在途资金（待结算）和本月 / 上月回款；带 shop_id + region_code 时返回这家店的回款记录。只读、不扣积分，只给这个账号自己绑定的店（数据由 TK 插件同步，返回里带最近同步时间，告诉用户数据是什么时候的）。分页看返回里的 total / pagination；403 tk_access_denied 表示账号没开通 TK运营中心，409 tk_shop_health_disabled 表示要用户先打开「店铺健康统计」。"
+    },
+    {
+      "name": "tk_list_brand_words",
+      "descriptionHash": "5b5d5e1aed7e954226b13ae60d45576e0dddeccae43cbc8fc4551d34137ca958",
+      "description": "TK运营中心「判罚品牌词」：按国家整理的判罚品牌词（全站共用、只读），商品标题含这些词容易被判侵权，写标题或选品前可以先查。只读、不扣积分，只给这个账号自己绑定的店（数据由 TK 插件同步，返回里带最近同步时间，告诉用户数据是什么时候的）。分页看返回里的 total / pagination；403 tk_access_denied 表示账号没开通 TK运营中心，409 tk_shop_health_disabled 表示要用户先打开「店铺健康统计」。"
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"set_webhook\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:set_webhook",
+        "snippet": "设置任务完成通知：生成成功或失败时，平台向这个地址 POST 一条 JSON，不用一直轮询。地址必须是公网能访问的 HTTPS；用户没有自己的服务器就不用配，照常用 get_generation 查询即可。第一次设置或 rotate_secret=true 时返回 signing_secret，只出现这一次：直接写进接…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "medium",
+      "category": "toxic-flow",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_generation · Public sink: prepare_image_upload, get_webhook, set_webhook, delete_webhook, test_webhook, prepare_video_upload · Destructive: delete_asset, delete_webhook.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_generation · Public sink: prepare_image_upload, get_webhook, set_webhook, delete_webhook, test_webhook, prepare_video_upload · Destructive: delete_asset, delete_webhook"
+      },
+      "confidence": 0.45,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 72,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 8
+  },
+  "errors": []
 }

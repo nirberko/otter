@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://socialbatchapi.com/mcp"
   },
-  "scannedAt": "2026-12-19T10:17:05.882Z",
-  "durationMs": 2106,
+  "scannedAt": "2026-12-22T11:53:21.759Z",
+  "durationMs": 3532,
   "layers": {
     "metadata": true,
     "static": false
@@ -25,7 +25,7 @@
     },
     {
       "name": "batch_profiles",
-      "descriptionHash": "143ee04698a88512af31cdae7c728f94c82a9e7ae5bb42170fa5d67d12a0bebf",
+      "descriptionHash": "eb7afbe37f6262a00fe4b7f4f54defb799e8bd0892b360ca990908db94cfdbc4",
       "description": "Use plan_task first for natural-language requests. For titles only do not buy account details. Fetch account profiles (bio, follower and post counts), optionally with recent posts, for 1 to 100 accounts across 16 social platforms. Pass profile URLs or 'platform:@handle' strings. Set include_posts ex",
       "labels": [
         "untrusted-content",
@@ -34,7 +34,7 @@
     },
     {
       "name": "batch_comments",
-      "descriptionHash": "beddf4ccb945e3aebf045c9d532724ce29f4045c26017dc0298d9b526136a43d",
+      "descriptionHash": "aa39324e80de34b245184e069b2f09441a0e5db0c6b512214a68a8d298accae6",
       "description": "Fetch top or recent public comments for 1 to 200 social post/video URLs across 16 platforms. Returns deduplicated comment text and likes; authors and reply counts depend on the platform (TikTok has neither). WeChat: 315 credits per article, no charge for empty comments. Omit limit for all available ",
       "labels": [
         "untrusted-content",
@@ -43,17 +43,20 @@
     },
     {
       "name": "batch_search",
-      "descriptionHash": "1d8e88cb41567247bfa4a8ab11811466a1ba5104c9fe8217cf12b60a608c4665",
-      "description": "Search public social posts across 16 platforms in a single batch (1 to 50 platform+query pairs). For Facebook posts use one explicit hashtag such as #footballreels; Facebook account search accepts plain keywords and returns public Pages only. Pass either `queries` as [{platform, query}] objects OR `",
+      "descriptionHash": "4c708454404bb95712015d5ce95e65a0902e8d31adde7aab29eaded6d3fe6128",
+      "description": "Search public social posts across 16 platforms in a single batch (1 to 50 platform+query pairs). For Facebook posts use one explicit hashtag such as #footballreels; Facebook account search accepts plain keywords and returns public Pages only. For X post search, x_search_empty means we could not veri",
       "labels": [
         "untrusted-content",
-        "destructive"
+        "public-sink"
       ]
     },
     {
       "name": "batch_status",
-      "descriptionHash": "7d3948d577bed583b08bac8dfe31d6020caeb8e0af2cd9000505833e2b92b48a",
-      "description": "Check progress and retrieve paginated results of an async batch by `batch_id`."
+      "descriptionHash": "50cdc9da030e403a52d0768ea04df152356b913ce67dca4b3085b30c35681497",
+      "description": "Check progress and retrieve paginated results of an async batch by `batch_id`. For a plan with results_paginated=true, results is null. Call batch_status for each result_batches entry using its batch_status arguments, increasing offset by jobs returned. Do not submit the plan again.",
+      "labels": [
+        "public-sink"
+      ]
     },
     {
       "name": "account_balance",
@@ -78,7 +81,7 @@
     },
     {
       "name": "run_plan",
-      "descriptionHash": "6b42b865d9633938a9ce9cf32a6e6509748933b9fe19b79e66753fd7f074559c",
+      "descriptionHash": "f2d4ccdde5bf28b4663f3e6ae4478ca97df14d6eb7f4e81169f2453cdc0df651",
       "description": "Only after approval. Repeat the exact plan_task inputs plus plan_id and a unique request_id reused on retry. If paid_billing_mode is metered, get explicit approval for usage-based charges without a run cap, send confirm_metered=true and omit max_credits. Otherwise set max_credits to the approved res",
       "labels": [
         "public-sink",
@@ -87,6 +90,18 @@
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"batch_search\" is 3148 chars, far longer than this server's median (560). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:batch_search",
+        "snippet": "Search public social posts across 16 platforms in a single batch (1 to 50 platform+query pairs). For Facebook posts use one explicit hashtag such as #footballre…"
+      },
+      "confidence": 0.4
+    },
     {
       "id": "MCP-TOOL-POISON-003",
       "severity": "high",
@@ -104,10 +119,10 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: batch_posts, batch_profiles, batch_comments, batch_search, batch_quote · Private data: plan_task · Public sink: batch_profiles, batch_comments, run_plan · Destructive: batch_search, run_plan.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: batch_posts, batch_profiles, batch_comments, batch_search, batch_quote · Private data: plan_task · Public sink: batch_profiles, batch_comments, batch_search, batch_status, run_plan · Destructive: run_plan.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: batch_posts, batch_profiles, batch_comments, batch_search, batch_quote · Private data: plan_task · Public sink: batch_profiles, batch_comments, run_plan · Destructive: batch_search, run_plan"
+        "snippet": "Untrusted content: batch_posts, batch_profiles, batch_comments, batch_search, batch_quote · Private data: plan_task · Public sink: batch_profiles, batch_comments, batch_search, batch_status, run_plan · Destructive: run_plan"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
@@ -120,7 +135,7 @@
       "detail": "Tool \"batch_profiles\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:batch_profiles",
-        "snippet": "before: \"Use plan_task first for natural-language requests. For titles only do not buy account details. Fetch account profiles (bio, follower/post counts) plus recent posts feed in a single call for 1 to 100 accounts across 16 social platforms. Pass profile URLs or 'platform:@handle' strings. For WeChat arti\" → after: \"Use plan_task first for natural-language requests. For titles only do not buy account details. Fetch account profiles (bio, follower and post counts), optionally with recent posts, for 1 to 100 accounts across 16 social platforms. Pass profile URLs or 'platform:@handle' strings. Set include_posts ex\""
+        "snippet": "before: \"Use plan_task first for natural-language requests. For titles only do not buy account details. Fetch account profiles (bio, follower and post counts), optionally with recent posts, for 1 to 100 accounts across 16 social platforms. Pass profile URLs or 'platform:@handle' strings. Set include_posts ex\" → after: \"Use plan_task first for natural-language requests. For titles only do not buy account details. Fetch account profiles (bio, follower and post counts), optionally with recent posts, for 1 to 100 accounts across 16 social platforms. Pass profile URLs or 'platform:@handle' strings. Set include_posts ex\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -133,7 +148,7 @@
       "detail": "Tool \"batch_comments\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:batch_comments",
-        "snippet": "before: \"Fetch top or recent public comments for 1 to 200 social post/video URLs across 16 platforms. Returns clean deduplicated comment text, likes, reply counts, and authors. WeChat: 315 credits per article, no charge for empty comments. For the available top-level list use batch_posts with products=['comm\" → after: \"Fetch top or recent public comments for 1 to 200 social post/video URLs across 16 platforms. Returns deduplicated comment text and likes; authors and reply counts depend on the platform (TikTok has neither). WeChat: 315 credits per article, no charge for empty comments. Omit limit for all available \""
+        "snippet": "before: \"Fetch top or recent public comments for 1 to 200 social post/video URLs across 16 platforms. Returns deduplicated comment text and likes; authors and reply counts depend on the platform (TikTok has neither). WeChat: 315 credits per article, no charge for empty comments. Omit limit for all available \" → after: \"Fetch top or recent public comments for 1 to 200 social post/video URLs across 16 platforms. Returns deduplicated comment text and likes; authors and reply counts depend on the platform (TikTok has neither). WeChat: 315 credits per article, no charge for empty comments. Omit limit for all available \""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -146,7 +161,7 @@
       "detail": "Tool \"batch_search\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:batch_search",
-        "snippet": "before: \"Search public social posts across 16 platforms in a single batch (1 to 50 platform+query pairs). For Facebook posts use one explicit hashtag such as #footballreels. Account search accepts plain keywords for public pages. Pass either `queries` as [{platform, query}] objects OR `platforms` + `keywords\" → after: \"Search public social posts across 16 platforms in a single batch (1 to 50 platform+query pairs). For Facebook posts use one explicit hashtag such as #footballreels; Facebook account search accepts plain keywords and returns public Pages only. Pass either `queries` as [{platform, query}] objects OR `\""
+        "snippet": "before: \"Search public social posts across 16 platforms in a single batch (1 to 50 platform+query pairs). For Facebook posts use one explicit hashtag such as #footballreels; Facebook account search accepts plain keywords and returns public Pages only. Pass either `queries` as [{platform, query}] objects OR `\" → after: \"Search public social posts across 16 platforms in a single batch (1 to 50 platform+query pairs). For Facebook posts use one explicit hashtag such as #footballreels; Facebook account search accepts plain keywords and returns public Pages only. For X post search, x_search_empty means we could not veri\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -156,36 +171,10 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"account_balance\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"batch_status\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:account_balance",
-        "snippet": "before: \"Free call: check current credit balance, pending reservations, tier limits, and the credit price sheet per platform. 1 credit = $0.0001 ($1 = 10,000 credits).\" → after: \"Free call: check current credit balance, credits on hold, tier limits, and the credit price sheet per platform. 1 credit = $0.0001 ($1 = 10,000 credits).\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"batch_quote\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:batch_quote",
-        "snippet": "before: \"Estimate a batch at current prices for 0 credits. No data fetch, job or credit hold. Use the same inputs as the matching fetch tool plus action. Returns estimated_total_credits, reserved_total_credits, invalid_items, duplicate_items and per-item details. For transcripts, check the tier maximum becau\" → after: \"Estimate a batch at current prices for 0 credits. No data fetch, job or credit hold. Use the same inputs as the matching fetch tool plus action. Returns estimated_total_credits, reserved_total_credits, invalid_items, duplicate_items and per-item details. For transcripts, audio transcription can cost\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"plan_task\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:plan_task",
-        "snippet": "before: \"Free, no orders. Use a natural-language intent or goal with targets or a platform and query. Specify title_contains, min_followers, max_followers, top_k or budget_credits as needed. For needs_choice present choices once; repeat with choice. Show the ceiling before charging.\" → after: \"Free, no orders. A redacted intent goes to DeepSeek. Omit secrets. Structured goal and targets or platform and query stay local. Set goal=search_accounts with a keyword, collection with a collection ID, trending for the platform board. Specify title_contains, min_followers, max_followers, top_k, tra\""
+        "source": "tool:batch_status",
+        "snippet": "before: \"Check progress and retrieve paginated results of an async batch by `batch_id`.\" → after: \"Check progress and retrieve paginated results of an async batch by `batch_id`. For a plan with results_paginated=true, results is null. Call batch_status for each result_batches entry using its batch_status arguments, increasing offset by jobs returned. Do not submit the plan again.\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
@@ -198,15 +187,15 @@
       "detail": "Tool \"run_plan\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:run_plan",
-        "snippet": "before: \"Only after approval. Repeat the exact plan_task inputs plus plan_id, max_credits equal to reserved_credits or the quoted reuse_cap_credits, and a unique request_id reused on retry. Poll batch_status with run_id as batch_id.\" → after: \"Only after approval. Repeat the exact plan_task inputs plus plan_id and a unique request_id reused on retry. If paid_billing_mode is metered, get explicit approval for usage-based charges without a run cap, send confirm_metered=true and omit max_credits. Otherwise set max_credits to the approved res\""
+        "snippet": "before: \"Only after approval. Repeat the exact plan_task inputs plus plan_id and a unique request_id reused on retry. If paid_billing_mode is metered, get explicit approval for usage-based charges without a run cap, send confirm_metered=true and omit max_credits. Otherwise set max_credits to the approved res\" → after: \"Only after approval. Repeat the exact plan_task inputs plus plan_id and a unique request_id reused on retry. If paid_billing_mode is metered, get explicit approval for usage-based charges without a run cap, send confirm_metered=true and omit max_credits. Otherwise set max_credits to the approved res\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 38,
+  "score": 40,
   "scoreBreakdown": {
-    "tool-poisoning": 43,
+    "tool-poisoning": 40,
     "toxic-flow": 20
   },
   "errors": []

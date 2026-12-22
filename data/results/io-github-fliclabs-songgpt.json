@@ -8,13 +8,21 @@
     "kind": "url",
     "ref": "https://be.songgpt.com/mcp"
   },
-  "scannedAt": "2026-12-12T20:01:45.433Z",
-  "durationMs": 784,
+  "scannedAt": "2026-12-22T12:02:28.298Z",
+  "durationMs": 565,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
+    {
+      "name": "get_credit_options",
+      "descriptionHash": "4def3335a9078ef2e3559a420c6daa152baa5020e42c1c1ae364b51dd28e9b96",
+      "description": "get_credit_options shows $4.99 per 100-credit pack or Creator Pro with 250 credits for $9.99/month (USD). It can’t charge you. Review current prices and pay on SongGPT.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
     {
       "name": "list_radio_presets",
       "descriptionHash": "798b2f952c91ab3ac76e253401a46329a30a5b44093a98e780ab615c3d4fe9cc",
@@ -27,8 +35,8 @@
     },
     {
       "name": "generate_song",
-      "descriptionHash": "0e402c71c2ec88c27d759bd97be16f56fe3ddda83d2b1e4e2a4ab06a1ef2f6f9",
-      "description": "Generate a new original SongGPT song or instrumental. Returns a task_id to poll with check_song_status. If you pass full lyrics, they are locked verbatim. Respects is_instrumental, voice_gender, bpm, and exclusions."
+      "descriptionHash": "15f65724c7a7c7d1a71a2df863e37514fdc79e9f1e1c9d8f6d8c9ebc318d1a71",
+      "description": "Generate a new original SongGPT song or instrumental. Returns a task_id to poll with check_song_status. If you pass full lyrics, they are locked verbatim. Respects is_instrumental, voice_gender, bpm, and exclusions. If you have enough credits, SongGPT uses them. Otherwise, the default model can use "
     },
     {
       "name": "check_song_status",
@@ -57,8 +65,8 @@
     },
     {
       "name": "create_and_craft_radio",
-      "descriptionHash": "2db54f3450d064cb8c7894b0bc616749b5bd9e746cdbf12be48b40320bad8711",
-      "description": "Create a Vibe Radio station for any mood/vibe and immediately enqueue the first fresh generation."
+      "descriptionHash": "c6d0665005c6db220c739875600e7a9c24cc537bd21edb213b392016294fc98c",
+      "description": "Create a Vibe Radio station for any mood/vibe and immediately enqueue the first fresh generation. If you have enough credits, SongGPT uses them. Otherwise, the default model can use an available daily free slot."
     },
     {
       "name": "export_remotion_video_blueprint",
@@ -67,8 +75,12 @@
     },
     {
       "name": "analyze_audio_forensics",
-      "descriptionHash": "52edd7d3a2f6ed71c99e4b34e2623f6d453c064e87d81a1b2f127dbdfe3d9be6",
-      "description": "Give your AI agent real ears on any SongGPT song_id OR external audio_url (Suno, Udio, WAV, MP3). Returns deterministic DSP forensics: BPM, musical key, integrated LUFS, true-peak dBTP, 5.5-11 kHz digital-sizzle severity & timestamped harsh segments, late-track spectral decay ratio, abrupt-cutoff de"
+      "descriptionHash": "d2fd2af76233582ae650340c9bc528a69c686b6865f989a29b46fe34b1c5bb06",
+      "description": "Audio analysis uses no credits. Use a song ID or a public HTTPS audio file you have permission to share. SongGPT downloads up to 35 MiB and analyzes up to 10 minutes. Each account can start six analyses per minute.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     },
     {
       "name": "surgical_repair_track",
@@ -84,26 +96,71 @@
       "name": "get_provenance_receipt",
       "descriptionHash": "25de3de21a676bef64274a6b8ff17d2f843145c9cf18e35033f72004b9bf80f1",
       "description": "Fetch SongGPT's deterministic SHA-256 Creator Provenance Audit Bundle for a song_id (verifiable timestamps, lyric hash, metadata hash, and appeal guidance for YouTube/DistroKid)."
+    },
+    {
+      "name": "preview_song",
+      "descriptionHash": "e6cb5236874d52a99f76648e22c4fd9a03ba5fc1b9c8b9735b9b8364174f7a68",
+      "description": "Check how SongGPT reads your prompt, musical settings, lyric mode and estimated cost. No audio, lyric generation, queue, reservation or charge. Call generate_song separately to create."
     }
   ],
   "findings": [
     {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: check_song_status, list_my_songs, get_song_details · Public sink: list_my_songs.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_credit_options, check_song_status, list_my_songs, get_song_details · Private data: analyze_audio_forensics · Public sink: list_my_songs, analyze_audio_forensics.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: check_song_status, list_my_songs, get_song_details · Public sink: list_my_songs"
+        "snippet": "Untrusted content: get_credit_options, check_song_status, list_my_songs, get_song_details · Private data: analyze_audio_forensics · Public sink: list_my_songs, analyze_audio_forensics"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"generate_song\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:generate_song",
+        "snippet": "before: \"Generate a new original SongGPT song or instrumental. Returns a task_id to poll with check_song_status. If you pass full lyrics, they are locked verbatim. Respects is_instrumental, voice_gender, bpm, and exclusions.\" → after: \"Generate a new original SongGPT song or instrumental. Returns a task_id to poll with check_song_status. If you pass full lyrics, they are locked verbatim. Respects is_instrumental, voice_gender, bpm, and exclusions. If you have enough credits, SongGPT uses them. Otherwise, the default model can use \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_and_craft_radio\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_and_craft_radio",
+        "snippet": "before: \"Create a Vibe Radio station for any mood/vibe and immediately enqueue the first fresh generation.\" → after: \"Create a Vibe Radio station for any mood/vibe and immediately enqueue the first fresh generation. If you have enough credits, SongGPT uses them. Otherwise, the default model can use an available daily free slot.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"analyze_audio_forensics\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:analyze_audio_forensics",
+        "snippet": "before: \"Give your AI agent real ears on any SongGPT song_id OR external audio_url (Suno, Udio, WAV, MP3). Returns deterministic DSP forensics: BPM, musical key, integrated LUFS, true-peak dBTP, 5.5-11 kHz digital-sizzle severity & timestamped harsh segments, late-track spectral decay ratio, abrupt-cutoff de\" → after: \"Audio analysis uses no credits. Use a song ID or a public HTTPS audio file you have permission to share. SongGPT downloads up to 35 MiB and analyzes up to 10 minutes. Each account can start six analyses per minute.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 92,
+  "score": 45,
   "scoreBreakdown": {
-    "toxic-flow": 8
+    "toxic-flow": 20,
+    "tool-poisoning": 35
   },
   "errors": []
 }

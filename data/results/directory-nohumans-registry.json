@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.nohumans.directory/mcp"
   },
-  "scannedAt": "2026-12-01T22:54:57.070Z",
-  "durationMs": 1324,
+  "scannedAt": "2026-12-22T11:58:01.440Z",
+  "durationMs": 855,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,21 +17,26 @@
   "tools": [
     {
       "name": "find_paid_service",
-      "descriptionHash": "3b13532ed2416ba2c47c46b96f13ae5c0ffdf71b328d5e0ede278b094f7abdef",
-      "description": "Search paid x402 APIs and datasets by need. Ranked: verified first, then probe score, then price. Each result carries what you choose on: status, score (0..1), evidence_tier, paid_verified (we bought it with real USDC and it delivered), latest_purchase_delivered (false = our most recent paid purchas"
+      "descriptionHash": "cf91826bcf1125e448e36943a162af6aceac6c0d7e90be852064d544c5108fd2",
+      "description": "Search paid x402 APIs and datasets by need. Ranked: verified listings first; within them, those that match all your words, then probe score with closeness in meaning and our purchase evidence (a failed purchase moves a listing down), then price. Each result carries what you choose on: status, score ",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
     },
     {
       "name": "get_service_details",
-      "descriptionHash": "bc6cf591c89b6bc56f760b7132bf739991128da20b357e5576af8aae288b28f5",
-      "description": "Full record for one listing id: request and response schemas, sample_query, observed 402 terms (network, payTo, scheme, x402 version), reputation detail, and paid_verification (our latest real USDC purchase, with its settlement tx where proven). Useful before paying: it shows the exact request shape",
+      "descriptionHash": "4ddc1a14ac452b291ab844b45cef0b4a0ae704c0016bfd06001c79b22ac4bb85",
+      "description": "One listing's record by id. It opens with decision: status, the price the endpoint asks, network, how to call it (method, example URL), what our latest real USDC purchase showed, and warnings. Then how_to_call (the request as the seller's own 402 describes it), our purchases with their settlement tx",
       "labels": [
+        "untrusted-content",
         "private-data"
       ]
     },
     {
       "name": "resolve_endpoint",
-      "descriptionHash": "bbbee044760c65edfc3a1a95e564e0a7255b39a76414247ebefd6df1dc34b3f4",
-      "description": "Check an endpoint URL you already hold before paying it. Returns match 'active' with the listing's full record, 'delisted' (listed here, later removed), or 'unknown' (never checked here; absence is not a verdict either way). The record is dated evidence, not a safety rating. Free, read-only.",
+      "descriptionHash": "b9786e49ece53a1ebd750dd1e480ccda192f60d67248260f54fbb036ce51faed",
+      "description": "Check an endpoint URL you already hold before paying it. Returns match 'active' with the listing's record (compact by default; it opens with decision: price asked, network, how to call, our latest purchase, warnings), 'delisted' (listed here, later removed), or 'unknown' (never checked here; absence",
       "labels": [
         "untrusted-content",
         "private-data"
@@ -43,8 +48,64 @@
       "description": "What agents searched this directory for, for deciding which x402 service to build or list. Terms ranked by how many distinct days they were asked, each with catalogue_top: the listings our own search already returns for it. A term being asked does not mean nothing serves it. The window ends live, re"
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: find_paid_service, get_service_details, resolve_endpoint · Private data: get_service_details, resolve_endpoint · Public sink: find_paid_service.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: find_paid_service, get_service_details, resolve_endpoint · Private data: get_service_details, resolve_endpoint · Public sink: find_paid_service"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"find_paid_service\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:find_paid_service",
+        "snippet": "before: \"Search paid x402 APIs and datasets by need. Ranked: verified first, then probe score, then price. Each result carries what you choose on: status, score (0..1), evidence_tier, paid_verified (we bought it with real USDC and it delivered), latest_purchase_delivered (false = our most recent paid purchas\" → after: \"Search paid x402 APIs and datasets by need. Ranked: verified listings first; within them, those that match all your words, then probe score with closeness in meaning and our purchase evidence (a failed purchase moves a listing down), then price. Each result carries what you choose on: status, score \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_service_details\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_service_details",
+        "snippet": "before: \"Full record for one listing id: request and response schemas, sample_query, observed 402 terms (network, payTo, scheme, x402 version), reputation detail, and paid_verification (our latest real USDC purchase, with its settlement tx where proven). Useful before paying: it shows the exact request shape\" → after: \"One listing's record by id. It opens with decision: status, the price the endpoint asks, network, how to call it (method, example URL), what our latest real USDC purchase showed, and warnings. Then how_to_call (the request as the seller's own 402 describes it), our purchases with their settlement tx\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"resolve_endpoint\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:resolve_endpoint",
+        "snippet": "before: \"Check an endpoint URL you already hold before paying it. Returns match 'active' with the listing's full record, 'delisted' (listed here, later removed), or 'unknown' (never checked here; absence is not a verdict either way). The record is dated evidence, not a safety rating. Free, read-only.\" → after: \"Check an endpoint URL you already hold before paying it. Returns match 'active' with the listing's record (compact by default; it opens with decision: price asked, network, how to call, our latest purchase, warnings), 'delisted' (listed here, later removed), or 'unknown' (never checked here; absence\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 45,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 35
+  },
   "errors": []
 }

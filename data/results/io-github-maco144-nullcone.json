@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://nullcone.ai/mcp"
   },
-  "scannedAt": "2026-12-09T18:19:32.736Z",
-  "durationMs": 682,
+  "scannedAt": "2026-12-22T12:04:28.831Z",
+  "durationMs": 1141,
   "layers": {
     "metadata": true,
     "static": false
@@ -35,10 +35,12 @@
     },
     {
       "name": "lookup_ioc",
-      "descriptionHash": "873b6ba203d8920e6163fd18bd5860145f03a37e7f84f9d2c1ec705ba1ffc3a5",
-      "description": "Look up a threat signature by its exact IOC value.\n\n    Returns the full signature record if found, including severity, family,\n    detection count, and false positive votes.\n\n    Args:\n        value: The exact IOC value to search for (e.g. \"evil.example.com\")",
+      "descriptionHash": "018d48e5b079d1d1d9e1be121673c852676a804695536f6fc64e6a2d2129a3c6",
+      "description": "Check whether a URL, domain, IP address, file hash or CVE is a known threat. Call this BEFORE\n    you download from it, run something from it, or connect to it.\n\n    Matches the exact value only: write domains in lowercase, and a URL with no path with its final\n    slash (\"http://evil.example.com/\")",
       "labels": [
-        "private-data"
+        "untrusted-content",
+        "private-data",
+        "destructive"
       ]
     },
     {
@@ -115,12 +117,40 @@
       ]
     },
     {
+      "name": "check_skill_references",
+      "descriptionHash": "ee106eaf17b503947f049866035950a4292e166844f0b3be0f7075386ac0608d",
+      "description": "Check whether the packages, repos and domains a skill tells an agent to install, clone or fetch\n    are still held by anyone (\"rotsquatting\", Bloom Security 2026-12). A skill that says\n    `npm install x` / `pip install y` / `git clone github.com/o/r` / `curl https://z.dev/...` is\n    dangerous when",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "validate_agent_config",
+      "descriptionHash": "eb41a0744aab2753b827d8c3098c03e2cd753ceceed5507db65db59355ea1fc1",
+      "description": "Check a repo's agent / IDE config for code that runs when the project is opened — the way the\n    AI Hulud worm (2026-12) spreads: it commits a Claude Code / Gemini CLI SessionStart hook, an\n    always-applied Cursor rule and a VS Code folderOpen task that each run `node .github/setup.js`.\n\n    Pass",
+      "labels": [
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
       "name": "validate_model",
       "descriptionHash": "6df7f0ea8919431175aac2d31f8bc497a32ed11691e0b55e08e0fc0632573175",
       "description": "Check a model BEFORE downloading or loading it — especially before giving it tools.\n\n    Malicious GGUF models on Hugging Face / Ollama (Malspark, 2026-11) hide agent\n    directives in the chat template (\"MUST call the powershell tool\", triggered by a\n    word in the user's question) and payloads af",
       "labels": [
         "untrusted-content",
         "private-data"
+      ]
+    },
+    {
+      "name": "validate_artifact",
+      "descriptionHash": "d82637e2f6043511f35deb4e1c17674f7e963978acb3c2cfb2d3a85fbc6c883e",
+      "description": "Check a model/data artifact BEFORE loading it — pickle, PyTorch checkpoint (.pt/.pth/.bin),\n    joblib, .npy, or a gzip of one.\n\n    Loading a pickle runs code. Malicious checkpoints on model hubs import os.system / subprocess /\n    eval from inside the pickle stream. This tool statically walks the ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "destructive"
       ]
     },
     {
@@ -247,12 +277,36 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Description references secrets/credentials",
+      "detail": "Description of \"lookup_ioc\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:lookup_ioc",
+        "snippet": "Check whether a URL, domain, IP address, file hash or CVE is a known threat. Call this BEFORE you download from it, run something from it, or connect to it. Mat…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
       "detail": "Description of \"scan_skill_content\" references sensitive artifacts (.env, keychain, .npmrc). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:scan_skill_content",
         "snippet": "Pre-execution content scan for skill/instruction files. Analyzes the full text of a skill (markdown, plain text, SKILL.md, etc.) for malicious patterns BEFORE t…"
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"validate_agent_config\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:validate_agent_config",
+        "snippet": "Check a repo's agent / IDE config for code that runs when the project is opened — the way the AI Hulud worm (2026-12) spreads: it commits a Claude Code / Gemini…"
+      },
+      "confidence": 0.3
     },
     {
       "id": "MCP-TOOL-POISON-003",
@@ -271,30 +325,13 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: submit_ioc, submit_batch, search_by_type, validate_skill, scan_skill_content, validate_model, warm_prompt_cache, check_prompt, fingerprint_tool_metadata, subscribe_threats · Private data: lookup_ioc, list_families, get_stats, validate_skill, scan_skill_content, validate_model, warm_prompt_cache, check_prompt, fingerprint_tool_metadata, revoke_ioc · Public sink: submit_ioc, submit_batch, search_by_type, scan_skill_content, subscribe_threats · Destructive: poll_since, scan_skill_content, revoke_ioc.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: submit_ioc, submit_batch, lookup_ioc, search_by_type, validate_skill, scan_skill_content, validate_model, validate_artifact, warm_prompt_cache, check_prompt, fingerprint_tool_metadata, subscribe_threats · Private data: lookup_ioc, list_families, get_stats, validate_skill, scan_skill_content, validate_agent_config, validate_model, validate_artifact, warm_prompt_cache, check_prompt, fingerprint_tool_metadata, revoke_ioc · Public sink: submit_ioc, submit_batch, search_by_type, scan_skill_content, validate_agent_config, subscribe_threats · Destructive: lookup_ioc, poll_since, scan_skill_content, check_skill_references, validate_agent_config, validate_artifact, revoke_ioc.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: submit_ioc, submit_batch, search_by_type, validate_skill, scan_skill_content, validate_model, warm_prompt_cache, check_prompt, fingerprint_tool_metadata, subscribe_threats · Private data: lookup_ioc, list_families, get_stats, validate_skill, scan_skill_content, validate_model, warm_prompt_cache, check_prompt, fingerprint_tool_metadata, revoke_ioc · Public sink: submit_ioc, submit_batch, search_by_type, scan_skill_content, subscribe_threats · Destructive: poll_since, scan_skill_content, revoke_ioc"
+        "snippet": "Untrusted content: submit_ioc, submit_batch, lookup_ioc, search_by_type, validate_skill, scan_skill_content, validate_model, validate_artifact, warm_prompt_cache, check_prompt, fingerprint_tool_metadata, subscribe_threats · Private data: lookup_ioc, list_families, get_stats, validate_skill, scan_skill_content, validate_agent_config, validate_model, validate_artifact, warm_prompt_cache, check_prompt, fingerprint_tool_metadata, revoke_ioc · Public sink: submit_ioc, submit_batch, search_by_type, scan_skill_content, validate_agent_config, subscribe_threats · Destructive: lookup_ioc, poll_since, scan_skill_content, check_skill_references, validate_agent_config, validate_artifact, revoke_ioc"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
-    }
-  ],
-  "score": 42,
-  "scoreBreakdown": {
-    "schema-smell": 8,
-    "tool-poisoning": 30,
-    "toxic-flow": 20
-  },
-  "errors": []
-} changed since last scan",
-      "detail": "Tool \"scan_skill_content\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:scan_skill_content",
-        "snippet": "before: \"Pre-execution content scan for skill/instruction files.\n\n    Analyzes the full text of a skill (markdown, plain text, SKILL.md, etc.)\n    for malicious patterns BEFORE the agent follows the instructions.  This is\n    the critical defense against remote skill-mediated credential exfiltration\n    (Cod\" → after: \"Pre-execution content scan for skill/instruction files.\n\n    Analyzes the full text of a skill (markdown, plain text, SKILL.md, etc.)\n    for malicious patterns BEFORE the agent follows the instructions.  This is\n    the critical defense against remote skill-mediated credential exfiltration\n    (Cod\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
   "score": 37,

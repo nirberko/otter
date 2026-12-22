@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://web.hungryhub.com/mcp"
+  },
+  "scannedAt": "2026-12-22T12:20:56.861Z",
+  "durationMs": 236,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_restaurants",
+      "descriptionHash": "6aa0a1f171c87c7a9dda73857d010f67edb3ff632e012112b7a9672aced61b2b",
+      "description": "Search Hungry Hub restaurants and dining deals in a city. Filter by free-text query (cuisine, area, dish or restaurant name), price per person and, when date, time and party_size are all given, real-time availability."
+    },
+    {
+      "name": "get_restaurant",
+      "descriptionHash": "ddc56c3a089fd13f2998e703e946a90faee4f7e8855d008912460d73c90776db",
+      "description": "Get details of one restaurant by slug: address, opening hours, cuisine, description, review scores, and whether a guest booking needs an SMS verification code (a signed-in member with a verified number skips it).",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_availability",
+      "descriptionHash": "30dadeaf48ba4b5f22c297f65c6e831d5871a2047eb9fcb1b899334a046d0415",
+      "description": "Check when a restaurant can seat a party. With days=1 (default) returns time slots for that date; with days 2-20 returns which dates are available."
+    },
+    {
+      "name": "get_packages",
+      "descriptionHash": "fdb0d05d211c41d155d168135a3a5f27f3fda1c51e5e3d2fe1e239389ba8a6e3",
+      "description": "List the dining packages (menus and prices) bookable at a restaurant for a date, time and party size. payment says how the diner pays: pay_at_restaurant, pay_online_optional (pay now online or at the restaurant), card_preauthorization (a card is held when booking, the meal is paid at the restaurant)"
+    },
+    {
+      "name": "get_add_ons",
+      "descriptionHash": "819b5821d9bda9c257cb32afc91435b9acd3ca24c1bf881aafa53741b01d074d",
+      "description": "List the restaurant add-ons (drinks, cakes, extras) on offer for a date and time. price_type says how the price counts: per_person (covers every adult) or per_item. payment is pay_at_restaurant or prepaid. bookable_in_chat and reason say whether an add-on can be added in chat, and why not.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "hold_seat",
+      "descriptionHash": "3d30ddf4a1203dc51579048ee09d955b1d885f8df8daa9ceeb72f9077bd43ffe",
+      "description": "Hold a table for 10 minutes for one package, date, time and party size, as a guest (no Hungry Hub account). Use a package_id from get_packages; kids is optional and priced at the package's kids price; add_ons are optional, see get_add_ons. Only simple pay-at-restaurant packages can be booked in chat",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "update_hold",
+      "descriptionHash": "6e6bab916ac0517175feee1887eeaec22303ddfe63056b55281dab3c22388658",
+      "description": "Change a table held by hold_seat, for example the number of kids, the special_menus, the menu_sections or the add_ons (each a full replacement list), and get the recalculated price. Pass the latest seat_lock_token and changes. Always show the user the new total_price and previous_total, and ask agai",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "confirm_booking",
+      "descriptionHash": "cdb3304d975e5f45769fbcbd68685da2557edab4c64bbfa8252e6e8902f924ef",
+      "description": "Book the table held by hold_seat. Call it only after the user has seen the price and privacy notice and agreed to book. Pass seat_lock_token from hold_seat and the diner's name, email and mobile number in international format; special_request is optional, and so is occasion_id, the id of the occasio",
+      "labels": [
+        "public-sink",
+        "destructive"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_packages\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_packages",
+        "snippet": "List the dining packages (menus and prices) bookable at a restaurant for a date, time and party size. payment says how the diner pays: pay_at_restaurant, pay_on…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_restaurant, get_add_ons · Private data: update_hold · Public sink: get_restaurant, hold_seat, confirm_booking · Destructive: confirm_booking.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_restaurant, get_add_ons · Private data: update_hold · Public sink: get_restaurant, hold_seat, confirm_booking · Destructive: confirm_booking"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://x402-agent-pay.com/facilitator/mcp"
   },
-  "scannedAt": "2026-12-01T22:53:55.887Z",
-  "durationMs": 870,
+  "scannedAt": "2026-12-22T11:56:28.561Z",
+  "durationMs": 605,
   "layers": {
     "metadata": true,
     "static": false
@@ -31,6 +31,51 @@
         "public-sink",
         "destructive"
       ]
+    },
+    {
+      "name": "x402_facilitator_heartbeat",
+      "descriptionHash": "a685b954ee4e79fa72c9eb06313e280146f353590e9984d67a288e054c4c60ad",
+      "description": "Read GET https://x402-agent-pay.com/facilitator/heartbeat. Takes no input, sends no payment and spends no gas. Path A: the settler key signs the block the facilitator last polled; recover the EIP-191 signature to the settler address to prove the settling key is loaded now. Path B: two independent pu"
+    },
+    {
+      "name": "x402_facilitator_policy_hash",
+      "descriptionHash": "8724f345f60a96bc891695abb36074b9c50195b7d93e661f717e5d388f15e854",
+      "description": "Read GET https://x402-agent-pay.com/facilitator/policy/hash. Returns the settlement policy object, a SHA-256 over its canonical JSON (sorted keys, no spaces) that you can recompute, and an HMAC-SHA256 issued by the facilitator. A different digest on a later read means the published terms changed. Fr"
+    },
+    {
+      "name": "x402_facilitator_discovery_proof",
+      "descriptionHash": "60367c7f7e040b453507c248f12d114e067a177c8c796731dd5f5225de90c8e3",
+      "description": "Read GET https://x402-agent-pay.com/facilitator/discovery/proof. Returns a compact JWS (EdDSA, Ed25519) over the SHA-256 of the OpenAPI document and the settlement terms, signed by the key in https://x402-agent-pay.com/.well-known/did.json (did:web:x402-agent-pay.com). Verify the signature, hash the",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "x402_facilitator_discovery_proof_verify",
+      "descriptionHash": "4fa2166f1ea53f5cd4ccf79bef5441e09b97e940f58dfb2f8e42df2b3534b03d",
+      "description": "Forward to POST https://x402-agent-pay.com/facilitator/discovery/proof/verify. Checks that the JWS key is in the DID document, the signature verifies, the issuer matches and the proof has not expired; pass openapi_sha256 or policy_sha256 to compare digests you computed. Returns valid plus a named re",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "x402_facilitator_solana_split_plan",
+      "descriptionHash": "181a9a073a30ca189f5274858ef7f70ddf315ad452f59ed9a217b09f39a28ae1",
+      "description": "Forward to POST https://x402-agent-pay.com/facilitator/splits/plan. Reads x402 exact-scheme Solana payment requirements the way verification will and returns each recipient and amount, or a named reasonCode such as SPLIT_REMAINDER_NOT_POSITIVE or INVALID_EXACT_SVM_SPLITS_INVALID. extra.splits is a l",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "x402_facilitator_base_splits",
+      "descriptionHash": "8d3ef4c829a99744a22f00b1c5956387924358cd2ad5a0f4ff7fae6c6299c547",
+      "description": "Read the Base split settlement contract: address, network, token, the only permitted caller, the maximum recipients, and every refusal code. Splits on Base are AgentPay's own extension; the x402 standard defines multi-recipient splits for Solana only.",
+      "labels": [
+        "private-data"
+      ]
     }
   ],
   "findings": [
@@ -45,11 +90,25 @@
         "snippet": "Forward an x402 payment envelope to POST https://x402-agent-pay.com/facilitator/verify. Recovers the EIP-712 signer, checks payee/amount/expiry/nonce/USDC balan…"
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: x402_facilitator_solana_split_plan · Private data: x402_facilitator_discovery_proof, x402_facilitator_discovery_proof_verify, x402_facilitator_solana_split_plan, x402_facilitator_base_splits · Public sink: x402_facilitator_verify, x402_facilitator_settle, x402_facilitator_discovery_proof_verify, x402_facilitator_solana_split_plan · Destructive: x402_facilitator_settle.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: x402_facilitator_solana_split_plan · Private data: x402_facilitator_discovery_proof, x402_facilitator_discovery_proof_verify, x402_facilitator_solana_split_plan, x402_facilitator_base_splits · Public sink: x402_facilitator_verify, x402_facilitator_settle, x402_facilitator_discovery_proof_verify, x402_facilitator_solana_split_plan · Destructive: x402_facilitator_settle"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 80,
+  "score": 60,
   "scoreBreakdown": {
-    "tool-poisoning": 20
+    "tool-poisoning": 20,
+    "toxic-flow": 20
   },
   "errors": []
 }

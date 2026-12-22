@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://arc-mcp.benjiprojects1404.workers.dev/mcp"
   },
-  "scannedAt": "2026-12-01T22:56:54.695Z",
-  "durationMs": 269,
+  "scannedAt": "2026-12-22T12:00:26.664Z",
+  "durationMs": 299,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "arc_balances",
-      "descriptionHash": "bba9ffad8488538a444b299f318390a74f777b254043a69c4ed2fb4fc3bd5ee3",
-      "description": "Balances of the ten Chord-listed tokens (USDC, EURC, GBPA, MXNB, WETH, cirBTC, LINK, VIRTUAL, ARGUS, ARCUS) for any Arc mainnet address. Read-only.",
+      "descriptionHash": "34f14c3e1d674b099ee673b730a5a8b3fb8a35954333a12cc67fbe6cd1b9cc1a",
+      "description": "Balances of the Chord-listed tokens (USDC, EURC, GBPA, MXNB, QCAD, ZARU, KRW1, AUDF, BRLA, WETH, cirBTC, LINK, VIRTUAL, ARGUS, ARCUS) for any Arc mainnet address. Read-only.",
       "labels": [
         "private-data"
       ]
@@ -43,18 +43,18 @@
     },
     {
       "name": "crescent_payment_link",
-      "descriptionHash": "572aa3bb566fc5db8042aa694eb6e329bb0800b0dcab1d46a0ad935bb56bbc91",
-      "description": "Make a Crescent payment link: whoever opens it can pay `amount` of `token` straight to `to` on Arc mainnet (no contract in between), and the page shows when the payment arrives. Only builds the link; nothing is signed or sent.",
+      "descriptionHash": "26b655492f6fb23937ddcd24674ff3f5a8b8edc821d9faf82abcd6098a295a90",
+      "description": "Make a Crescent payment link or invoice on Arc mainnet. Whoever opens it pays the token straight to `to` (no contract in between) and the page shows when it's paid. Give `amount` for a simple link, or `invoice` with line items for a printable invoice (the total is worked out from the items). The pay",
       "labels": [
         "private-data"
       ]
     },
     {
       "name": "crescent_check_payment",
-      "descriptionHash": "ac33bc5c369f934f191e5018333866174102dc780c393d52c3b53b145165f638",
-      "description": "Check whether a payment of exactly `amount` `token` has reached `to` on Arc mainnet, optionally only counting transfers from `from_block` on (the `b` in a Crescent link). Uses the Arc explorer.",
+      "descriptionHash": "3953dd865e2726ee38988c792fe207e646cc22caacf46b40ddf2c057c6d89947",
+      "description": "Check whether Crescent payment links or invoices on Arc mainnet have been paid. Pass `link` (one Crescent URL) or `links` (up to 20). Each comes back paid (with the transaction), unpaid, or overdue (an invoice past its due date), plus any other payments that arrived since the link was made that look",
       "labels": [
-        "private-data"
+        "untrusted-content"
       ]
     },
     {
@@ -64,6 +64,11 @@
       "labels": [
         "private-data"
       ]
+    },
+    {
+      "name": "chord_stats",
+      "descriptionHash": "5a8bec9134e323e9a7743aab6a52fef3fd9418f8b8937d13bf605564fcf096d9",
+      "description": "Chord OTC usage from the chain, across v1, v2 and v2.1: filled trades and USDC volume by month, offers made, active wallets, repeat wallets and repeat counterparties, plus each fill with maker, taker and transaction. Optional: leave out given wallets (e.g. the operator's own test wallets). Read-only"
     },
     {
       "name": "chord_offer",
@@ -80,8 +85,8 @@
     },
     {
       "name": "chord_token_check",
-      "descriptionHash": "a2475f05174ac64159de8281fa6720ad4977dbbafc7f22f9d3966b98105ee3d5",
-      "description": "Safety check of any Arc token's code, the same check Chord's site runs on unlisted tokens: upgradeable proxy, owner powers (mint, pause, block wallets, change a tax, cap wallets, switch trading off) and a live transfer tax (which Chord refuses). Facts, not a rating. Read-only.",
+      "descriptionHash": "5ca5f62cda90d67169062263cf4fefc8b562a402a42c91e592288e437f8d74a3",
+      "description": "Safety check of any Arc token's code, the same check Chord's site runs on unlisted tokens: upgradeable proxy, owner powers (mint, pause, block wallets, change a tax, cap wallets, switch trading off) and a live transfer tax (which Chord refuses). Follows minimal clones to the real code. For Argus lau",
       "labels": [
         "private-data"
       ]
@@ -104,8 +109,77 @@
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: crescent_check_payment · Private data: arc_balances, arc_quote, crescent_payment_link, chord_offers, chord_prepare, chord_token_check, pro_wallet_report, pro_token_report · Public sink: pro_token_report.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: crescent_check_payment · Private data: arc_balances, arc_quote, crescent_payment_link, chord_offers, chord_prepare, chord_token_check, pro_wallet_report, pro_token_report · Public sink: pro_token_report"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"arc_balances\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:arc_balances",
+        "snippet": "before: \"Balances of the ten Chord-listed tokens (USDC, EURC, GBPA, MXNB, WETH, cirBTC, LINK, VIRTUAL, ARGUS, ARCUS) for any Arc mainnet address. Read-only.\" → after: \"Balances of the Chord-listed tokens (USDC, EURC, GBPA, MXNB, QCAD, ZARU, KRW1, AUDF, BRLA, WETH, cirBTC, LINK, VIRTUAL, ARGUS, ARCUS) for any Arc mainnet address. Read-only.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"crescent_payment_link\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:crescent_payment_link",
+        "snippet": "before: \"Make a Crescent payment link: whoever opens it can pay `amount` of `token` straight to `to` on Arc mainnet (no contract in between), and the page shows when the payment arrives. Only builds the link; nothing is signed or sent.\" → after: \"Make a Crescent payment link or invoice on Arc mainnet. Whoever opens it pays the token straight to `to` (no contract in between) and the page shows when it's paid. Give `amount` for a simple link, or `invoice` with line items for a printable invoice (the total is worked out from the items). The pay\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"crescent_check_payment\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:crescent_check_payment",
+        "snippet": "before: \"Check whether a payment of exactly `amount` `token` has reached `to` on Arc mainnet, optionally only counting transfers from `from_block` on (the `b` in a Crescent link). Uses the Arc explorer.\" → after: \"Check whether Crescent payment links or invoices on Arc mainnet have been paid. Pass `link` (one Crescent URL) or `links` (up to 20). Each comes back paid (with the transaction), unpaid, or overdue (an invoice past its due date), plus any other payments that arrived since the link was made that look\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"chord_token_check\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:chord_token_check",
+        "snippet": "before: \"Safety check of any Arc token's code, the same check Chord's site runs on unlisted tokens: upgradeable proxy, owner powers (mint, pause, block wallets, change a tax, cap wallets, switch trading off) and a live transfer tax (which Chord refuses). Facts, not a rating. Read-only.\" → after: \"Safety check of any Arc token's code, the same check Chord's site runs on unlisted tokens: upgradeable proxy, owner powers (mint, pause, block wallets, change a tax, cap wallets, switch trading off) and a live transfer tax (which Chord refuses). Follows minimal clones to the real code. For Argus lau\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 43,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 38
+  },
   "errors": []
 }

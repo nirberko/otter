@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://api.managebetcodes.app/v1/mcp"
   },
-  "scannedAt": "2026-12-18T10:41:01.123Z",
-  "durationMs": 2555,
+  "scannedAt": "2026-12-22T11:46:27.516Z",
+  "durationMs": 3262,
   "layers": {
     "metadata": true,
     "static": false
@@ -47,6 +47,11 @@
       "name": "mbc_convert_code",
       "descriptionHash": "3b20419f708af02f0631784e7a33a6728e16d5383c3b974306cb5c4df8d0626c",
       "description": "Convert a booking code from one source bookmaker to 1 target bookmaker or a synchronous batch of up to 6 target bookmakers. Costs 2 credits per target that produces a code; failed targets are automatically refunded. For every bookmaker at once, use mbc_convert_to_all."
+    },
+    {
+      "name": "mbc_quote_odds",
+      "descriptionHash": "170b9caf9c8020e940f8777523c9225fa0d08b55b19d668ebb9acf4355f214dc",
+      "description": "Compare the same games' odds across 1 to 6 target bookmakers from a source booking code or a list of picks, without creating any destination code. Costs 1 credit per target that returns at least one priced game; unavailable and errored targets are refunded. A partial target has no total odds. Use mb"
     },
     {
       "name": "mbc_convert_to_all",
@@ -116,8 +121,8 @@
     },
     {
       "name": "mbc_create_job",
-      "descriptionHash": "df4e5dac38e83fa0380053604b450566c33fcd9e01486d7194b85743bff52aac",
-      "description": "Create an async convert, split, merge, or book job for batches too big for one call (convert: up to 20 codes, 35 targets, 700 pairs). Needs a Developer, Scale, or Business API plan. Credits are charged per item. Bulk SportyBet jobs are paced per exit automatically by the server. Returns a job ID 'jo"
+      "descriptionHash": "18aff293e35007ab26558926ac21f2215b585476073456c4315b956e34b3c141",
+      "description": "Create an async convert, quote, split, merge, or book job for batches too big for one call (convert: up to 20 codes, 35 targets, 700 pairs). Needs a Developer, Scale, or Business API plan. Credits are charged per item. Bulk SportyBet jobs are paced per exit automatically by the server. Returns a job"
     },
     {
       "name": "mbc_get_jobs",
@@ -134,8 +139,8 @@
     },
     {
       "name": "mbc_get_history",
-      "descriptionHash": "713e8d151a27bdf567cfdc10adedfa376330fff4b064eb5bd947c27fda5468c4",
-      "description": "Read past conversions (kind 'conversions') or booked slips (kind 'books'). With row_id, returns that row; without it, lists rows. 0 credits."
+      "descriptionHash": "d68ab5ad82c254520510b6847aa831402eb1478b704aff0253725988cd8ed3ee",
+      "description": "Read past conversions (kind 'conversions'), booked slips (kind 'books'), or the operation ledger (kind 'operations'). With row_id (or operation_id for operations), returns that row; without it, lists rows. Operation lookups filter by request_id, idempotency_key, and api_key_id. 0 credits."
     },
     {
       "name": "mbc_list_bankrolls",
@@ -254,6 +259,18 @@
       "evidence": {
         "source": "tool:mbc_view_slip",
         "snippet": "code, bookmaker, context, llm_model, conversation_id"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"mbc_quote_odds\" appears informational but accepts parameters (code, context) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:mbc_quote_odds",
+        "snippet": "code, from_bookmaker, picks, to_bookmakers, context, llm_model, conversation_id"
       },
       "confidence": 0.55
     },
@@ -390,6 +407,18 @@
       "confidence": 0.55
     },
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"mbc_get_history\" references sensitive artifacts (api_key). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:mbc_get_history",
+        "snippet": "Read past conversions (kind 'conversions'), booked slips (kind 'books'), or the operation ledger (kind 'operations'). With row_id (or operation_id for operation…"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-SCHEMA-SMELL-001",
       "severity": "medium",
       "category": "schema-smell",
@@ -397,7 +426,7 @@
       "detail": "Tool \"mbc_get_history\" appears informational but accepts parameters (context) that enable code/file/secret access.",
       "evidence": {
         "source": "tool:mbc_get_history",
-        "snippet": "kind, row_id, limit, offset, status, bookmaker, target, context, llm_model, conversation_id"
+        "snippet": "kind, row_id, operation_id, request_id, idempotency_key, api_key_id, action, limit, offset, status, bookmaker, target, context, llm_model, conversation_id"
       },
       "confidence": 0.55
     },
@@ -485,11 +514,38 @@
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"mbc_create_job\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:mbc_create_job",
+        "snippet": "before: \"Create an async convert, split, merge, or book job for batches too big for one call (convert: up to 20 codes, 35 targets, 700 pairs). Needs a Developer, Scale, or Business API plan. Credits are charged per item. Bulk SportyBet jobs are paced per exit automatically by the server. Returns a job ID 'jo\" → after: \"Create an async convert, quote, split, merge, or book job for batches too big for one call (convert: up to 20 codes, 35 targets, 700 pairs). Needs a Developer, Scale, or Business API plan. Credits are charged per item. Bulk SportyBet jobs are paced per exit automatically by the server. Returns a job\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"mbc_get_history\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:mbc_get_history",
+        "snippet": "before: \"Read past conversions (kind 'conversions') or booked slips (kind 'books'). With row_id, returns that row; without it, lists rows. 0 credits.\" → after: \"Read past conversions (kind 'conversions'), booked slips (kind 'books'), or the operation ledger (kind 'operations'). With row_id (or operation_id for operations), returns that row; without it, lists rows. Operation lookups filter by request_id, idempotency_key, and api_key_id. 0 credits.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 56,
+  "score": 21,
   "scoreBreakdown": {
-    "schema-smell": 24,
+    "schema-smell": 25,
+    "tool-poisoning": 35,
     "toxic-flow": 20
   },
   "errors": []
