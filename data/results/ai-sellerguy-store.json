@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://shop.sellerguy.ai/mcp"
+  },
+  "scannedAt": "2026-12-23T11:36:42.428Z",
+  "durationMs": 1219,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_catalog",
+      "descriptionHash": "f44f308b3267eeea63d031751b98bf915e8a3a0b52ab278c8fb004932e39f71d",
+      "description": "Use first to find products to buy for a delivery place: returns up to 10 products a page (pagination.limit up to 50), each with a short description and its variants (its colours, sizes or packs), the best match first. Each variant has its own id, which is what create_checkout buys, its choices (opti",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "lookup_catalog",
+      "descriptionHash": "127ac5fea539bc382fc956a2613954d96a3eb55a5e631ed5fff01f32c9b4630c",
+      "description": "Use to read several known products at once by their ids or urls: returns each product once with the variants you named, each in full (every fact, its seller and reviews address), beside the options and price range of the whole product. Each variant's inputs name the requested ids that resolved to it",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "get_product",
+      "descriptionHash": "9b964784ab6e0f26806b48713af0670375f45d4a4799678f64c667b32bb18b0e",
+      "description": "Use before buying to read one product in full by any of its variants' ids or urls: returns the whole product, the variant you named first (its choices in `selected`), then its others, at most 100. It has the full description, every fact its seller stated (`facts`, words null where unstated; a varian",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "create_checkout",
+      "descriptionHash": "46f90aaa4861ddac40982f88f3f6617584df7debf3352882584da4cf74ccdb4d",
+      "description": "Use once the person has chosen products, their delivery address and email: opens one checkout of every line, from any number of sellers, and returns its id, totals and continue_url, where the person pays. Send the lines, the destination (fulfillment.methods[0].destinations[0]) and the buyer's email ",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_checkout",
+      "descriptionHash": "94f23c7d184c2b180c6f541fcb47ad806ab7cf59b7b3a5327eba8dd3af742899",
+      "description": "Use to see where a checkout stands, such as whether the person has paid: returns the checkout by its id with its status, lines, totals, address, email, messages and continue_url, and once paid its order with the id for get_order. Its status is requires_escalation while the person can pay at continue",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "update_checkout",
+      "descriptionHash": "0c2cccafa5e71952571b1052e58939c4d8151b1c9d91ec5726f552a36ef16f03",
+      "description": "Use to change an open checkout's address or email: send its id and the whole checkout document again, as UCP updates it; returns the checkout as it now stands. A new destination or email reprices it in place and replaces what continue_url can pay (a payment already made keeps the old terms): the ema",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "cancel_checkout",
+      "descriptionHash": "59fb4a4248c1a8c09a84d4a0f157efdbbf03041e4bd44b7bbf99e722fcd924b0",
+      "description": "Use when the person no longer wants to pay an open checkout: closes it by its id and returns it as canceled. Nothing more can be paid at continue_url, and its held units are freed once Stripe confirms the form expired. A payment the person made in the same moment is refunded in full and no seller sh"
+    },
+    {
+      "name": "get_order",
+      "descriptionHash": "aa4ebe434e09d5e62bb697f62462eb0e2862157e2025eafb8fb2b393e8ca4813",
+      "description": "Use after payment to follow an order's shipments, refunds and returns: returns the paid order by the id get_checkout's order gives (`<order id>?key=<order token>`, or the token alone, the part after # in its permalink_url). It states its status (processing; shipping; fulfilled, all that ships has sh",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "write_review",
+      "descriptionHash": "6dd4fe1613b63efcf0f0ecc7a84cadf6552b5dcda5e1b9a150e3a494d9f7de72",
+      "description": "Use when the person wants to review a product they bought: posts one review per product of a paid order and returns the address its reviews are read at. That order's token (the part after # in its permalink_url) is its only authority: without it the answer is order_token_required. Write only what th",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_order\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_order",
+        "snippet": "Use after payment to follow an order's shipments, refunds and returns: returns the paid order by the id get_checkout's order gives (`<order id>?key=<order token…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_catalog, lookup_catalog, get_product, get_checkout, update_checkout, get_order, write_review · Private data: get_product, create_checkout, get_checkout, update_checkout, get_order, write_review · Public sink: create_checkout, get_checkout, update_checkout, get_order.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: search_catalog, lookup_catalog, get_product, get_checkout, update_checkout, get_order, write_review · Private data: get_product, create_checkout, get_checkout, update_checkout, get_order, write_review · Public sink: create_checkout, get_checkout, update_checkout, get_order"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

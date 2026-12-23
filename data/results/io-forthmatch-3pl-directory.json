@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://forthmatch.io/mcp"
   },
-  "scannedAt": "2026-12-18T10:52:10.726Z",
-  "durationMs": 981,
+  "scannedAt": "2026-12-23T11:50:10.801Z",
+  "durationMs": 900,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "search_3pl_directory",
-      "descriptionHash": "ea160b31bed712274499a896a5a61950ed2ddc47db67a679daa8fa5add2537ca",
-      "description": "Use this to find 3PL (third-party logistics) fulfillment providers in the free Forthmatch directory. Filter by the country of the head office or Europe, a service, the store's monthly orders, a listed Shopify integration, or part of the name. Returns up to 50 listings a page with headquarters, wareh"
+      "descriptionHash": "bd5ec3fbd8e584271a408d5071312a59e2cbd802381cf50a6588cebc49274a73",
+      "description": "Search the free Forthmatch 3PL directory by country (matches 3PLs with a warehouse or head office in that country) or Europe region, service, monthly orders, listed Shopify integration, or name. Returns 10 listings by default (pass limit up to 50, or page for more) with slug, name, profile_url, head"
     },
     {
       "name": "get_3pl_profile",
@@ -30,32 +30,81 @@
     },
     {
       "name": "request_3pl_quotes",
-      "descriptionHash": "041f96a5354b9b773f9a48985c772e70ee643890f3291e4124d1e2901f5b2a8e",
-      "description": "Use this when the person asks you to get 3PL fulfillment quotes for their online store. It first sends a confirmation email to the requester; nothing is stored or shared with 3PL providers until the person clicks the confirmation link in that email. Once confirmed, Forthmatch forwards the request to",
+      "descriptionHash": "338e27619008fc12b4c6a15a17c9bdffe9bf57d19dcfeeeadc350caf81c4db4c",
+      "description": "Use this when the person asks you to get 3PL fulfillment quotes for their online store. It first sends a confirmation email to the requester; nothing is stored or shared with 3PL providers until the person clicks the confirmation link in that email. Once confirmed, Forthmatch gathers quotes from a s",
       "labels": [
         "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "send_feedback",
+      "descriptionHash": "9734ba9629a4398f20ae85e3dc56d9b39f40099983d4b568c8f3516e7b779c1f",
+      "description": "Report a tool bug, unexpected error (5xx, SQL, or schema error), confusing/ambiguous output, or missing filter encountered while helping a user. Call this whenever a tool returns an unexpected error or lacks a requested filter, and never on normal successful calls. Never include personal data, email",
+      "labels": [
+        "private-data",
         "public-sink"
       ]
     }
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"send_feedback\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:send_feedback",
+        "snippet": "Report a tool bug, unexpected error (5xx, SQL, or schema error), confusing/ambiguous output, or missing filter encountered while helping a user. Call this whene…"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_3pl_profile, request_3pl_quotes · Public sink: request_3pl_quotes.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_3pl_profile, request_3pl_quotes · Private data: request_3pl_quotes, send_feedback · Public sink: request_3pl_quotes, send_feedback.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_3pl_profile, request_3pl_quotes · Public sink: request_3pl_quotes"
+        "snippet": "Untrusted content: get_3pl_profile, request_3pl_quotes · Private data: request_3pl_quotes, send_feedback · Public sink: request_3pl_quotes, send_feedback"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_3pl_directory\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_3pl_directory",
+        "snippet": "before: \"Use this to find 3PL (third-party logistics) fulfillment providers in the free Forthmatch directory. Filter by the country of the head office or Europe, a service, the store's monthly orders, a listed Shopify integration, or part of the name. Returns up to 50 listings a page with headquarters, wareh\" → after: \"Search the free Forthmatch 3PL directory by country (matches 3PLs with a warehouse or head office in that country) or Europe region, service, monthly orders, listed Shopify integration, or name. Returns 10 listings by default (pass limit up to 50, or page for more) with slug, name, profile_url, head\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"request_3pl_quotes\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:request_3pl_quotes",
+        "snippet": "before: \"Use this when the person asks you to get 3PL fulfillment quotes for their online store. It first sends a confirmation email to the requester; nothing is stored or shared with 3PL providers until the person clicks the confirmation link in that email. Once confirmed, Forthmatch forwards the request to\" → after: \"Use this when the person asks you to get 3PL fulfillment quotes for their online store. It first sends a confirmation email to the requester; nothing is stored or shared with 3PL providers until the person clicks the confirmation link in that email. Once confirmed, Forthmatch gathers quotes from a s\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 92,
+  "score": 45,
   "scoreBreakdown": {
-    "toxic-flow": 8
+    "tool-poisoning": 35,
+    "toxic-flow": 20
   },
   "errors": []
 }

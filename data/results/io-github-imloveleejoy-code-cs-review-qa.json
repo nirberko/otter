@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://cs-review-qa-mcp.onrender.com/mcp"
+  },
+  "scannedAt": "2026-12-23T11:54:06.602Z",
+  "durationMs": 486,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "audit_cs_reply",
+      "descriptionHash": "cd828f279f3ff46b278664a79f8df2e52ef68c07613e0accf4b79379e53e98bb",
+      "description": "Audit a customer-service or review reply draft before sending it — the pre-send safety gate for outbound replies. It scans the draft text for five failure classes: customer PII left in the reply (email, phone, order number, address, card digits, SSN/Korean RRN, account, IP); unconditional refund/com",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "detect_spam_review",
+      "descriptionHash": "c7cf8bcc3cfb2f1a79cb6510e17be245419bd206436cbade9d9572869b010797",
+      "description": "Score a customer review's text and writing pattern for fake, spam or bot-review risk signals. It is a deterministic rule-based indicator engine — NOT a fraud verdict and NOT proof that a reviewer is a bot. It weighs external and shortened links, off-platform contact requests (WhatsApp/Telegram/Kakao",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "check_refund_eligibility",
+      "descriptionHash": "12a4d329ce0360cdf4d4a4c3108028249a9106b81d66aea52b6533db1708cc1a",
+      "description": "Decide whether an order is return/refund eligible by comparing purchase_date, as_of_date, category (general, electronics, apparel, footwear, beauty, food, perishable, furniture, digital, jewelry, custom, hazmat, seasonal, other), opened/used state, defect flags (defective, wrong_item, damaged_in_tra",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "redact_pii",
+      "descriptionHash": "54d40405d5d7c4f1a298ae6899266ed5e7ac8b38ac7b9d4e8f36fb36df8b91ce",
+      "description": "Deterministically mask personal data in a CS ticket, review or message BEFORE it is sent to an LLM, written to a log or handed to another tool. Detects and replaces: email addresses; phone numbers (US, international with +, Korean 010/02 style and 11-digit mobile); card numbers (13-19 digits, masked",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "check_tone_brand",
+      "descriptionHash": "0cc31e3911bbba088d0ae40fbae7cb87e7ffc732bf23524d4c1d5d1913bed096",
+      "description": "Check a reply against tone and brand rules before it is posted or sent. It measures length (word_count vs min_words/max_words), politeness (polite markers such as please/thank you/sorry/감사/죄송/부탁 vs impolite phrases such as asap/calm down/그만하세요, with a 0-100 politeness_score), brand terms supplied by",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"audit_cs_reply\" appears informational but accepts parameters (context) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:audit_cs_reply",
+        "snippet": "draft, context, required_elements, business_contact, lang, strict"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: audit_cs_reply, detect_spam_review, check_refund_eligibility, redact_pii, check_tone_brand · Private data: audit_cs_reply, detect_spam_review, check_tone_brand · Public sink: audit_cs_reply, detect_spam_review, redact_pii · Destructive: detect_spam_review.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: audit_cs_reply, detect_spam_review, check_refund_eligibility, redact_pii, check_tone_brand · Private data: audit_cs_reply, detect_spam_review, check_tone_brand · Public sink: audit_cs_reply, detect_spam_review, redact_pii · Destructive: detect_spam_review"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 72,
+  "scoreBreakdown": {
+    "schema-smell": 8,
+    "toxic-flow": 20
+  },
+  "errors": []
+}
