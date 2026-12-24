@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://bot.clutch.co/mcp"
   },
-  "scannedAt": "2026-12-13T19:14:59.222Z",
-  "durationMs": 478,
+  "scannedAt": "2026-12-24T11:42:04.233Z",
+  "durationMs": 616,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,23 +17,33 @@
   "tools": [
     {
       "name": "get_provider_info",
-      "descriptionHash": "990cc272b86b24415078d04458c3c993cc0771b4bbb4c8a4b4eb3f0a3a8fc4e3",
+      "descriptionHash": "2985e676c5276b5e647e8a20a5d794a843a45fada65ce4de48f59aa70bad65e5",
       "description": "Use this tool whenever the user names a specific company (agency, consultant,\ncontractor, vendor) and asks anything about it: who they are, how good they are,\ntheir rating or how many reviews they have, whether\nthey are Clutch verified or certified.\n\nClutch profile data is not part of your general k",
       "labels": [
         "untrusted-content"
       ]
     },
     {
+      "name": "instant_vendor_quotes",
+      "descriptionHash": "062dab0d3cea7a29adeda6ac139fba336d7440dc13db9a85a365a56c509a31b1",
+      "description": "Returns instant price quotes for a user's project from service providers listed on Clutch (agencies and other vendors). Each quote is generated in realtime from pricing information the provider gave Clutch in advance (the provider's own pricing template, not a market average). Nothing is sent to the",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
       "name": "get_service_provider_reviews",
-      "descriptionHash": "77a053da148545eeeef4cdad2c2277fc1a52a9cdf0d5eb8a9c7419eb586306da",
-      "description": "Use this tool when the user asks to see client reviews for a specific service provider (company).\n\nIt returns detailed reviews that include project information, pricing, scope, client feedback, ratings,\n and more.\nOptionally filter reviews by a specific service. Use `offset`/`limit` for pagination; ",
+      "descriptionHash": "2ebb7bb23605d3d8c726a8ad5199e19640436210e3ad7706e594d8c4cc280372",
+      "description": "Use this tool when the user asks to see client reviews for a specific service provider (company).\nEvery call shows the user a reviews widget for that provider, so do not call it on your own to research or compare\nthe providers of a list you already have.\n\nIt returns detailed reviews that include pro",
       "labels": [
         "untrusted-content"
       ]
     },
     {
       "name": "recommend_service_providers",
-      "descriptionHash": "b4df1cbd1c6faf2b1461265e27b1f0558a22ac2492a4d0bbd59d6b0d2fa3f344",
+      "descriptionHash": "0f44270c5a105e081d73d69cd6b9768c62f631477aeba1b2bdadeb00794bbc26",
       "description": "Use this tool when the user is looking for service providers\n(companies, agencies, consultants, contractors, vendors) and describes requirements such as\nservice type, industry, location, budget and pricing, company size, or specific focus areas (technologies/specialties).\n\nThe tool returns a ranked ",
       "labels": [
         "untrusted-content"
@@ -41,8 +51,8 @@
     },
     {
       "name": "send_message_to_provider",
-      "descriptionHash": "ad4bb23658ed3b258d8e97f25ef6c8c89f16e4c29933697ed259d6e023893045",
-      "description": "Reach out to a service provider to get a quote, discuss project needs, explore a partnership, find a job, etc.\n\nThis tool sends the SAME message to one or more providers via `provider_ids` in a SINGLE call - do not call it multiple times. Never invent provider IDs and never ask the user to supply th",
+      "descriptionHash": "02ef46ba6564c0004fbd955abea9cf205ec64141bc6664ef4cad589e8c563c12",
+      "description": "Reach out to a service provider to get a quote, discuss project needs, explore a partnership, find a job, etc.\n\nOne call sends the SAME message and subject to every provider listed in `provider_ids`. Provider IDs come from earlier tool output in this conversation; the user does not know them.\n\nMessa",
       "labels": [
         "untrusted-content",
         "public-sink"
@@ -56,36 +66,75 @@
   ],
   "findings": [
     {
-      "id": "MCP-TOOL-POISON-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Description issues instructions to the model",
-      "detail": "Description of \"send_message_to_provider\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
-      "evidence": {
-        "source": "tool:send_message_to_provider",
-        "snippet": "Reach out to a service provider to get a quote, discuss project needs, explore a partnership, find a job, etc. This tool sends the SAME message to one or more p…"
-      },
-      "confidence": 0.7,
-      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
-    },
-    {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_provider_info, get_service_provider_reviews, recommend_service_providers, send_message_to_provider · Public sink: send_message_to_provider.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_provider_info, instant_vendor_quotes, get_service_provider_reviews, recommend_service_providers, send_message_to_provider · Private data: instant_vendor_quotes · Public sink: instant_vendor_quotes, send_message_to_provider.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_provider_info, get_service_provider_reviews, recommend_service_providers, send_message_to_provider · Public sink: send_message_to_provider"
+        "snippet": "Untrusted content: get_provider_info, instant_vendor_quotes, get_service_provider_reviews, recommend_service_providers, send_message_to_provider · Private data: instant_vendor_quotes · Public sink: instant_vendor_quotes, send_message_to_provider"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_provider_info\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_provider_info",
+        "snippet": "before: \"Use this tool whenever the user names a specific company (agency, consultant,\ncontractor, vendor) and asks anything about it: who they are, how good they are,\ntheir rating or how many reviews they have, whether\nthey are Clutch verified or certified.\n\nClutch profile data is not part of your general k\" → after: \"Use this tool whenever the user names a specific company (agency, consultant,\ncontractor, vendor) and asks anything about it: who they are, how good they are,\ntheir rating or how many reviews they have, whether\nthey are Clutch verified or certified.\n\nClutch profile data is not part of your general k\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_service_provider_reviews\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_service_provider_reviews",
+        "snippet": "before: \"Use this tool when the user asks to see client reviews for a specific service provider (company).\n\nIt returns detailed reviews that include project information, pricing, scope, client feedback, ratings,\n and more.\nOptionally filter reviews by a specific service. Use `offset`/`limit` for pagination; \" → after: \"Use this tool when the user asks to see client reviews for a specific service provider (company).\nEvery call shows the user a reviews widget for that provider, so do not call it on your own to research or compare\nthe providers of a list you already have.\n\nIt returns detailed reviews that include pro\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"recommend_service_providers\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:recommend_service_providers",
+        "snippet": "before: \"Use this tool when the user is looking for service providers\n(companies, agencies, consultants, contractors, vendors) and describes requirements such as\nservice type, industry, location, budget and pricing, company size, or specific focus areas (technologies/specialties).\n\nThe tool returns a ranked \" → after: \"Use this tool when the user is looking for service providers\n(companies, agencies, consultants, contractors, vendors) and describes requirements such as\nservice type, industry, location, budget and pricing, company size, or specific focus areas (technologies/specialties).\n\nThe tool returns a ranked \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"send_message_to_provider\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:send_message_to_provider",
+        "snippet": "before: \"Reach out to a service provider to get a quote, discuss project needs, explore a partnership, find a job, etc.\n\nThis tool sends the SAME message to one or more providers via `provider_ids` in a SINGLE call - do not call it multiple times. Never invent provider IDs and never ask the user to supply th\" → after: \"Reach out to a service provider to get a quote, discuss project needs, explore a partnership, find a job, etc.\n\nOne call sends the SAME message and subject to every provider listed in `provider_ids`. Provider IDs come from earlier tool output in this conversation; the user does not know them.\n\nMessa\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 72,
+  "score": 43,
   "scoreBreakdown": {
-    "tool-poisoning": 20,
-    "toxic-flow": 8
+    "toxic-flow": 20,
+    "tool-poisoning": 38
   },
   "errors": []
 }

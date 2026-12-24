@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://photoprintagent.com/mcp"
   },
-  "scannedAt": "2026-12-16T15:37:35.929Z",
-  "durationMs": 742,
+  "scannedAt": "2026-12-24T11:48:11.687Z",
+  "durationMs": 1014,
   "layers": {
     "metadata": true,
     "static": false
@@ -32,16 +32,16 @@
     },
     {
       "name": "get_checkout_options",
-      "descriptionHash": "17c6cc0bd45e1a57143be21ac18cb07927583849921c913e4e4adbc4af34fce0",
-      "description": "Public account and guest authentication instructions, current order terms URL/version, and required acceptance field.",
+      "descriptionHash": "35119bd8ee7ef725e1a72469b6752ac44b796d2848f37e14f2c4a026510ee025",
+      "description": "Guest checkout is the default. OAuth is optional for account access. Read connection options and current order terms without credentials.",
       "labels": [
-        "untrusted-content"
+        "private-data"
       ]
     },
     {
       "name": "start_guest_checkout",
-      "descriptionHash": "062ee345444928fc06fce62f6a4838983416875244c7596b0c9ee29f1bdfcba3",
-      "description": "Public: mint a private guest credential once. No account, payment or print is created. Save it in a secret store.",
+      "descriptionHash": "a71a07d908a7dc3bd479e51e7853a7162b3e957ad0c2a727f2238f9c86446629",
+      "description": "Default for new checkouts without a credential. Call once without Authorization. No account, callback URL or OAuth is required. Keep token private and pass it as guestToken. Never start another session to retry an existing order.",
       "labels": [
         "private-data"
       ]
@@ -56,8 +56,8 @@
     },
     {
       "name": "list_products",
-      "descriptionHash": "d476e7aa44392ea9cec06243a221ed97652ccf41241772206cce10334bc63734",
-      "description": "Browse available products, 4x6 first. Use returned products[].id for uploads and quotes. Filter by size, finish, category, price or query. Follow nextOffset; includeDetails:true adds artwork, shipping and fit specifications. availableOnly:false also includes unavailable public listings. Prices exclu"
+      "descriptionHash": "86a9a0c63aed2c428df6c558dd64bdab39cb5d56e66b9a485c772de1507a718f",
+      "description": "Browse products, 4x6 first. Show unitPriceCents and shipping.amountCents together as dollars without an address. Flat shipping applies once for that product (use multipleItemAmountCents for 2+ if set), per_item scales with quantity. Missing amounts are unknown. Do not sum rates across different prod"
     },
     {
       "name": "get_upload_status",
@@ -84,10 +84,22 @@
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Description references secrets/credentials",
-      "detail": "Description of \"start_guest_checkout\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "detail": "Description of \"get_checkout_options\" references sensitive artifacts (credentials). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_checkout_options",
+        "snippet": "Guest checkout is the default. OAuth is optional for account access. Read connection options and current order terms without credentials."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"start_guest_checkout\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:start_guest_checkout",
-        "snippet": "Public: mint a private guest credential once. No account, payment or print is created. Save it in a secret store."
+        "snippet": "Default for new checkouts without a credential. Call once without Authorization. No account, callback URL or OAuth is required. Keep token private and pass it a…"
       },
       "confidence": 0.65
     },
@@ -108,18 +120,57 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_checkout_preferences, get_checkout_options · Private data: get_checkout_preferences, start_guest_checkout, create_agent_key, get_upload_status, import_photo · Public sink: get_checkout_preferences, get_upload_status, import_photo.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_checkout_preferences · Private data: get_checkout_preferences, get_checkout_options, start_guest_checkout, create_agent_key, get_upload_status, import_photo · Public sink: get_checkout_preferences, get_upload_status, import_photo.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_checkout_preferences, get_checkout_options · Private data: get_checkout_preferences, start_guest_checkout, create_agent_key, get_upload_status, import_photo · Public sink: get_checkout_preferences, get_upload_status, import_photo"
+        "snippet": "Untrusted content: get_checkout_preferences · Private data: get_checkout_preferences, get_checkout_options, start_guest_checkout, create_agent_key, get_upload_status, import_photo · Public sink: get_checkout_preferences, get_upload_status, import_photo"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_checkout_options\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_checkout_options",
+        "snippet": "before: \"Public account and guest authentication instructions, current order terms URL/version, and required acceptance field.\" → after: \"Guest checkout is the default. OAuth is optional for account access. Read connection options and current order terms without credentials.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"start_guest_checkout\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:start_guest_checkout",
+        "snippet": "before: \"Public: mint a private guest credential once. No account, payment or print is created. Save it in a secret store.\" → after: \"Default for new checkouts without a credential. Call once without Authorization. No account, callback URL or OAuth is required. Keep token private and pass it as guestToken. Never start another session to retry an existing order.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_products\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_products",
+        "snippet": "before: \"Browse available products, 4x6 first. Use returned products[].id for uploads and quotes. Filter by size, finish, category, price or query. Follow nextOffset; includeDetails:true adds artwork, shipping and fit specifications. availableOnly:false also includes unavailable public listings. Prices exclu\" → after: \"Browse products, 4x6 first. Show unitPriceCents and shipping.amountCents together as dollars without an address. Flat shipping applies once for that product (use multipleItemAmountCents for 2+ if set), per_item scales with quantity. Missing amounts are unknown. Do not sum rates across different prod\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 50,
+  "score": 40,
   "scoreBreakdown": {
-    "tool-poisoning": 30,
+    "tool-poisoning": 40,
     "toxic-flow": 20
   },
   "errors": []

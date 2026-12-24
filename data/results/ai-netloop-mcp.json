@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.netloop.ai/mcp"
   },
-  "scannedAt": "2026-12-13T19:13:12.923Z",
-  "durationMs": 1568,
+  "scannedAt": "2026-12-24T11:39:18.331Z",
+  "durationMs": 1730,
   "layers": {
     "metadata": true,
     "static": false
@@ -25,7 +25,7 @@
     },
     {
       "name": "netloop_ask",
-      "descriptionHash": "3ea733921698c53cd48f38345e49ed3f7de5ecd33d64d773e8c4acbf4bad8445",
+      "descriptionHash": "fca7e3789d1416d22f3e678777e9bf41a9239d5155ce0efb563279b25f59b6e5",
       "description": "Ask a question about a network device (switch, router, AP, firewall) in natural language.\nUses skills + show version. It DETERMINES the device's platform itself (via\n`show version`) and scopes the skill lookup to it — prefer this over\n`skill_lookup` with a guessed platform for any question that name",
       "labels": [
         "private-data"
@@ -33,17 +33,20 @@
     },
     {
       "name": "netloop_fetch",
-      "descriptionHash": "921a4dbce280823588a589a985afaaded4a4f260a8b081afd62384c121540af9",
-      "description": "Execute a CLI command and return raw output. Faster than netloop_ask.\nUse when you know the exact CLI command for this platform.\nPass the device IP as `host` parameter if known. If omitted, the IP will\nbe extracted from `text` automatically.\nFor a long output, append a VENDOR-NEUTRAL window (netloop",
+      "descriptionHash": "c3d1506c22f73f9ec2f538e719df19211b8954321f605e52f20dff51a1fbae37",
+      "description": "Fetch raw output for ONE exact CLI command documented for the verified platform.\n\nREQUIRED workflow (hard-enforced; no guessing, no natural-language translation):\n1. Determine the device platform first via `identify_platform(host=...)` (or read the\n   platform already present in the conversation con",
       "labels": [
-        "private-data",
-        "destructive"
+        "private-data"
       ]
     },
     {
       "name": "netloop_explain",
-      "descriptionHash": "ea5ad9b2b07cbcb410c032def3548f52f93da51a0a4c8832a395e1c9170133d4",
-      "description": "Ask a question about a network device — uses skills ONLY for interpreting\nthe output. Command generated without skills (standard show commands).\nPass the device IP as `host` parameter if known. If omitted, the IP will\nbe extracted from `text` automatically.\nSet `include_raw=True` to also append the "
+      "descriptionHash": "cb4c547edcab45e26d3ad99b4f18ebfde3f39c5c365d51d3e4a0844c8116edfd",
+      "description": "Explain the output of ONE exact CLI command documented for the verified platform.\n\nStrict command-input tool (no natural-language command search, no LLM command\ngeneration): validates `platform` + `command` like `netloop_fetch`, runs the\ndocumented read-only command verbatim, then interprets its out",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
     },
     {
       "name": "netloop_path",
@@ -111,7 +114,7 @@
     },
     {
       "name": "skill_lookup",
-      "descriptionHash": "c97305d1d096cc6068cca4f5c9ec50d30bed9c4ee5803958a455026da0e0ff67",
+      "descriptionHash": "2a46867d9b9d7c308560be67fb133e1d7c1efe4f5692945a22d6feed8cf16e38",
       "description": "Search the netloop skill DB (skills/platform/<vendor>/<model> + _index.json) for networking knowledge.\nReturns the most relevant sections from skill file(s).\nSearches multiple related files when the best match is small or a sibling\nfile covers additional query terms (e.g. general IGMP theory + MLD s",
       "labels": [
         "private-data"
@@ -128,7 +131,7 @@
     },
     {
       "name": "netloop_commands",
-      "descriptionHash": "de18b65ff43db762f6f96f5143361395a214d984844c69cd4c8ffa8ce7f812af",
+      "descriptionHash": "de0d648250f9f8cd67fb7d7cbf4b69c55f0de7b78569e474e445dfb5ef39f90f",
       "description": "Look up the documented CLI commands for a platform (deterministic index).\n\nThis is a command map built from the vendor skill docs (no LLM, no SSH).\nUse it to find the right command for a platform, or to validate a command\nbefore running it. `mode=\"lookup\"` returns candidate commands (with the\ndoc se",
       "labels": [
         "private-data"
@@ -169,6 +172,18 @@
     }
   ],
   "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"netloop_explain\" appears informational but accepts parameters (command) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:netloop_explain",
+        "snippet": "command, platform, host, connect_token, include_raw, include_docs"
+      },
+      "confidence": 0.55
+    },
     {
       "id": "MCP-TOOL-POISON-007",
       "severity": "low",
@@ -246,71 +261,19 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: netloop_path, netloop_vuln · Private data: identify_platform, netloop_ask, netloop_fetch, netloop_vuln, netloop_submit_credential, vendor_lookup, bsi_query, bsi_map, acronym_lookup, skill_lookup, netloop_connector, netloop_commands, netloop_drill, netloop_support_grant · Public sink: netloop_vuln, netloop_submit_credential · Destructive: netloop_fetch, netloop_path, netloop_vuln, vendor_lookup, bsi_query, bsi_map, netloop_connector, netloop_drill, netloop_confirm_change, netloop_recover_change.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: netloop_explain, netloop_path, netloop_vuln · Private data: identify_platform, netloop_ask, netloop_fetch, netloop_explain, netloop_vuln, netloop_submit_credential, vendor_lookup, bsi_query, bsi_map, acronym_lookup, skill_lookup, netloop_connector, netloop_commands, netloop_drill, netloop_support_grant · Public sink: netloop_vuln, netloop_submit_credential · Destructive: netloop_path, netloop_vuln, vendor_lookup, bsi_query, bsi_map, netloop_connector, netloop_drill, netloop_confirm_change, netloop_recover_change.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: netloop_path, netloop_vuln · Private data: identify_platform, netloop_ask, netloop_fetch, netloop_vuln, netloop_submit_credential, vendor_lookup, bsi_query, bsi_map, acronym_lookup, skill_lookup, netloop_connector, netloop_commands, netloop_drill, netloop_support_grant · Public sink: netloop_vuln, netloop_submit_credential · Destructive: netloop_fetch, netloop_path, netloop_vuln, vendor_lookup, bsi_query, bsi_map, netloop_connector, netloop_drill, netloop_confirm_change, netloop_recover_change"
+        "snippet": "Untrusted content: netloop_explain, netloop_path, netloop_vuln · Private data: identify_platform, netloop_ask, netloop_fetch, netloop_explain, netloop_vuln, netloop_submit_credential, vendor_lookup, bsi_query, bsi_map, acronym_lookup, skill_lookup, netloop_connector, netloop_commands, netloop_drill, netloop_support_grant · Public sink: netloop_vuln, netloop_submit_credential · Destructive: netloop_path, netloop_vuln, vendor_lookup, bsi_query, bsi_map, netloop_connector, netloop_drill, netloop_confirm_change, netloop_recover_change"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 41,
+  "score": 37,
   "scoreBreakdown": {
+    "schema-smell": 12,
     "tool-poisoning": 31,
-    "schema-smell": 8,
-    "toxic-flow": 20
-  },
-  "errors": []
-}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             or instead of the default one,\" → after: \"Execute a CLI command and return raw output. Faster than netloop_ask.\nUse when you know the exact CLI command for this platform.\nPass the device IP as `host` parameter if known. If omitted, the IP will\nbe extracted from `text` automatically.\nFor a long output, append a VENDOR-NEUTRAL window (netloop\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"netloop_explain\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:netloop_explain",
-        "snippet": "before: \"Ask a question about a network device — uses skills ONLY for interpreting\nthe output. Command generated without skills (standard show commands).\nPass the device IP as `host` parameter if known. If omitted, the IP will\nbe extracted from `text` automatically.\nSet `include_raw=True` to also append the \" → after: \"Ask a question about a network device — uses skills ONLY for interpreting\nthe output. Command generated without skills (standard show commands).\nPass the device IP as `host` parameter if known. If omitted, the IP will\nbe extracted from `text` automatically.\nSet `include_raw=True` to also append the \""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"skill_lookup\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:skill_lookup",
-        "snippet": "before: \"Search the netloop skill DB (skills/platform/<vendor>/<model> + _index.json) for networking knowledge.\nReturns the most relevant sections from skill file(s).\nSearches multiple related files when the best match is small or a sibling\nfile covers additional query terms (e.g. general IGMP theory + MLD s\" → after: \"Search the netloop skill DB (skills/platform/<vendor>/<model> + _index.json) for networking knowledge.\nReturns the most relevant sections from skill file(s).\nSearches multiple related files when the best match is small or a sibling\nfile covers additional query terms (e.g. general IGMP theory + MLD s\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    }
-  ],
-  "score": 31,
-  "scoreBreakdown": {
-    "tool-poisoning": 41,
-    "schema-smell": 8,
-    "toxic-flow": 20
-  },
-  "errors": []
-}"list the MUSS\nrequirements with effort <= 2 in the network practice\". The catalog is the\nofficial B\" → after: \"Look up requirements from the BSI IT-Grundschutz++ catalog (read-only).\n\nUse this for questions **about the catalogue** - \"which Grundschutz\nrequirement covers SNMP / encryption / network segmentation?\", \"what does\nGC.1.1 require?\", \"list the MUSS requirements with effort <= 2 in the network\npractic\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    }
-  ],
-  "score": 31,
-  "scoreBreakdown": {
-    "tool-poisoning": 41,
-    "schema-smell": 8,
     "toxic-flow": 20
   },
   "errors": []

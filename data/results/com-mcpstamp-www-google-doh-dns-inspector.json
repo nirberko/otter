@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp-cluster-8.lipmichal.workers.dev/google-doh-dns-inspector-mcp/mcp"
+  },
+  "scannedAt": "2026-12-24T11:47:50.049Z",
+  "durationMs": 760,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "resolve_dns_record",
+      "descriptionHash": "210b114241e474bb274d4bb84a60dd0d8b6fa4f5d74a64a1368747fa1c575a7d",
+      "description": "Query Google Public DNS-over-HTTPS (dns.google/resolve) for any standard DNS record type (A, AAAA, CNAME, MX, TXT, NS, SOA, CAA, DS, DNSKEY, SRV, HTTPS).",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "audit_email_auth_dns",
+      "descriptionHash": "ea1a23cc89800ad21236158cf4467eba2059d16b9c4957a50cda1561c4fefddb",
+      "description": "Inspect a domain for SPF (v=spf1), DMARC (_dmarc TXT policy, pct, rua), and optional DKIM selector records using Google Public DoH.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "inspect_mx_and_mail_providers",
+      "descriptionHash": "f2487abcf46dbfeb17e525732805af3991cae1d22a1b76613fbc5a3841829c7a",
+      "description": "Fetch priority-sorted MX records via Google DoH and classify hosted email providers such as Google Workspace, Microsoft 365, Proofpoint, Mimecast, or Cloudflare.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "audit_caa_and_tls_dns",
+      "descriptionHash": "8fbc3a3bb4c81e21c68bc296e8929c31f926b3f743294f97c24d97ca320b0617",
+      "description": "Retrieve CAA certificate authority authorization records, authorized CAs, DS record count, and DNSSEC Authenticated Data (AD) status via Google DoH.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "inspect_txt_verifications",
+      "descriptionHash": "2cdf89befe5aa2cc70e771ae22e8eb332c62d883b01ad0c40a02ef672503d05a",
+      "description": "Fetch all TXT records for a domain via Google DoH and classify SaaS ownership verification tokens (Google, Microsoft, Apple, Atlassian, Stripe, OpenAI, GitHub, Slack).",
+      "labels": [
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"audit_caa_and_tls_dns\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:audit_caa_and_tls_dns",
+        "snippet": "Retrieve CAA certificate authority authorization records, authorized CAs, DS record count, and DNSSEC Authenticated Data (AD) status via Google DoH."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: inspect_mx_and_mail_providers · Private data: resolve_dns_record, audit_email_auth_dns, inspect_mx_and_mail_providers, audit_caa_and_tls_dns, inspect_txt_verifications · Public sink: audit_email_auth_dns, inspect_mx_and_mail_providers.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: inspect_mx_and_mail_providers · Private data: resolve_dns_record, audit_email_auth_dns, inspect_mx_and_mail_providers, audit_caa_and_tls_dns, inspect_txt_verifications · Public sink: audit_email_auth_dns, inspect_mx_and_mail_providers"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

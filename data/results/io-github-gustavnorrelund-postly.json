@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://postly.dk/api/public/v1/mcp"
   },
-  "scannedAt": "2026-12-10T20:04:11.260Z",
-  "durationMs": 2199,
+  "scannedAt": "2026-12-24T11:57:52.181Z",
+  "durationMs": 1375,
   "layers": {
     "metadata": true,
     "static": false
@@ -27,8 +27,8 @@
     },
     {
       "name": "send_letter",
-      "descriptionHash": "65bf50808b1b5d4071c0ebe8e16d4271953ec28c1895293b4ba714cc8435f623",
-      "description": "Sender et fysisk brev (almindeligt eller rekommanderet) til en adresse i Danmark: Postly printer, kuverterer og afleverer det hos dao. Beløbet trækkes fra den forudbetalte saldo, og brevet kan ikke annulleres efter afsendelse. Ikke til e-mail, pakker eller sporing. English: Sends a physical letter (",
+      "descriptionHash": "0fbd467b688117f4584e3c75162d67f5e07cf1927cf046b4f983a45e798a895c",
+      "description": "Sender et fysisk brev (almindeligt eller rekommanderet) til en adresse i Danmark: Postly printer, kuverterer og afleverer det hos dao. Beløbet trækkes fra den forudbetalte saldo. Brevet kan annulleres med cancel_letter, indtil det er printet. Svaret har proofUrl: PDF'en, som den printes. Ikke til e-",
       "labels": [
         "public-sink"
       ]
@@ -44,6 +44,25 @@
       "description": "Lister de seneste breve sendt af denne konto, eventuelt filtreret på reference. English: Lists the latest letters sent by this account, optionally filtered by reference."
     },
     {
+      "name": "cancel_letter",
+      "descriptionHash": "a189c4bdcf6381741e547773ca617aafea4b10dfc2b1814a2406e6e913a5f5df",
+      "description": "Annullerer et brev sendt af denne konto, så længe det ikke er printet eller afleveret til dao. Beløbet kommer tilbage på saldoen (eller kommer ikke med på månedsfakturaen). English: Cancels a letter sent by this account as long as it has not been printed or handed to dao. The amount goes back on the"
+    },
+    {
+      "name": "find_companies",
+      "descriptionHash": "169ec41246c0d55ba9866d19f7d17ddffcea1842c9ea2b3cdbd0b24357b0f095",
+      "description": "Finder danske virksomheder i CVR-registret ud fra en beskrivelse på almindeligt dansk, fx \"tømrere i Aarhus med 5-50 ansatte\" eller \"nystartede ApS'er på Fyn\". Reklamebeskyttede og ophørte virksomheder er altid fjernet. Enkeltmandsvirksomheder og I/S er med; afsenderen skal selv tjekke indehaverne m",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_templates",
+      "descriptionHash": "af01eacaa9889954d3d3c5fedd18a49f108b5c6d640eafe3b511e3ae23deb496",
+      "description": "Lister kontoens egne brevskabeloner med deres flettefelter, til send_letter med templateId. Skabeloner oprettes via API'et (/v1/templates). English: Lists the account's own letter templates and their merge fields, for send_letter with templateId."
+    },
+    {
       "name": "create_letter_order",
       "descriptionHash": "7b601f0bb0b42b0bca1476befb5310928bc10930bae7ac56a020a16c4ec6fb9e",
       "description": "Opretter et fysisk tekstbrev til en adresse i Danmark og returnerer et betalingslink. Brugeren skal selv åbne linket og betale; brevet sendes først, når betalingen er gennemført. Kræver ingen API-nøgle. Bekræft altid modtagerens adresse og prisen med brugeren først. English: Creates a physical text ",
@@ -55,25 +74,60 @@
       "name": "get_order_status",
       "descriptionHash": "b8e81050bda67db7d698181f0deb4e4788733776e2750b54e7aeab77ebc825c2",
       "description": "Viser status for en ordre oprettet med create_letter_order, fx om den er betalt eller afsendt. English: Shows the status of an order created with create_letter_order, for example whether it is paid or sent."
+    },
+    {
+      "name": "verify_proof",
+      "descriptionHash": "af6da91ee7ce838f76f935795b9786fdd6b326e035290f16f7c0bda9913a16eb",
+      "description": "Tjekker et brev sendt med Postly ud fra dets bevis-kode (fx PB-7K3M-9QXA) eller SHA-256 af en fil: brevtype, hvornår det blev afleveret til dao, dao's udfald, fingeraftryk og tidsstempel. Viser aldrig navne, adresser eller indhold, og beviser ikke, at modtageren har læst brevet. English: Checks a le",
+      "labels": [
+        "private-data"
+      ]
     }
   ],
   "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"verify_proof\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:verify_proof",
+        "snippet": "code, sha256"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: find_companies · Private data: create_letter_order, verify_proof · Public sink: send_letter, find_companies.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: find_companies · Private data: create_letter_order, verify_proof · Public sink: send_letter, find_companies"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
     {
       "id": "MCP-RUGPULL-001",
       "severity": "high",
       "category": "tool-poisoning",
       "title": "Tool description changed since last scan",
-      "detail": "Tool \"create_letter_order\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "detail": "Tool \"send_letter\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
-        "source": "tool:create_letter_order",
-        "snippet": "before: \"Opretter et fysisk tekstbrev til en adresse i Danmark og returnerer et betalingslink. Brugeren skal selv åbne linket og betale; brevet sendes først, når betalingen er gennemført. Kræver ingen API-nøgle. Bekræft altid modtagerens adresse og prisen med brugeren først. English: Creates a physical text \" → after: \"Opretter et fysisk tekstbrev til en adresse i Danmark og returnerer et betalingslink. Brugeren skal selv åbne linket og betale; brevet sendes først, når betalingen er gennemført. Kræver ingen API-nøgle. Bekræft altid modtagerens adresse og prisen med brugeren først. English: Creates a physical text \""
+        "source": "tool:send_letter",
+        "snippet": "before: \"Sender et fysisk brev (almindeligt eller rekommanderet) til en adresse i Danmark: Postly printer, kuverterer og afleverer det hos dao. Beløbet trækkes fra den forudbetalte saldo, og brevet kan ikke annulleres efter afsendelse. Ikke til e-mail, pakker eller sporing. English: Sends a physical letter (\" → after: \"Sender et fysisk brev (almindeligt eller rekommanderet) til en adresse i Danmark: Postly printer, kuverterer og afleverer det hos dao. Beløbet trækkes fra den forudbetalte saldo. Brevet kan annulleres med cancel_letter, indtil det er printet. Svaret har proofUrl: PDF'en, som den printes. Ikke til e-\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 52,
   "scoreBreakdown": {
+    "schema-smell": 8,
+    "toxic-flow": 20,
     "tool-poisoning": 20
   },
   "errors": []

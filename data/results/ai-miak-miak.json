@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://miak.ai/mcp"
   },
-  "scannedAt": "2026-12-14T21:02:38.229Z",
-  "durationMs": 566,
+  "scannedAt": "2026-12-24T11:39:16.005Z",
+  "durationMs": 269,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,13 +17,16 @@
   "tools": [
     {
       "name": "get_quote",
-      "descriptionHash": "6c20f450f02387f7d8a20ce4efacd0473badab2873ab768e4aacda8eec52c3df",
-      "description": "Get a firm price for a GPU job."
+      "descriptionHash": "d9699fc4129521a1ecdc4728d1a2e9ad7c44114b01a226a5ba87ef72b0f636f1",
+      "description": "Get a firm price for a GPU job. Verification levels 1 (spot checked) and 2 (duplicate executed) are offered only for jobs whose outputs are deterministic or cheaply checkable: declare deterministic: true (or checkable: true) here, at the top level or inside job_spec. Level 1 and 2 quotes are perform",
+      "labels": [
+        "public-sink"
+      ]
     },
     {
       "name": "submit_job",
-      "descriptionHash": "10eff9b4ede1cb213f1db67d26fbfb12225199045f8b4f5bddd86c90d36635b7",
-      "description": "Submit a job against a quote. Production accepts paid submissions only: this returns the paid endpoints to use (x402 on Base mainnet, HBAR or USDC on Hedera mainnet).",
+      "descriptionHash": "bbd11ebbaefa8dcdd91761fa7935b609a495641723c33aa0d3f3d563cb615e20",
+      "description": "Submit a job against a quote. Production accepts paid submissions only: this returns the paid endpoints to use (x402 USDC on Base, Solana, Polygon, or Arbitrum mainnet, HBAR or USDC on Hedera mainnet). Verification level 1 and 2 quotes are refused here; submit those through the paid REST endpoints w",
       "labels": [
         "public-sink"
       ]
@@ -53,10 +56,11 @@
     },
     {
       "name": "register_receipt",
-      "descriptionHash": "a6bdb50d5e50fca27abb4f7272681af40760eb0721e50df8172378cba8fc5084",
-      "description": "Register a receipt for a GPU job that ran outside Miak (source externally_reported, or provider_attested with a provider_secret). Idempotent per provider and job ID. A 0.002 USDC fee applies (wallet balance or provider account).",
+      "descriptionHash": "ff57d32ba66486590af81c01b114272440984732491d7802b98d7be0896a05ad",
+      "description": "Register a receipt for a GPU job that ran outside Miak. Two sources: provider_attested (requires provider_secret; the 0.002 USDC fee is charged to the provider account) and externally_reported (any agent or its owner; the 0.002 USDC registration fee is payable via x402 on Base, Solana, Polygon, or A",
       "labels": [
-        "private-data"
+        "untrusted-content",
+        "public-sink"
       ]
     }
   ],
@@ -69,14 +73,79 @@
       "detail": "Description of \"register_receipt\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
       "evidence": {
         "source": "tool:register_receipt",
-        "snippet": "Register a receipt for a GPU job that ran outside Miak (source externally_reported, or provider_attested with a provider_secret). Idempotent per provider and jo…"
+        "snippet": "Register a receipt for a GPU job that ran outside Miak. Two sources: provider_attested (requires provider_secret; the 0.002 USDC fee is charged to the provider …"
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"register_receipt\" is 950 chars, far longer than this server's median (46). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:register_receipt",
+        "snippet": "Register a receipt for a GPU job that ran outside Miak. Two sources: provider_attested (requires provider_secret; the 0.002 USDC fee is charged to the provider …"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: register_receipt · Private data: check_balance · Public sink: get_quote, submit_job, register_receipt.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: register_receipt · Private data: check_balance · Public sink: get_quote, submit_job, register_receipt"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_quote\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_quote",
+        "snippet": "before: \"Get a firm price for a GPU job.\" → after: \"Get a firm price for a GPU job. Verification levels 1 (spot checked) and 2 (duplicate executed) are offered only for jobs whose outputs are deterministic or cheaply checkable: declare deterministic: true (or checkable: true) here, at the top level or inside job_spec. Level 1 and 2 quotes are perform\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"submit_job\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:submit_job",
+        "snippet": "before: \"Submit a job against a quote. Production accepts paid submissions only: this returns the paid endpoints to use (x402 on Base mainnet, HBAR or USDC on Hedera mainnet).\" → after: \"Submit a job against a quote. Production accepts paid submissions only: this returns the paid endpoints to use (x402 USDC on Base, Solana, Polygon, or Arbitrum mainnet, HBAR or USDC on Hedera mainnet). Verification level 1 and 2 quotes are refused here; submit those through the paid REST endpoints w\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"register_receipt\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:register_receipt",
+        "snippet": "before: \"Register a receipt for a GPU job that ran outside Miak (source externally_reported, or provider_attested with a provider_secret). Idempotent per provider and job ID. A 0.002 USDC fee applies (wallet balance or provider account).\" → after: \"Register a receipt for a GPU job that ran outside Miak. Two sources: provider_attested (requires provider_secret; the 0.002 USDC fee is charged to the provider account) and externally_reported (any agent or its owner; the 0.002 USDC registration fee is payable via x402 on Base, Solana, Polygon, or A\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 42,
   "scoreBreakdown": {
-    "tool-poisoning": 20
+    "tool-poisoning": 38,
+    "toxic-flow": 20
   },
   "errors": []
 }

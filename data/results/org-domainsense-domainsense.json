@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://domainsense.org/mcp"
   },
-  "scannedAt": "2026-12-12T20:10:11.623Z",
-  "durationMs": 487,
+  "scannedAt": "2026-12-24T12:08:27.913Z",
+  "durationMs": 550,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "domainsense_lookup_domain",
-      "descriptionHash": "30306118abe442a6f550b0b93bb20558946c6aa90a158ebe5f4012b3b9707069",
-      "description": "Look up any domain name live via authoritative IANA RDAP, Cloudflare DNS-over-HTTPS (NS, A, AAAA, MX, TXT, CAA), HTTPS probing, retained change-ledger history, and factual registration/acquisition status (registered_active, registered_unhosted, no_record, partial). Free, zero-auth."
+      "descriptionHash": "60e9b946e6f59d7582f25746fe3a565c78a58bbe392616e704d3517b5ac1108b",
+      "description": "Look up any domain name live via authoritative IANA RDAP, Cloudflare DNS-over-HTTPS (NS, A, AAAA, MX, TXT, CAA), HTTPS probing, a summary of retained observations, and factual registration/acquisition status (registered_active, registered_unhosted, no_record, partial). Free, zero-auth."
     },
     {
       "name": "domainsense_compare_domains",
@@ -53,40 +53,77 @@
     },
     {
       "name": "domainsense_create_checkout",
-      "descriptionHash": "6231b882d8ee7fd327ed8a4495a1467e6a3b3116d5b00a29371673e4d368ca5b",
-      "description": "Create a live, pre-filled Stripe Checkout URL (Card, Apple Pay, Google Pay, Link, Klarna, Affirm, Amazon Pay, Crypto) for Concierge Domain Acquisition ($149 one-time), Pro Intelligence ($19/mo), or Agency Desk ($99/mo). Returns checkout_url, session_id, order_ref, and status polling URL. Only call w",
+      "descriptionHash": "bd1bb028f11a30dc114ded0a5d9df95be61f9fb4ddc96bee6120bce500423fbb",
+      "description": "Show current terms first. With buyer approval, send only plan and confirm_intent. Share the link only with the buyer. Private details go on Stripe. This tool never charges a card.",
       "labels": [
-        "untrusted-content"
+        "private-data",
+        "public-sink"
       ]
     },
     {
       "name": "domainsense_check_order_status",
-      "descriptionHash": "b8e1666bc2b660ecd5927cc007e0fe2d9d1a1b216b1ce0a6cca44d9f3f2e0fe2",
-      "description": "Verify a DomainSense Stripe Checkout session_id live against Stripe and DomainSense D1. Returns paid status, verified DS-XXXXXXXX order reference, amount, buyer email, and recorded target domain/budget instructions.",
-      "labels": [
-        "untrusted-content",
-        "public-sink"
-      ]
+      "descriptionHash": "da7dd796753ef8c39575aae73f8faba8b514416e777492e1f9469b59a013ae57",
+      "description": "Use the status_ref from checkout within 30 days. Returns the plan and payment status. Does not identify a payer or verify a subscription. Check the Stripe receipt before paying again."
     }
   ],
   "findings": [
     {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: domainsense_get_tld_info, domainsense_create_checkout, domainsense_check_order_status · Public sink: domainsense_check_order_status · Destructive: domainsense_compare_domains.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: domainsense_get_tld_info · Private data: domainsense_create_checkout · Public sink: domainsense_create_checkout · Destructive: domainsense_compare_domains.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: domainsense_get_tld_info, domainsense_create_checkout, domainsense_check_order_status · Public sink: domainsense_check_order_status · Destructive: domainsense_compare_domains"
+        "snippet": "Untrusted content: domainsense_get_tld_info · Private data: domainsense_create_checkout · Public sink: domainsense_create_checkout · Destructive: domainsense_compare_domains"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"domainsense_lookup_domain\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:domainsense_lookup_domain",
+        "snippet": "before: \"Look up any domain name live via authoritative IANA RDAP, Cloudflare DNS-over-HTTPS (NS, A, AAAA, MX, TXT, CAA), HTTPS probing, retained change-ledger history, and factual registration/acquisition status (registered_active, registered_unhosted, no_record, partial). Free, zero-auth.\" → after: \"Look up any domain name live via authoritative IANA RDAP, Cloudflare DNS-over-HTTPS (NS, A, AAAA, MX, TXT, CAA), HTTPS probing, a summary of retained observations, and factual registration/acquisition status (registered_active, registered_unhosted, no_record, partial). Free, zero-auth.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"domainsense_create_checkout\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:domainsense_create_checkout",
+        "snippet": "before: \"Create a live, pre-filled Stripe Checkout URL (Card, Apple Pay, Google Pay, Link, Klarna, Affirm, Amazon Pay, Crypto) for Concierge Domain Acquisition ($149 one-time), Pro Intelligence ($19/mo), or Agency Desk ($99/mo). Returns checkout_url, session_id, order_ref, and status polling URL. Only call w\" → after: \"Show current terms first. With buyer approval, send only plan and confirm_intent. Share the link only with the buyer. Private details go on Stripe. This tool never charges a card.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"domainsense_check_order_status\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:domainsense_check_order_status",
+        "snippet": "before: \"Verify a DomainSense Stripe Checkout session_id live against Stripe and DomainSense D1. Returns paid status, verified DS-XXXXXXXX order reference, amount, buyer email, and recorded target domain/budget instructions.\" → after: \"Use the status_ref from checkout within 30 days. Returns the plan and payment status. Does not identify a payer or verify a subscription. Check the Stripe receipt before paying again.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 92,
+  "score": 45,
   "scoreBreakdown": {
-    "toxic-flow": 8
+    "toxic-flow": 20,
+    "tool-poisoning": 35
   },
   "errors": []
 }

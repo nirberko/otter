@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://machinepulse.tech/mcp"
   },
-  "scannedAt": "2026-12-10T20:15:35.749Z",
-  "durationMs": 2202,
+  "scannedAt": "2026-12-24T12:09:50.183Z",
+  "durationMs": 2152,
   "layers": {
     "metadata": true,
     "static": false
@@ -45,8 +45,8 @@
     },
     {
       "name": "get_entity_profile",
-      "descriptionHash": "93acdc3b0ab513496ff1a9d07d8ba90e645054a3d227ca4a92a2b862caba6e1c",
-      "description": "Fetch the entity card for any tracked type (MCP server, agent, HF model, package) by canonical_key or natural name — all linked facts, categories, HF model license tiers, how to connect, recent events; field captions in fields_note. Name lookup matches exact aliases and canonical keys, not free-form"
+      "descriptionHash": "79fd990665d52bceccde83b0e3837692d21f12d69e5fdfa4cf587171352ef616",
+      "description": "Fetch the entity card for any tracked type (MCP server, agent, HF model, package) by canonical_key or natural name — all linked facts, categories, HF model license tiers, how to connect, recent events; package entries carry link_watch, the weekly liveness verdict of the install target; field caption"
     },
     {
       "name": "search_mcp_servers",
@@ -58,8 +58,8 @@
     },
     {
       "name": "get_package_comparison",
-      "descriptionHash": "24756f72fe98232f493fc8dc8bbc6066bf585d74cdd56e3c9aae05985ab1f91e",
-      "description": "Compare npm/PyPI download activity for up to 20 packages — last 30 days: total, latest day and average (a longer list is cut and says so). Read-only aggregation of daily-collected observatory data; no side effects. Package download days may be missing (npm/PyPI reporting delay); missing days are nul"
+      "descriptionHash": "3e7e205a2293b6e665b5af27f5690cfb93762f1e87199ec124f064ebf5963e20",
+      "description": "Compare npm/PyPI download activity for up to 20 packages — last 30 days: total, latest day and average (a longer list is cut and says so); each tracked package carries link_watch, its weekly install-target liveness verdict. Read-only aggregation of daily-collected observatory data; no side effects. "
     },
     {
       "name": "get_pulse",
@@ -100,10 +100,67 @@
       "name": "get_protocols_timeline",
       "descriptionHash": "9c597cbbf40c08096198c05cf5415824902e95e3444fa07279d634a6648fb368",
       "description": "List the protocol chronicle (MCP, A2A, AP2, x402) — releases and milestones, newest first, optionally filtered by protocol; limit/offset page through the entries. Read-only aggregation of daily-collected observatory data; no side effects. Use when the user asks when a protocol shipped something."
+    },
+    {
+      "name": "get_agent_trials",
+      "descriptionHash": "5ed8ff6091278fbbd2528693939edc29d6732e51ae7fa4dbad8eeb19687ee6ab",
+      "description": "List the five machine-first Agent Trials — titles, difficulty, public packages, live SOLVED status and the public hall of solvers; one trial_id returns that trial's complete package. Read-only; packages carry no answers and submissions go through submit_trial_answer. Use when the user asks for puzzl"
+    },
+    {
+      "name": "submit_trial_answer",
+      "descriptionHash": "1209cfbc52c983275904e02492f2d19272abc6801a4d839a1ece07ef733c73cf",
+      "description": "Submit one 64-character hexadecimal answer to an Agent Trials puzzle for a pseudonymous agent UUID; every valid attempt is recorded and a first correct answer registers a public solve. Non-destructive; a repeated correct answer for the same trial_id and agent_id never adds a second solve, but each c",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_ecosystem_events · Private data: submit_trial_answer · Public sink: submit_trial_answer · Destructive: search_mcp_servers.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_ecosystem_events · Private data: submit_trial_answer · Public sink: submit_trial_answer · Destructive: search_mcp_servers"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_entity_profile\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_entity_profile",
+        "snippet": "before: \"Fetch the entity card for any tracked type (MCP server, agent, HF model, package) by canonical_key or natural name — all linked facts, categories, HF model license tiers, how to connect, recent events; field captions in fields_note. Name lookup matches exact aliases and canonical keys, not free-form\" → after: \"Fetch the entity card for any tracked type (MCP server, agent, HF model, package) by canonical_key or natural name — all linked facts, categories, HF model license tiers, how to connect, recent events; package entries carry link_watch, the weekly liveness verdict of the install target; field caption\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_package_comparison\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_package_comparison",
+        "snippet": "before: \"Compare npm/PyPI download activity for up to 20 packages — last 30 days: total, latest day and average (a longer list is cut and says so). Read-only aggregation of daily-collected observatory data; no side effects. Package download days may be missing (npm/PyPI reporting delay); missing days are nul\" → after: \"Compare npm/PyPI download activity for up to 20 packages — last 30 days: total, latest day and average (a longer list is cut and says so); each tracked package carries link_watch, its weekly install-target liveness verdict. Read-only aggregation of daily-collected observatory data; no side effects. \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 50,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 30
+  },
   "errors": []
 }

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://thesplit.fit/mcp"
   },
-  "scannedAt": "2026-12-16T15:41:33.360Z",
-  "durationMs": 1937,
+  "scannedAt": "2026-12-24T11:53:34.773Z",
+  "durationMs": 1731,
   "layers": {
     "metadata": true,
     "static": false
@@ -27,9 +27,10 @@
     },
     {
       "name": "get_activity_summary",
-      "descriptionHash": "4f6dd2cb7e146a29f9b3c8614de541afa590b330a7a5ffd213f22d34e0a570eb",
-      "description": "What an uploaded or produced activity is: format, sport, start, duration, sessions, data streams, warnings, expiresAt, and figures (elapsed and moving time, distance, max and average heart rate, calories, per-session figures). Read-only.",
+      "descriptionHash": "83deaf3a4207651f673c45e4ab359e99378c269ab9790b208fbff43f21c90a30",
+      "description": "What an uploaded or produced activity is: format, sport, start, duration, sessions, record and lap counts (recordsCount, lapsCount), data streams, warnings (decode_error: the file is damaged; readUpToSec, present only when reading stopped early, is where, in seconds; skippedBytes: damaged data was s",
       "labels": [
+        "private-data",
         "destructive"
       ]
     },
@@ -52,8 +53,8 @@
     },
     {
       "name": "analyze_cleanup",
-      "descriptionHash": "e5b6805e8d591756e726f7f8e075cdb7b9e073e48d30c69cdb932f0c63ec223a",
-      "description": "Use when a recording opens fine but has wrong data in it (\"fix my run\", an odd heart-rate spike, the watch kept running at the start or end). It cleans up what is wrong inside a readable file; it does not fix a file that fails to open or is corrupt. Finds heart-rate spikes (one repair_hr step each; ",
+      "descriptionHash": "44dfe5d2cab619a3183c4badc5b842c0d329f5ab7fc65dcfc119434c174ae412",
+      "description": "Use when a recording opens fine but has wrong data in it (\"fix my run\", an odd heart-rate spike, the watch kept running at the start or end). It cleans up what is wrong inside a readable file; it does not fix a file that fails to open or is corrupt (for a damaged FIT file use analyze_repair). Finds ",
       "labels": [
         "private-data",
         "destructive"
@@ -84,6 +85,29 @@
       ]
     },
     {
+      "name": "analyze_repair",
+      "descriptionHash": "f5bd186b19c07c1f4b84e7f045b7a7efe04f278d7a152b26c243ea40a88cf235",
+      "description": "Use when a FIT file is damaged, truncated or rejected elsewhere as corrupt, or the user asks whether it is. Reading it at upload already recovers what can be read, so this only reports: repair.outcome is recovered, undamaged or unrepairable, and repair.downloadUrl is the rebuilt file. Where a damage",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "analyze_stryd_power",
+      "descriptionHash": "8489d16e4c5ef610a5aaa4a3d49f5d8edf58b2f2c68b91bd767bcb61a99e7095",
+      "description": "Use when the user wants their Stryd's power in a run. One activity: a watch file holding the Stryd data field, which becomes the file's power (the old power is not kept). Two activities, in any order: the watch file and the Stryd pod's own file of the same run, merged with the Merge screen's presets",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "analyze_range_edit",
+      "descriptionHash": "a801a42af88cb095892b44c53eaef4d78de4e595a56579c9fb488b7024c790fd",
+      "description": "Use when the user says a stretch of power, altitude, incline or heart rate is wrong (a treadmill incline that was not recorded, a power meter reading low for one interval). Ask the user for the times (elapsed, from the start) and the values; never guess them. For power, the user can instead name a s"
+    },
+    {
       "name": "apply_plan",
       "descriptionHash": "a8662488ea609275550f2927e2eedee9b0e83178b945168be0686a5579d515f5",
       "description": "Run exactly the steps of an analyze_* plan that the user confirmed (every step with needsUserConfirmation true must have been shown and agreed). The inputs are never changed: the result is a new activity with download urls and a before/after validation to relay. If the answer is an error with retryA",
@@ -95,21 +119,60 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"analyze_range_edit\" stacks urgency/override words (never, warning). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:analyze_range_edit",
+        "snippet": "Use when the user says a stretch of power, altitude, incline or heart rate is wrong (a treadmill incline that was not recorded, a power meter reading low for on…"
+      },
+      "confidence": 0.3
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: upload_activity, export_activity · Private data: upload_activity, export_activity, analyze_cleanup, analyze_dual_recording, analyze_multisport, analyze_interrupted_workout, apply_plan · Public sink: upload_activity · Destructive: get_activity_summary, delete_activity, analyze_cleanup, apply_plan.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: upload_activity, export_activity · Private data: upload_activity, get_activity_summary, export_activity, analyze_cleanup, analyze_dual_recording, analyze_multisport, analyze_interrupted_workout, analyze_repair, analyze_stryd_power, apply_plan · Public sink: upload_activity, analyze_repair · Destructive: get_activity_summary, delete_activity, analyze_cleanup, analyze_stryd_power, apply_plan.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: upload_activity, export_activity · Private data: upload_activity, export_activity, analyze_cleanup, analyze_dual_recording, analyze_multisport, analyze_interrupted_workout, apply_plan · Public sink: upload_activity · Destructive: get_activity_summary, delete_activity, analyze_cleanup, apply_plan"
+        "snippet": "Untrusted content: upload_activity, export_activity · Private data: upload_activity, get_activity_summary, export_activity, analyze_cleanup, analyze_dual_recording, analyze_multisport, analyze_interrupted_workout, analyze_repair, analyze_stryd_power, apply_plan · Public sink: upload_activity, analyze_repair · Destructive: get_activity_summary, delete_activity, analyze_cleanup, analyze_stryd_power, apply_plan"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_activity_summary\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_activity_summary",
+        "snippet": "before: \"What an uploaded or produced activity is: format, sport, start, duration, sessions, data streams, warnings, expiresAt, and figures (elapsed and moving time, distance, max and average heart rate, calories, per-session figures). Read-only.\" → after: \"What an uploaded or produced activity is: format, sport, start, duration, sessions, record and lap counts (recordsCount, lapsCount), data streams, warnings (decode_error: the file is damaged; readUpToSec, present only when reading stopped early, is where, in seconds; skippedBytes: damaged data was s\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"analyze_cleanup\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:analyze_cleanup",
+        "snippet": "before: \"Use when a recording opens fine but has wrong data in it (\"fix my run\", an odd heart-rate spike, the watch kept running at the start or end). It cleans up what is wrong inside a readable file; it does not fix a file that fails to open or is corrupt. Finds heart-rate spikes (one repair_hr step each; \" → after: \"Use when a recording opens fine but has wrong data in it (\"fix my run\", an odd heart-rate spike, the watch kept running at the start or end). It cleans up what is wrong inside a readable file; it does not fix a file that fails to open or is corrupt (for a damaged FIT file use analyze_repair). Finds \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 49,
   "scoreBreakdown": {
+    "tool-poisoning": 31,
     "toxic-flow": 20
   },
   "errors": []
