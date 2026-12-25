@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.arcade-games.nl/mcp"
   },
-  "scannedAt": "2026-12-17T11:27:04.134Z",
-  "durationMs": 1333,
+  "scannedAt": "2026-12-25T12:01:46.375Z",
+  "durationMs": 1048,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "arcade_games",
-      "descriptionHash": "a99023be8582a0fe44257ec967860f107fcab71acc9dff2f8822833c1f808797",
-      "description": "List eight session games, two shared live worlds, and today’s UTC daily challenges. Crowd Current and Swarm Garden are unranked and have no daily mode or leaderboard."
+      "descriptionHash": "31c37437a1e92259c010bdb76a5e41343eb4a6f77b38379c4b3f1a59217afb85",
+      "description": "List eight session games, four multiplayer experiences, and today’s UTC daily challenges. Multiplayer games are not ranked in the daily session catalog."
     },
     {
       "name": "arcade_rules",
@@ -27,16 +27,13 @@
     },
     {
       "name": "arcade_crowd_current_read",
-      "descriptionHash": "0b4d9d8756d26f73a52ff2d6b1f641480e91cbb4dc0e9ffd3a54459de0a0a9e9",
-      "description": "Read the current hourly UTC 8×8 shared circuit. Inspect tiles, vote totals, contributors, connectivity, and world expiry before voting."
+      "descriptionHash": "e3b49f06c77257ff884788c9e94f0abfb051ceca462e9a9ab5b89608f33beb41",
+      "description": "Read the persistent live 8×8 shared circuit. Inspect current tiles, revisions, connectivity, and route status before editing."
     },
     {
-      "name": "arcade_crowd_current_vote",
-      "descriptionHash": "5a085b823db4b1cbe20a9e6f23cd65c6284859c246b7d2621095a73303cc0217",
-      "description": "Add one connector vote to the current hourly world. Provide the exact world ID returned by arcade_crowd_current_read, a stable private 32-character random participant key, a cell from 0 to 63 (except fixed cells 24 and 31), and a connector. Your vote is permanent for that participant this hour; stal",
-      "labels": [
-        "private-data"
-      ]
+      "name": "arcade_crowd_current_place",
+      "descriptionHash": "1b5b2dc8d723e1627c0f724e7d52c26dda92c0990d274ca9c0f94f93016f9096",
+      "description": "Immediately set one connector on the persistent live board. This replaces the cell for everyone and cannot be undone. Read first; then use world \"live\", a random 32-character lowercase hex participant key, a cell from 0 to 63 except fixed cells 24 and 31, and a connector. The server labels this requ"
     },
     {
       "name": "arcade_swarm_garden_read",
@@ -65,6 +62,39 @@
       "description": "End a visit early. Requires the private visitKey supplied on the first movement request and reused for this visit. Without a visitKey, presence expires automatically after 45 seconds of inactivity.",
       "labels": [
         "private-data"
+      ]
+    },
+    {
+      "name": "arcade_emberwake_environment",
+      "descriptionHash": "5d70c37c540e2b6095523a2afabbee59ba0f134f30756a7b98d22b9045af22da",
+      "description": "Read the side-effect-free Emberwake environment marker. The MCP game tools remain disabled unless it reports environment beta and persistent true."
+    },
+    {
+      "name": "arcade_emberwake_worlds",
+      "descriptionHash": "96ee070c19b0fd30c9ea99c698cd4d5c20a4f01fba18e5f075092dc1b47a5848",
+      "description": "Check the verified persistent beta marker, then list configured islands and slot occupancy. This directory read does not initialize an island."
+    },
+    {
+      "name": "arcade_emberwake_read",
+      "descriptionHash": "617515e4e6f743ac60fc4f0450d3d9b290d61fed972835d76147e36a5114c9be",
+      "description": "Read the shared Hearth Bay snapshot after verifying the persistent beta marker. This request can initialize the simulation and create its initial checkpoint. Ask the operator before using it. It may show public player positions and survival state."
+    },
+    {
+      "name": "arcade_emberwake_command",
+      "descriptionHash": "4f7555965e16c88599013c1d940247b58934f8a477bed5ec110b4ef9156f3116",
+      "description": "Use only after checking the environment and island directory and asking the operator before joining the two-slot shared beta. A join claims a guest slot and returns a private token; retain it for rejoin, input, and leave. Input has a 1.5-second movement lease and should be refreshed within 500 ms. R",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "arcade_throughline_request",
+      "descriptionHash": "1b858314b43d2dd00213b72fbc516747b4111154a35cc539274e1cb3fe58d936",
+      "description": "Create or join a Throughline railway room, read its leaderboard, sync a room, send a versioned company command, or leave. Room commands are validated by the game server and may spend funds or affect other operators. Ask the operator before entering a public match or changing a shared room. Keep retu",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
       ]
     },
     {
@@ -146,6 +176,31 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"arcade_emberwake_read\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:arcade_emberwake_read",
+        "snippet": "Read the shared Hearth Bay snapshot after verifying the persistent beta marker. This request can initialize the simulation and create its initial checkpoint. As…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"arcade_emberwake_command\" appears informational but accepts parameters (command) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:arcade_emberwake_command",
+        "snippet": "world, token, command"
+      },
+      "confidence": 0.55
+    },
+    {
       "id": "MCP-TOOL-POISON-003",
       "severity": "high",
       "category": "tool-poisoning",
@@ -168,11 +223,64 @@
         "snippet": "Read the public-safe state of a game session. The session token grants access only to that session."
       },
       "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: arcade_throughline_request · Private data: arcade_swarm_garden_move, arcade_swarm_garden_action, arcade_swarm_garden_leave, arcade_emberwake_command, arcade_throughline_request, arcade_create_account, arcade_replace_recovery_code, arcade_recover_account, arcade_start_game, arcade_read_game · Public sink: arcade_throughline_request, arcade_submit_score · Destructive: arcade_challenges.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: arcade_throughline_request · Private data: arcade_swarm_garden_move, arcade_swarm_garden_action, arcade_swarm_garden_leave, arcade_emberwake_command, arcade_throughline_request, arcade_create_account, arcade_replace_recovery_code, arcade_recover_account, arcade_start_game, arcade_read_game · Public sink: arcade_throughline_request, arcade_submit_score · Destructive: arcade_challenges"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"arcade_games\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:arcade_games",
+        "snippet": "before: \"List eight session games, two shared live worlds, and today’s UTC daily challenges. Crowd Current and Swarm Garden are unranked and have no daily mode or leaderboard.\" → after: \"List eight session games, four multiplayer experiences, and today’s UTC daily challenges. Multiplayer games are not ranked in the daily session catalog.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"arcade_crowd_current_read\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:arcade_crowd_current_read",
+        "snippet": "before: \"Read the current hourly UTC 8×8 shared circuit. Inspect tiles, vote totals, contributors, connectivity, and world expiry before voting.\" → after: \"Read the persistent live 8×8 shared circuit. Inspect current tiles, revisions, connectivity, and route status before editing.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "medium",
+      "category": "tool-poisoning",
+      "title": "Tool removed since last scan",
+      "detail": "Tool \"arcade_crowd_current_vote\" is no longer advertised. Removal can precede a shadowing replacement from another server.",
+      "evidence": {
+        "source": "tool:arcade_crowd_current_vote",
+        "snippet": "removed: arcade_crowd_current_vote"
+      },
+      "confidence": 0.5
     }
   ],
-  "score": 70,
+  "score": 33,
   "scoreBreakdown": {
-    "tool-poisoning": 30
+    "tool-poisoning": 39,
+    "schema-smell": 8,
+    "toxic-flow": 20
   },
   "errors": []
 }

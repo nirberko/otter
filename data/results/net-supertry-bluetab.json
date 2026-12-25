@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://supertry.net/api/mcp"
   },
-  "scannedAt": "2026-12-17T11:26:57.456Z",
-  "durationMs": 2054,
+  "scannedAt": "2026-12-25T12:01:38.894Z",
+  "durationMs": 1987,
   "layers": {
     "metadata": true,
     "static": false
@@ -22,18 +22,20 @@
     },
     {
       "name": "get_group",
-      "descriptionHash": "50d19c9fd53993bac6f64da85326c72ea68726b609eaa12e94c4fb47d66130c4",
-      "description": "Get one saved tab group by ID, including every tab title and URL.",
+      "descriptionHash": "1c06d33fa4d6b45c304ca4c5ddb70c16106998b378208d4e89c1a79a6218eae8",
+      "description": "Get one saved tab group by ID, including every tab title and URL. Secret values in URLs are left out, and so is anything after # that is not clearly a place in the page.",
       "labels": [
-        "untrusted-content"
+        "untrusted-content",
+        "private-data"
       ]
     },
     {
       "name": "search_tabs",
-      "descriptionHash": "4b9f8483cef5d53c277b1aa7634f2e21c7cc8cf80fb70a9069528e715619095d",
-      "description": "Search saved tabs in every group by title or URL text.",
+      "descriptionHash": "f2a38e19c1f9313da108c6f60211beaccb1bd4e66303efdf90da1caaa5ed320d",
+      "description": "Search saved tabs in every group by title or URL text. Secret values in URLs are left out, and so is anything after # that is not clearly a place in the page.",
       "labels": [
-        "untrusted-content"
+        "untrusted-content",
+        "private-data"
       ]
     },
     {
@@ -53,14 +55,19 @@
     },
     {
       "name": "save_tab_group",
-      "descriptionHash": "62582f183699dad0990971df11c960eec338f07a4bef842b931644135ddcabbe",
-      "description": "Save a new tab group with the given tabs. The change is queued for the Bluetab extension, which applies it while it is open and signed in or the next time it opens."
+      "descriptionHash": "a2c22b1655a8db96a49f7084b681048810b0e477fd6abf30714347213e11efa7",
+      "description": "Save a new tab group with the given tabs. To copy saved tabs, send their titles and URLs unchanged. The change is queued for the Bluetab extension, which applies it while it is open and signed in or the next time it opens.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
     },
     {
       "name": "update_group",
-      "descriptionHash": "ebe98aafffb9af7a5199fa0625a856f1f2a34171c32cc46f1b5d4ea987872a56",
-      "description": "Rename a saved group, replace or clear its notes, add tabs or remove tabs by ID. The change is queued for the Bluetab extension, which applies it while it is open and signed in or the next time it opens.",
+      "descriptionHash": "90c52c42592edec1b6665f574f188fb0777c5ee329b412a6650bf8625dbab18c",
+      "description": "Rename a saved group, replace or clear its notes, add tabs or remove tabs by ID. To move a tab, add it to the new group with its title and URL unchanged, then remove it from the old one. The change is queued for the Bluetab extension, which applies it while it is open and signed in or the next time ",
       "labels": [
+        "untrusted-content",
         "destructive"
       ]
     },
@@ -93,8 +100,101 @@
       "description": "Create a reminder that fires at fireAt (Unix time in milliseconds), optionally linked to a group. The change is queued for the Bluetab extension, which applies it while it is open and signed in or the next time it opens."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_group\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_group",
+        "snippet": "Get one saved tab group by ID, including every tab title and URL. Secret values in URLs are left out, and so is anything after # that is not clearly a place in …"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"search_tabs\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:search_tabs",
+        "snippet": "Search saved tabs in every group by title or URL text. Secret values in URLs are left out, and so is anything after # that is not clearly a place in the page."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_group, search_tabs, save_tab_group, update_group, add_brain_dump · Private data: get_group, search_tabs · Public sink: save_tab_group · Destructive: update_group.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_group, search_tabs, save_tab_group, update_group, add_brain_dump · Private data: get_group, search_tabs · Public sink: save_tab_group · Destructive: update_group"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_group\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_group",
+        "snippet": "before: \"Get one saved tab group by ID, including every tab title and URL.\" → after: \"Get one saved tab group by ID, including every tab title and URL. Secret values in URLs are left out, and so is anything after # that is not clearly a place in the page.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_tabs\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_tabs",
+        "snippet": "before: \"Search saved tabs in every group by title or URL text.\" → after: \"Search saved tabs in every group by title or URL text. Secret values in URLs are left out, and so is anything after # that is not clearly a place in the page.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"save_tab_group\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:save_tab_group",
+        "snippet": "before: \"Save a new tab group with the given tabs. The change is queued for the Bluetab extension, which applies it while it is open and signed in or the next time it opens.\" → after: \"Save a new tab group with the given tabs. To copy saved tabs, send their titles and URLs unchanged. The change is queued for the Bluetab extension, which applies it while it is open and signed in or the next time it opens.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"update_group\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:update_group",
+        "snippet": "before: \"Rename a saved group, replace or clear its notes, add tabs or remove tabs by ID. The change is queued for the Bluetab extension, which applies it while it is open and signed in or the next time it opens.\" → after: \"Rename a saved group, replace or clear its notes, add tabs or remove tabs by ID. To move a tab, add it to the new group with its title and URL unchanged, then remove it from the old one. The change is queued for the Bluetab extension, which applies it while it is open and signed in or the next time \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 40,
+  "scoreBreakdown": {
+    "tool-poisoning": 40,
+    "toxic-flow": 20
+  },
   "errors": []
 }

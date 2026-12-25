@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://textkit.tech/mcp"
   },
-  "scannedAt": "2026-12-17T11:28:45.771Z",
-  "durationMs": 760,
+  "scannedAt": "2026-12-25T12:03:18.631Z",
+  "durationMs": 340,
   "layers": {
     "metadata": true,
     "static": false
@@ -25,7 +25,7 @@
     },
     {
       "name": "count_tokens",
-      "descriptionHash": "ca476a0d9a330cdbe8a674631291334cf46d77567ba322468f28a797cddafdcb",
+      "descriptionHash": "56914e77455e3bcc266f08777e734de89b51e1b58ba1c73098481bd9d63e08d2",
       "description": "Exact OpenAI token count (tiktoken byte pair encoding o200k_base or cl100k_base), the same encoder textkit.tech/token-counter runs. Pass a model name or an encoding. Covers GPT-5 and earlier OpenAI models; OpenAI has not published a GPT-6 encoding, and Claude and Gemini tokenizers are not public, so",
       "labels": [
         "private-data"
@@ -188,6 +188,25 @@
       "name": "roman_numerals",
       "descriptionHash": "12d22cee7caeffbec48a1cc67cb3698b78de71b4f6c58582647ca2b1fb56697a",
       "description": "Convert numbers to Roman numerals and back (1 to 3,999; with the vinculum bar up to 3,999,999), validating numerals by the standard rules with a reason when one is invalid (IIII, VX, IC), and dates to Roman numerals (month-day-year, day-month-year or year). One value per line, up to 1,000 lines. The"
+    },
+    {
+      "name": "count_mcp_tools",
+      "descriptionHash": "a1b9259ccc8dac5def9b6cf53bbe9fd3836fecaddf1a36ef491e5c6d0e6530a3",
+      "description": "Measure how many tokens an MCP server's tool definitions take in a model's context window: total, share of the window, median, and one row per tool split into description, input schema and the rest, heaviest first. Pass the JSON text of a tools/list answer; this tool does not connect to any server. ",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "chat_handoff",
+      "descriptionHash": "8a9abf118fea85f69ad03886542aa6659b5a36432a7391614dc213bee96ebdc2",
+      "description": "Build the opening message for a new chat from a short list of decisions and short notes, keeping amounts, dates, times, links, versions, file names, quotes and code word for word. Called without input, it returns a ready-made prompt the person can use to write that list. Send only the short list and",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
   "findings": [
@@ -196,18 +215,32 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: find_invisible_characters, validate_json, repair_json, extract_emails, format_linkedin, check_spam · Private data: count_tokens, split_text, token_budget, pack_context · Public sink: count_text, extract_emails, format_linkedin, check_spam · Destructive: clean_ai_text, remove_em_dashes, pack_context, format_linkedin.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: find_invisible_characters, validate_json, repair_json, extract_emails, format_linkedin, check_spam, chat_handoff · Private data: count_tokens, split_text, token_budget, pack_context, count_mcp_tools, chat_handoff · Public sink: count_text, extract_emails, format_linkedin, check_spam, count_mcp_tools, chat_handoff · Destructive: clean_ai_text, remove_em_dashes, pack_context, format_linkedin.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: find_invisible_characters, validate_json, repair_json, extract_emails, format_linkedin, check_spam · Private data: count_tokens, split_text, token_budget, pack_context · Public sink: count_text, extract_emails, format_linkedin, check_spam · Destructive: clean_ai_text, remove_em_dashes, pack_context, format_linkedin"
+        "snippet": "Untrusted content: find_invisible_characters, validate_json, repair_json, extract_emails, format_linkedin, check_spam, chat_handoff · Private data: count_tokens, split_text, token_budget, pack_context, count_mcp_tools, chat_handoff · Public sink: count_text, extract_emails, format_linkedin, check_spam, count_mcp_tools, chat_handoff · Destructive: clean_ai_text, remove_em_dashes, pack_context, format_linkedin"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"count_tokens\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:count_tokens",
+        "snippet": "before: \"Exact OpenAI token count (tiktoken byte pair encoding o200k_base or cl100k_base), the same encoder textkit.tech/token-counter runs. Pass a model name or an encoding. Covers GPT-5 and earlier OpenAI models; OpenAI has not published a GPT-6 encoding, and Claude and Gemini tokenizers are not public, so\" → after: \"Exact OpenAI token count (tiktoken byte pair encoding o200k_base or cl100k_base), the same encoder textkit.tech/token-counter runs. Pass a model name or an encoding. Covers GPT-5 and earlier OpenAI models; OpenAI has not published a GPT-6 encoding, and Claude and Gemini tokenizers are not public, so\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 60,
   "scoreBreakdown": {
-    "toxic-flow": 20
+    "toxic-flow": 20,
+    "tool-poisoning": 20
   },
   "errors": []
 }

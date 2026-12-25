@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://app.carol.rent/api/mcp"
   },
-  "scannedAt": "2026-12-17T11:27:53.078Z",
-  "durationMs": 524,
+  "scannedAt": "2026-12-25T12:02:39.807Z",
+  "durationMs": 158,
   "layers": {
     "metadata": true,
     "static": false
@@ -22,15 +22,77 @@
     },
     {
       "name": "get_rental_completion_link",
-      "descriptionHash": "b68cc798941d1ae89f3ae66cb08c8665faa8f9cfb4bcc9a2aae74d2e6b3740bc",
+      "descriptionHash": "b8d323427564d208dd94c23075897498f21c7b258af2da2770131b31d19accce",
       "description": "Return a link to Carol's booking wizard with this exact rental pre-filled, for the renter to open, review and complete themselves. The link holds no personal data and no price; the price is calculated again when it is opened and is not locked. Calculation only, not a reservation: availability is not",
       "labels": [
         "untrusted-content"
       ]
+    },
+    {
+      "name": "search_rental_places",
+      "descriptionHash": "470c992cdd28fc0efd94d69692726ed619e01df7c139a3c20d11f6ca926d98f0",
+      "description": "Find the cities and airports Carol lists by part of their name, to get the areaSlug the other tools take. Returns up to 10. A result means Carol lists the place, not that a car is available there; availability is NOT checked. With no match, use location.custom coordinates."
+    },
+    {
+      "name": "create_booking_request",
+      "descriptionHash": "f901c76bbe9ef66ba738945af7884199d244493153fb823f727926c83654d1b1",
+      "description": "Prepare a booking request for this rental. It does NOT book anything: a booking is made only when the request is confirmed. With delivery \"link\" (the default) it returns a confirmation link and sends no email; with \"email\" it emails the link to the renter and returns none. The contact details are se",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "confirm_booking_request",
+      "descriptionHash": "3651969e7efdefa4ce82d325ca0b959377d9ccdb5b377e6b5e29556a3c667209",
+      "description": "Confirms the request: creates the booking and notifies rental partners. Takes the confirmationToken of a request made with delivery \"link\" and expectedTotal, the quote.totalAmount that was shown. If the current total is higher, nothing is booked, the request stays open and it answers price_changed w",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "confirm_booking_from_card",
+      "descriptionHash": "03a12946c76e08ea0faa236ac4c4ad64e83a9276879a3684e8e8023edaa08124",
+      "description": "Confirms the request shown in the booking card: creates the booking and notifies rental partners. Called by the card's Confirm button with the cardToken the card was given and expectedTotal, the total it shows. If the current total is higher, nothing is booked and it answers price_changed with both ",
+      "labels": [
+        "private-data"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_rental_completion_link, confirm_booking_request · Private data: create_booking_request, confirm_booking_request, confirm_booking_from_card · Public sink: create_booking_request, confirm_booking_request.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_rental_completion_link, confirm_booking_request · Private data: create_booking_request, confirm_booking_request, confirm_booking_from_card · Public sink: create_booking_request, confirm_booking_request"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_rental_completion_link\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_rental_completion_link",
+        "snippet": "before: \"Return a link to Carol's booking wizard with this exact rental pre-filled, for the renter to open, review and complete themselves. The link holds no personal data and no price; the price is calculated again when it is opened and is not locked. Calculation only, not a reservation: availability is not\" → after: \"Return a link to Carol's booking wizard with this exact rental pre-filled, for the renter to open, review and complete themselves. The link holds no personal data and no price; the price is calculated again when it is opened and is not locked. Calculation only, not a reservation: availability is not\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 20
+  },
   "errors": []
 }

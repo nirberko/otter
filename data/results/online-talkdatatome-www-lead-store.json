@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://www.talkdatatome.online/api/leads/mcp"
+  },
+  "scannedAt": "2026-12-25T12:07:06.991Z",
+  "durationMs": 675,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_lead_catalog",
+      "descriptionHash": "9efa21adac8732d9d0151dec2926e1a9ba41df9fac57f643ddf86fc33d6a3454",
+      "description": "List every trade sold (home services, mortgage and insurance), the lead types in each (opt-in form fills, people who just asked for a quote, in-market shoppers, homeowner records) and the price per record by age, fresh through aged. Also answers the usual buyer questions: exclusive or shared, lead a",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "check_lead_availability",
+      "descriptionHash": "317e9ab339761ccba56d0e39ea1d2f8eecce17a0a658cb297973284573178476",
+      "description": "Count the leads available right now for one trade in an area (a ZIP code plus a radius, or the whole state), by lead type and age, with the price of each. Always call this before creating a checkout: quantities cannot exceed what it shows. It can take up to 40 seconds. available null means not count"
+    },
+    {
+      "name": "get_free_sample_leads",
+      "descriptionHash": "bd05ac23e52d3bca066d05e20698e8563fe16aaac4dced74608c41a7a48b409f",
+      "description": "Send the person 5 real leads for their trade and area, free, no card and no account. The full file (name, address, phone) is emailed to them; the answer here shows the same 5 with names and phones masked. One sample per email address, ever. Ask for their email, never guess it, and only send accept_t",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "create_lead_checkout",
+      "descriptionHash": "11435c67f8e1c16c4b7e16e4ad3ef2bf7eafe41e2728df8f11f47d73a535ab24",
+      "description": "Create a Stripe payment link for the chosen leads. Returns checkout_url: give that link to the person, they pay on Stripe, and the CSV is emailed to the address on the order. The card is held and charged only for the records delivered. Some stores take a percent off a new buyer's first order (first_",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "check_lead_order",
+      "descriptionHash": "dc0bebb6db3aa1e8353125914b940d3d040648e5850810d4374f4e8519886d7b",
+      "description": "Where an order stands: waiting for payment, being prepared, or delivered, with the records delivered and the amount charged. Needs the order_id from create_lead_checkout and the email on the order. Check this before creating a second payment link for the same leads. It never returns the leads themse",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"check_lead_availability\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:check_lead_availability",
+        "snippet": "Count the leads available right now for one trade in an area (a ZIP code plus a radius, or the whole state), by lead type and age, with the price of each. Alway…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_free_sample_leads, check_lead_order · Private data: list_lead_catalog, get_free_sample_leads, create_lead_checkout, check_lead_order · Public sink: get_free_sample_leads, create_lead_checkout, check_lead_order.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_free_sample_leads, check_lead_order · Private data: list_lead_catalog, get_free_sample_leads, create_lead_checkout, check_lead_order · Public sink: get_free_sample_leads, create_lead_checkout, check_lead_order"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 77,
+  "scoreBreakdown": {
+    "tool-poisoning": 3,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

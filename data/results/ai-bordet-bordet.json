@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://www.bordet.ai/api/mcp/mcp"
   },
-  "scannedAt": "2026-12-23T11:36:04.746Z",
-  "durationMs": 1042,
+  "scannedAt": "2026-12-25T11:38:33.071Z",
+  "durationMs": 1206,
   "layers": {
     "metadata": true,
     "static": false
@@ -25,8 +25,8 @@
     },
     {
       "name": "get_project_state",
-      "descriptionHash": "6708bbf6232fb5f4ec0c29efa0bb2ae2b2069f7c6aa48a6b5123e7ac6fb3dff2",
-      "description": "Read the room's curated project state, which Bordet keeps up to date as the room works: objective, status, constraints, active focus and open questions, with the room's name and link."
+      "descriptionHash": "c0a961e6cf59e2d274dcc8bf1b180b5cc5e4bf1324848fdc67c7f3bd64f4225b",
+      "description": "Read the room's curated project state, which Bordet keeps up to date as the room works: objective, status, constraints, active focus and open questions (the newest 30), with the room's name and link."
     },
     {
       "name": "get_decisions",
@@ -40,10 +40,20 @@
     },
     {
       "name": "get_recent_messages",
-      "descriptionHash": "3f96caacd06c5981c3445619d4894396515467f8559fac10402907ac6d2bcd61",
-      "description": "Read the latest messages in the room's main conversation: who said what, and when. Each message is cut at 4,000 characters; attachments are counted, not returned. It covers recent discussion the project state does not hold yet.",
+      "descriptionHash": "0fc0dd2dba8818458b9dde4a39b8c3c8cc41fe8bd943369be16a32716a881981",
+      "description": "Read the latest messages in the room's main conversation: who said what, and when, including the Chair's summaries, AI peer reviews and the results of finished Background Work. Each message is cut at 4,000 characters; attachments are counted, not returned, and a document in the room's Workspace is n",
       "labels": [
-        "untrusted-content"
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "read_document",
+      "descriptionHash": "3c9bbd10556eccdc106c2d0b815c0b5383b2e6de0cfe2077596d6870c3cc5dd3",
+      "description": "Read a document saved in the room's Workspace, such as the full result of finished Background Work: its text, who wrote it, its version and when it changed. Without `document` it lists the room's documents. A long document comes in parts of 40,000 characters. Documents are written by the room's memb",
+      "labels": [
+        "untrusted-content",
+        "private-data"
       ]
     },
     {
@@ -61,6 +71,14 @@
       "description": "Ask up to 3 members of the room the same question; they answer in parallel, each on its own model, in words only, and may search the web if their settings allow. Without `members`, the room's first 3 members not seated on an image model are asked. The question and the replies are posted in the room'",
       "labels": [
         "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "request_review",
+      "descriptionHash": "43303b1f8dbb4c15e409f4eb8b94a32bcdb2cdca6880cc714090796469f6f38b",
+      "description": "Have a piece of work (a diff, plan, spec or document) reviewed by up to three of the room's members on models from labs other than the author's, against the decisions people have confirmed in the room. Returns a verdict (ship, ship_with_fixes or dont_ship), the findings (blocker, should_fix or nit),",
+      "labels": [
         "private-data"
       ]
     },
@@ -94,18 +112,45 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_members, get_recent_messages, ask_member, ask_room · Private data: ask_member, ask_room · Public sink: post_update.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_members, get_recent_messages, read_document, ask_member, ask_room · Private data: get_recent_messages, read_document, ask_member, ask_room, request_review · Public sink: post_update.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: list_members, get_recent_messages, ask_member, ask_room · Private data: ask_member, ask_room · Public sink: post_update"
+        "snippet": "Untrusted content: list_members, get_recent_messages, read_document, ask_member, ask_room · Private data: get_recent_messages, read_document, ask_member, ask_room, request_review · Public sink: post_update"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_project_state\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_project_state",
+        "snippet": "before: \"Read the room's curated project state, which Bordet keeps up to date as the room works: objective, status, constraints, active focus and open questions, with the room's name and link.\" → after: \"Read the room's curated project state, which Bordet keeps up to date as the room works: objective, status, constraints, active focus and open questions (the newest 30), with the room's name and link.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_recent_messages\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_recent_messages",
+        "snippet": "before: \"Read the latest messages in the room's main conversation: who said what, and when. Each message is cut at 4,000 characters; attachments are counted, not returned. It covers recent discussion the project state does not hold yet.\" → after: \"Read the latest messages in the room's main conversation: who said what, and when, including the Chair's summaries, AI peer reviews and the results of finished Background Work. Each message is cut at 4,000 characters; attachments are counted, not returned, and a document in the room's Workspace is n\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 50,
   "scoreBreakdown": {
-    "toxic-flow": 20
+    "toxic-flow": 20,
+    "tool-poisoning": 30
   },
   "errors": []
 }
