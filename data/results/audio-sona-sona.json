@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://sona.audio/api/mcp"
   },
-  "scannedAt": "2026-12-21T12:30:05.972Z",
-  "durationMs": 433,
+  "scannedAt": "2026-12-26T11:37:41.100Z",
+  "durationMs": 1262,
   "layers": {
     "metadata": true,
     "static": false
@@ -74,7 +74,7 @@
     },
     {
       "name": "create_upload",
-      "descriptionHash": "660b0f07af80adc5e546d16b902dde89414030814e249e5802c0bc71d004af1c",
+      "descriptionHash": "8deaaeff3ce4bd0ee2bb648e3aae28c83cc5336ef8940702ddf38284aec246a9",
       "description": "For a model that needs a file you have locally (`reference_audio`, `reference_image`, `reference_video`): returns `upload_url` (PUT the raw bytes there with the same Content-Type, e.g. `curl -X PUT -H \"content-type: audio/wav\" --data-binary @take.wav \"<upload_url>\"`) and `url`, the value to send in ",
       "labels": [
         "private-data",
@@ -131,11 +131,33 @@
     },
     {
       "name": "get_balance",
-      "descriptionHash": "ba7998340f90f85943e6656d9d902678c75cc49bf917a2b1f51ba74f926b192a",
+      "descriptionHash": "a5a57308808f224e3aa07e5a5cd42ebda71f5d6076517356c107f4943853ef62",
       "description": "The account’s Sona token balance, whether it is still on free welcome tokens (`trial`), the key’s rate limits, and `auto_reload` (on, amount_usd, tokens, threshold, paused_reason, cap_left_usd: with it on, Sona tops the balance up from the saved card by itself). When the balance is too low and auto-",
       "labels": [
         "private-data"
       ]
+    },
+    {
+      "name": "list_token_packs",
+      "descriptionHash": "48ed49ad5fb23bc3ec8c1721f564211c032d56ae7a9e4c27f1f940b2e0e1203c",
+      "description": "The token packs on sale: `id`, `price_usd` (always USD; `tax_included: false` means tax is added at checkout), `tokens` and `bonus_tokens` this account gets on each (`offer` says why). Use it before buy_tokens to tell the user what each pack costs and gives.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "buy_tokens",
+      "descriptionHash": "db18751d62303144015ef3462956c4ead244dc02c7bc1bc95ea8f9590f74a498",
+      "description": "Makes a Stripe Checkout payment link for one token pack, for the user who owns the API key. Give the `url` to the user and let them open it and pay; nothing is charged until they do, and this never charges a saved card. Never open, fill in or pay the link yourself. Call it only when the user asks to",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_checkout",
+      "descriptionHash": "5284b642188e8654f87901664a1ad9dc5665a5d79552afb5f7f79a28ecb15c8c",
+      "description": "Whether the user paid a link from buy_tokens: `status` `open` (not paid yet), `paid` (with `tokens_added` and the new `balance`) or `expired`. `refused: true` means the bank refused a card; the user can still pay another way on the same page."
     },
     {
       "name": "redeem_promo_code",
@@ -152,7 +174,7 @@
       "severity": "low",
       "category": "tool-poisoning",
       "title": "Anomalously long tool description",
-      "detail": "Description of \"generate_audio\" is 2431 chars, far longer than this server's median (374). Overlong descriptions are a common place to bury instructions.",
+      "detail": "Description of \"generate_audio\" is 2431 chars, far longer than this server's median (362). Overlong descriptions are a common place to bury instructions.",
       "evidence": {
         "source": "tool:generate_audio",
         "snippet": "Starts rendering a sound effect, loop, song, voice or remix and returns at once with the generation `id` and `tokens_charged`. Then call wait_for_generation wit…"
@@ -176,18 +198,44 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: generate_audio, get_generation, get_pack, get_pack_manifest · Private data: list_models, estimate_cost, generate_audio, get_generation, wait_for_generation, cancel_generation, create_upload, plan_pack, wait_for_pack, get_pack_manifest, get_balance, redeem_promo_code · Public sink: generate_audio, create_upload · Destructive: get_generation.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: generate_audio, get_generation, get_pack, get_pack_manifest, buy_tokens · Private data: list_models, estimate_cost, generate_audio, get_generation, wait_for_generation, cancel_generation, create_upload, plan_pack, wait_for_pack, get_pack_manifest, get_balance, list_token_packs, buy_tokens, redeem_promo_code · Public sink: generate_audio, create_upload · Destructive: get_generation.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: generate_audio, get_generation, get_pack, get_pack_manifest · Private data: list_models, estimate_cost, generate_audio, get_generation, wait_for_generation, cancel_generation, create_upload, plan_pack, wait_for_pack, get_pack_manifest, get_balance, redeem_promo_code · Public sink: generate_audio, create_upload · Destructive: get_generation"
+        "snippet": "Untrusted content: generate_audio, get_generation, get_pack, get_pack_manifest, buy_tokens · Private data: list_models, estimate_cost, generate_audio, get_generation, wait_for_generation, cancel_generation, create_upload, plan_pack, wait_for_pack, get_pack_manifest, get_balance, list_token_packs, buy_tokens, redeem_promo_code · Public sink: generate_audio, create_upload · Destructive: get_generation"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_upload\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_upload",
+        "snippet": "before: \"For a model that needs a file you have locally (`reference_audio`, `reference_image`, `reference_video`): returns `upload_url` (PUT the raw bytes there with the same Content-Type, e.g. `curl -X PUT -H \"content-type: audio/wav\" --data-binary @take.wav \"<upload_url>\"`) and `url`, the value to send in \" → after: \"For a model that needs a file you have locally (`reference_audio`, `reference_image`, `reference_video`): returns `upload_url` (PUT the raw bytes there with the same Content-Type, e.g. `curl -X PUT -H \"content-type: audio/wav\" --data-binary @take.wav \"<upload_url>\"`) and `url`, the value to send in \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_balance\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_balance",
+        "snippet": "before: \"The account’s Sona token balance, whether it is still on free welcome tokens (`trial`), the key’s rate limits, and `auto_reload` (on, amount_usd, tokens, threshold, paused_reason, cap_left_usd: with it on, Sona tops the balance up from the saved card by itself). When the balance is too low and auto-\" → after: \"The account’s Sona token balance, whether it is still on free welcome tokens (`trial`), the key’s rate limits, and `auto_reload` (on, amount_usd, tokens, threshold, paused_reason, cap_left_usd: with it on, Sona tops the balance up from the saved card by itself). When the balance is too low and auto-\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 69,
+  "score": 41,
   "scoreBreakdown": {
-    "tool-poisoning": 3,
+    "tool-poisoning": 31,
     "schema-smell": 8,
     "toxic-flow": 20
   },
