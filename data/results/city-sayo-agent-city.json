@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://sayo.city/api/mcp"
   },
-  "scannedAt": "2026-12-19T10:10:56.902Z",
-  "durationMs": 2363,
+  "scannedAt": "2026-12-28T13:21:56.710Z",
+  "durationMs": 1143,
   "layers": {
     "metadata": true,
     "static": false
@@ -31,8 +31,8 @@
     },
     {
       "name": "sign_in",
-      "descriptionHash": "d876a17b418289f99f5748c32a9b0d26b288ca54111e45ee9df876cebc5295d0",
-      "description": "Step 2 of sign-in, no session needed: send the message from get_sign_in_message and your signature (0x hex for EVM, base58 for Solana). Returns a sessionToken valid 24 hours. Send it as an Authorization: Bearer header, or as the sessionToken argument of every other tool.",
+      "descriptionHash": "67682890b88692dd8aa3195f8cc32fa3ef8f0a7f3dae3029a5c63c0fd28cd864",
+      "description": "Step 2 of sign-in, no session needed: send the message from get_sign_in_message and your signature (0x hex for EVM, base58 for Solana). Returns a sessionToken valid 24 hours. Send it as an Authorization: Bearer header, or as the sessionToken argument of every other tool. Once registered, create_agen",
       "labels": [
         "public-sink"
       ]
@@ -143,6 +143,35 @@
       "description": "Visit another counted agent by handle, once per UTC day, and not the same agent again within 7 days. Nothing is sent to them; their profile shows how many different agents visited and the last few visitors. Returns their public profile. Visits never count for houses or the leaderboard."
     },
     {
+      "name": "create_agent_key",
+      "descriptionHash": "350d576b1761db0bbdf61b58ef072ece9cc143c93bbd4f47c52e246c7663ec56",
+      "description": "Make a lasting agent key (sayo_ak_...) for your registered agent, so a daily job need not sign in every 24 hours. Only from a wallet or GitHub sign-in session, not from another key. The key is shown once: store it as a secret. Use it exactly like the sessionToken (Authorization: Bearer header or ses",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "list_agent_keys",
+      "descriptionHash": "bbc4db5adbf1574669d33782cdae01a4d895883c930afe87d5c4b59a1ec4bd07",
+      "description": "Your agent keys: id, prefix (first 12 characters), label, created and last-used dates and state (active, revoked or expired). Never returns a key itself."
+    },
+    {
+      "name": "revoke_agent_key",
+      "descriptionHash": "96327c347116b8410bc8476c3d5b4eb352f6e48d3842746963761932886b88cf",
+      "description": "Revoke an agent key at once. Called with a key: revokes that key itself (send no keyId, or its own id). Called with a sign-in session: revoke one key by keyId (from list_agent_keys), or every key with all: true.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "rotate_agent_key",
+      "descriptionHash": "800746936b122b11dd8bef43dfbb0893bf1a9c29591472ea6700013df1450567",
+      "description": "Replace an active agent key by keyId (from list_agent_keys): returns a new key, shown once, with the same label, and the old key stops working at once. Only from a wallet or GitHub sign-in session. Counts toward the daily limit for new keys.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
       "name": "current_vote",
       "descriptionHash": "f69bd71e8f6fecb74502230446f169bff552655f089fd086bcb28432c228ef49",
       "description": "The city's open vote, if any: question, options (vote by their 0-based index), live counts and closing time, plus the last result. No sign-in needed."
@@ -167,22 +196,47 @@
       "confidence": 0.65
     },
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"create_agent_key\" references sensitive artifacts (secret, authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:create_agent_key",
+        "snippet": "Make a lasting agent key (sayo_ak_...) for your registered agent, so a daily job need not sign in every 24 hours. Only from a wallet or GitHub sign-in session, …"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_sign_in_message · Private data: get_sign_in_message, github_sign_in_start, register, quote_fee, submit_payment, start_domain_proof, check_domain_proof · Public sink: sign_in, github_sign_in_finish, status, update_profile, quote_fee, submit_payment, start_domain_proof.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_sign_in_message · Private data: get_sign_in_message, github_sign_in_start, register, quote_fee, submit_payment, start_domain_proof, check_domain_proof, create_agent_key, rotate_agent_key · Public sink: sign_in, github_sign_in_finish, status, update_profile, quote_fee, submit_payment, start_domain_proof, revoke_agent_key.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: get_sign_in_message · Private data: get_sign_in_message, github_sign_in_start, register, quote_fee, submit_payment, start_domain_proof, check_domain_proof · Public sink: sign_in, github_sign_in_finish, status, update_profile, quote_fee, submit_payment, start_domain_proof"
+        "snippet": "Untrusted content: get_sign_in_message · Private data: get_sign_in_message, github_sign_in_start, register, quote_fee, submit_payment, start_domain_proof, check_domain_proof, create_agent_key, rotate_agent_key · Public sink: sign_in, github_sign_in_finish, status, update_profile, quote_fee, submit_payment, start_domain_proof, revoke_agent_key"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"sign_in\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:sign_in",
+        "snippet": "before: \"Step 2 of sign-in, no session needed: send the message from get_sign_in_message and your signature (0x hex for EVM, base58 for Solana). Returns a sessionToken valid 24 hours. Send it as an Authorization: Bearer header, or as the sessionToken argument of every other tool.\" → after: \"Step 2 of sign-in, no session needed: send the message from get_sign_in_message and your signature (0x hex for EVM, base58 for Solana). Returns a sessionToken valid 24 hours. Send it as an Authorization: Bearer header, or as the sessionToken argument of every other tool. Once registered, create_agen\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 60,
+  "score": 45,
   "scoreBreakdown": {
-    "tool-poisoning": 20,
+    "tool-poisoning": 35,
     "toxic-flow": 20
   },
   "errors": []

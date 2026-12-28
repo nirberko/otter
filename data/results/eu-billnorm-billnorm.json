@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://billnorm.eu/mcp"
+  },
+  "scannedAt": "2026-12-28T13:32:18.580Z",
+  "durationMs": 1959,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "normalize_supplier_einvoice",
+      "descriptionHash": "d85f4ff8f91a6f00e18d4967a417d6af2235334435e1a86862f3d4f2e73d89d5",
+      "description": "Drop in a supplier bill (XRechnung XML, ZUGFeRD / Factur-X PDF/A-3, or a forwarded .eml email) and get it normalized in one call: EN 16931 + KoSIT validation, structured invoice data, a SHA-256 GoBD archive receipt, and ready-to-post draft payloads for Xero, Lexware Office and sevDesk with German 7%",
+      "labels": [
+        "untrusted-content",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "extract_einvoice_from_email",
+      "descriptionHash": "de272335e15bb2a14def443d33030ca0ca51cc03630964a78786efb76c4a8721",
+      "description": "Parse a raw supplier email (.eml), ignore signature images and flat terms PDFs, pick the XRechnung XML or ZUGFeRD PDF/A-3 attachment, and return the email summary (from, subject, attachment classification) plus the normalized, validated bill with Xero, Lexware Office and sevDesk drafts. Omit input t",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "validate_einvoice",
+      "descriptionHash": "abe16c9bfc6afc86b3dff4b2fa0ef643df0b897a3361888e9daba5e04c7b787c",
+      "description": "Validate a supplier e-invoice (XRechnung UBL or CII, Peppol BIS 3.0, ZUGFeRD / Factur-X PDF/A-3) against EN 16931 and KoSIT / XRechnung rules and return pass/fail, detected format and profile, and every finding with rule code, location and English + German fix guidance. Rejects unsafe XML (XXE, bill",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "build_accounting_drafts",
+      "descriptionHash": "6bb48f47410b316c77929c3a7435ba91b53b3b624f2d1019a5a2ad892fa94e29",
+      "description": "Convert a valid supplier e-invoice into accounting-system draft payloads: a Xero draft bill (ACCPAY) with German tax types and expense accounts, a Lexware Office voucher with net/tax split per VAT rate and DATEV SKR03 / BU codes, and a sevDesk voucher payload. Choose targets to return only the syste"
+    },
+    {
+      "name": "check_duplicate_supplier_invoice",
+      "descriptionHash": "ae7e3b284b6b8bd5417b6de166e0be1b9104a6c2f757e772ba98cb537ecb206c",
+      "description": "Prevent double booking: compute BillNorm's duplicate fingerprint (supplier VAT ID + invoice number + gross total + currency) for a supplier bill and compare it against previously received bills supplied as XML / base64 documents, flagging DUPLICATE_INVOICE matches.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "extract_zugferd_xml",
+      "descriptionHash": "25c20409b2664bbfe55d199001f1a13db81b81927ae7f566572cfc48a9a1a449",
+      "description": "Extract the embedded EN 16931 CII XML (factur-x.xml / zugferd-invoice.xml) from a ZUGFeRD or Factur-X hybrid PDF/A-3 supplied as base64, and validate it, so bookkeeping tools and agents can read the structured supplier invoice."
+    },
+    {
+      "name": "compute_gobd_digest",
+      "descriptionHash": "15abad69dd85d4e6eeea05df332cbfcd6d5231c444673761874100eba2d5067a",
+      "description": "Compute the SHA-256 digest BillNorm records in its immutable GoBD archive ledger for an original supplier document, or verify a document against an expected digest to prove it has not been altered (GoBD / § 147 AO retention).",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "explain_einvoice_rule",
+      "descriptionHash": "1cac22863e0bf6953351b17c9b8e05b41550075d7d24fb29444eaf67031aa54e",
+      "description": "Look up an EN 16931, XRechnung (BR-DE-*), Peppol or ZUGFeRD validation rule code such as BR-CO-15 or BR-DE-15 and return its plain-language meaning and how the supplier should fix it. Omit rule_id to list all known rule codes."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: normalize_supplier_einvoice · Private data: check_duplicate_supplier_invoice, compute_gobd_digest · Public sink: normalize_supplier_einvoice, extract_einvoice_from_email · Destructive: normalize_supplier_einvoice, validate_einvoice.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: normalize_supplier_einvoice · Private data: check_duplicate_supplier_invoice, compute_gobd_digest · Public sink: normalize_supplier_einvoice, extract_einvoice_from_email · Destructive: normalize_supplier_einvoice, validate_einvoice"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

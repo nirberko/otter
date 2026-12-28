@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://api.anytutor.ai/mcp"
+  },
+  "scannedAt": "2026-12-28T13:18:32.571Z",
+  "durationMs": 253,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "find_courses",
+      "descriptionHash": "84a9626d101084a12e1acc2331e07effabee2108e5abdfebed77c9c84b5fc442",
+      "description": "Find online courses and real teachers on ANYTUTOR (anytutor.ai) for what someone wants to learn, in any language — e.g. 'law of attraction', '引き寄せの法則', '吸引力法则', 'CFA ethics', '宅建'. Returns matching courses (title, teacher, price, sample lessons, link) and teachers who give live 1-on-1 lessons. First"
+    },
+    {
+      "name": "get_course",
+      "descriptionHash": "f85b377ff6afadd10b4233ec7bf6e538b066ae45102ccfa95c3ef2f9640b929a",
+      "description": "Get details and the lesson list of one ANYTUTOR course by its URL or course key.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "ask_teacher",
+      "descriptionHash": "e3c4f0a16d12977b1390e9bedfb0cbf13dee6ed4d2c4a7395536a854eed9113b",
+      "description": "Ask the teacher of an ANYTUTOR course a question; the answer is grounded in that course's material and the teacher's own way of teaching. Use the course key or URL from find_courses. A few questions per day are free; when they run out the result has a sign-up / credits link for the user.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "read_lesson",
+      "descriptionHash": "f4ed156de95b507d5ea33d4c1d880f218d7843395a12199f53a1f076ad84c916",
+      "description": "Read the textbook text of one lesson of an ANYTUTOR course (free lessons only; locked lessons return a subscribe link)."
+    },
+    {
+      "name": "list_plans",
+      "descriptionHash": "7745d7864cf0dc254b0b73f75b3030880c92b3624132742a26ba82cd4c624126",
+      "description": "List ANYTUTOR membership plans (prices in USD, credits per month). Official courses are included in membership."
+    },
+    {
+      "name": "buy",
+      "descriptionHash": "e357214871e373c12a37fab44e6b71180cb6c52bdd916ac5d7ffb7ccc44b20a7",
+      "description": "Create a payment link for an ANYTUTOR course (subscribe to its teacher) or a membership plan. Needs the user's own API key in the MCP connection (Authorization: Bearer at_…). You only get a payment link — give it to the user; they open it and pay themselves. Nothing is charged by this call. Ask the ",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "my_account",
+      "descriptionHash": "ecd521a1afe9092af27c1e785dd00c6be8bfe1a1428ca3ab9820ff371f89a4ba",
+      "description": "Show the connected user's ANYTUTOR account: email, credits left, membership plan. Needs the user's API key.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"buy\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:buy",
+        "snippet": "Create a payment link for an ANYTUTOR course (subscribe to its teacher) or a membership plan. Needs the user's own API key in the MCP connection (Authorization:…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"buy\" references sensitive artifacts (authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:buy",
+        "snippet": "Create a payment link for an ANYTUTOR course (subscribe to its teacher) or a membership plan. Needs the user's own API key in the MCP connection (Authorization:…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_course · Private data: buy, my_account · Public sink: my_account · Destructive: ask_teacher.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_course · Private data: buy, my_account · Public sink: my_account · Destructive: ask_teacher"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 50,
+  "scoreBreakdown": {
+    "tool-poisoning": 30,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://api.4seasonstransfer.com/api/mcp"
+  },
+  "scannedAt": "2026-12-28T13:21:40.064Z",
+  "durationMs": 1181,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_places",
+      "descriptionHash": "efe26e6bbf82e9e2e06c26c78ce97583243607c61cc5b48b0c773b8bc56e9907",
+      "description": "Find pickup / drop-off places served by 4 Seasons Transfer: airports (by name or IATA code like AYT), 1,300+ hotels and resort areas in Türkiye. Returns place_id values for the pickup and drop-off. Hotel names as written by the user match best; when a hotel is not listed, a town or area name (e.g. B",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_quote",
+      "descriptionHash": "7c611926414fef4170a9f047c70c3b617feffb2cedc142a5ee9066b27b27616a",
+      "description": "Get live fixed prices for every suitable vehicle for a private transfer (price per vehicle, same as the website, includes meet & greet and flight tracking). Child seats: at most 2 per booking, 1 is free. Returns a quote_token (valid 30 minutes) that is required to book one of the quoted vehicles. Ea",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "list_vehicles",
+      "descriptionHash": "e48857d19777aee4a6a8d72e717cbc958ae7166a4fdcfa4ee0341b11b28ae5ad",
+      "description": "List vehicle categories with passenger and suitcase capacity and photo. Prices depend on route and date and are not included here."
+    },
+    {
+      "name": "get_booking_policy",
+      "descriptionHash": "cf9fc9bd0bbd22cf604b521ca78fbe1818e7d173ff36c962471fbfdb44341721",
+      "description": "Payment (cash to the driver, or card via a secure payment link our team sends; nothing is charged in the assistant), free cancellation (until 24 h before pickup), changes (until 3 h), child seat rules, meeting procedure, minimum notice and contact details.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "create_booking",
+      "descriptionHash": "d583f1b97dc42c9df05bbff6e7c97ec173225f0d6897b5ab8ee13bbde45432b5",
+      "description": "Create a real transfer booking (nothing is charged now: pay cash to the driver, or by card via a secure payment link our team sends). BEFORE calling: show the user a summary (route, date, time, vehicle, passengers, child seats, total price, payment in vehicle, free cancellation until 24 h before) an",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_booking_status",
+      "descriptionHash": "2fc76cd22414c569e42f7eea17021d1b46fcf6843af91e0e94e6646491e9eb2e",
+      "description": "Get status, times, vehicle, price, driver plate (when assigned) and tracking link of an existing booking. Requires the booking reference (RZ-12345) and the passenger email used for the booking.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "modify_booking",
+      "descriptionHash": "262b99808a02fc01f828484e88ef5bacbab4b02973d124e3adb4cfa9f7521b34",
+      "description": "Change flight number, flight landing / pickup time (same day), return pickup time, return flight number, phone or notes, until 3 h before pickup. Date, route, vehicle or passenger-count changes are not possible here (cancel and rebook). Show the change to the user and call with confirm=true after th",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "cancel_booking",
+      "descriptionHash": "c1368351159ff6938e05ca45222b0275ae2d1e234743aac4a777e97352559642",
+      "description": "Cancel a booking (free until 24 h before pickup; nothing was charged). Confirm with the user first and call with confirm=true. Later cancellations: contact info@4seasonstransfer.com.",
+      "labels": [
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"create_booking\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:create_booking",
+        "snippet": "Create a real transfer booking (nothing is charged now: pay cash to the driver, or by card via a secure payment link our team sends). BEFORE calling: show the u…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_booking, get_booking_status · Private data: get_quote, get_booking_policy, cancel_booking · Public sink: create_booking, get_booking_status · Destructive: search_places, modify_booking.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: create_booking, get_booking_status · Private data: get_quote, get_booking_policy, cancel_booking · Public sink: create_booking, get_booking_status · Destructive: search_places, modify_booking"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "tool-poisoning": 20,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

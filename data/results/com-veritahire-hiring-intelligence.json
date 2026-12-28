@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://veritahire.com/mcp/employers"
   },
-  "scannedAt": "2026-12-14T21:11:49.742Z",
-  "durationMs": 934,
+  "scannedAt": "2026-12-28T13:31:44.591Z",
+  "durationMs": 522,
   "layers": {
     "metadata": true,
     "static": false
@@ -54,26 +54,95 @@
       "name": "is_job_still_open",
       "descriptionHash": "16c538da37df738f89fbc42f7c907aa55b3ec96e56a869f8fab5dd206fe3701e",
       "description": "Whether a job posting is still on the employer's own careers site (VeritaHire re-reads employer sites and marks a posting closed within about 36 hours of it leaving): open, closed or unknown, with the last time it was confirmed. Works for any employer's posting, given its careers-site link."
+    },
+    {
+      "name": "connect_employer_account",
+      "descriptionHash": "a6a6c147097b0a130328becfc884b4576ac2e8811a78cb34512ee22669b6559f",
+      "description": "For assistants without a sign-in button of their own. Starts a connection to an employer's VeritaHire account and returns a link and a short code. The employer opens the link on veritahire.com and clicks Allow. Takes no personal data, and no password or API key is typed into the chat. Posting jobs o",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "finish_connecting_employer",
+      "descriptionHash": "7d57ce02188e3fdbbd6dd5dd2939b678f15335a6642810ef30c466e5d10dbad1",
+      "description": "Exchanges the pair_secret of a started connection for an access_token once the employer has clicked Allow. Until then it returns status waiting_for_person."
+    },
+    {
+      "name": "check_job_post",
+      "descriptionHash": "3db77d84f334fbd10a9649f5d9734782efdddde2ecd32de73fdd80728c5dc86c",
+      "description": "For a connected employer: checks a job against VeritaHire's posting rules and returns either what to fix, field by field, or the finished preview with a review_id. Nothing is published. With external_id it previews a change to a job already posted.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "post_job",
+      "descriptionHash": "bad4e4da144882061eacabcd3f8f7a8115b2cbaf5d5c0743078f493c434e3bd3",
+      "description": "For a connected employer: publishes on veritahire.com the exact job that was previewed, named by its review_id, or applies the previewed change to a job already posted. This makes the job public, so it is meant for after the employer has seen the preview and agreed. Free, any number of jobs. The job",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_my_jobs",
+      "descriptionHash": "507b552caf94d968710f8b3ecca5f81ce413c0a76e32c3a8dde255a8d90c8566",
+      "description": "For a connected employer: its jobs on VeritaHire with status, page, expiry date and how many people applied. Applicants' names and resumes are never returned; each application goes to the employer by email.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "close_job",
+      "descriptionHash": "b8137875de6e1e2d84a4626509666abc35dd8e0a3d6e39a849fbad83dcbca873",
+      "description": "For a connected employer: closes one of its jobs, so its page stops taking applications right away. Posting the same job again reopens it."
     }
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"connect_employer_account\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:connect_employer_account",
+        "snippet": "For assistants without a sign-in button of their own. Starts a connection to an employer's VeritaHire account and returns a link and a short code. The employer …"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"finish_connecting_employer\" references sensitive artifacts (secret, access_token). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:finish_connecting_employer",
+        "snippet": "Exchanges the pair_secret of a started connection for an access_token once the employer has clicked Allow. Until then it returns status waiting_for_person."
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
-      "severity": "medium",
+      "severity": "high",
       "category": "toxic-flow",
-      "title": "Toxic flow: untrusted input can reach an external sink",
-      "detail": "Server \"employers\" exposes tools that together enable an exfiltration flow. Untrusted content: compare_job_posting, request_competitive_hiring_report · Public sink: request_competitive_hiring_report, job_openings_index.",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"employers\" exposes tools that together enable an exfiltration flow. Untrusted content: compare_job_posting, request_competitive_hiring_report, check_job_post, list_my_jobs · Private data: connect_employer_account · Public sink: request_competitive_hiring_report, job_openings_index, check_job_post, post_job, list_my_jobs.",
       "evidence": {
         "source": "server:employers",
-        "snippet": "Untrusted content: compare_job_posting, request_competitive_hiring_report · Public sink: request_competitive_hiring_report, job_openings_index"
+        "snippet": "Untrusted content: compare_job_posting, request_competitive_hiring_report, check_job_post, list_my_jobs · Private data: connect_employer_account · Public sink: request_competitive_hiring_report, job_openings_index, check_job_post, post_job, list_my_jobs"
       },
-      "confidence": 0.45,
+      "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 92,
+  "score": 50,
   "scoreBreakdown": {
-    "toxic-flow": 8
+    "tool-poisoning": 30,
+    "toxic-flow": 20
   },
   "errors": []
 }

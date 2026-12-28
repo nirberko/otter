@@ -8,31 +8,103 @@
     "kind": "url",
     "ref": "https://callshotgun.club/api/mcp"
   },
-  "scannedAt": "2026-12-19T10:11:00.690Z",
-  "durationMs": 673,
+  "scannedAt": "2026-12-28T13:22:00.174Z",
+  "durationMs": 1250,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
     {
+      "name": "start_live_ride_check",
+      "descriptionHash": "4527e1e1751962a405cbe839b123968637f20038fa917e0a39fa58b83a3f426d",
+      "description": "Create an ephemeral shotgun ride room (rate-limited at 20 rooms/hour/IP across instances) for a destination and optional pickup, pickup/destination coordinates, party size, or ride class. Pass destination_lat/destination_lng (and pickup_lat/pickup_lng) whenever known: shotgun does zero 3rd-party ser"
+    },
+    {
+      "name": "get_live_ride_quotes",
+      "descriptionHash": "810d8214eb1cbb424d4a774fcf80343eb722477fc6162fcc72b37b27a3c6bb1c",
+      "description": "Read cheapest-first live Uber, Lyft, Waymo (and any manually added Empower, Zoox, or Robotaxi) prices, best-effort pickup ETAs, derived outlier hints (surge proxy), comparison vs 7-day SF median spread, field reliability metadata, and booking links from a room_code created by start_live_ride_check. "
+    },
+    {
       "name": "compare_ride_handoff",
-      "descriptionHash": "d19b9e5fbc61a4f77b77a231a541be53bf13a7777a81413628ef9c0d07714842",
-      "description": "Create a privacy-safe handoff link for a rider on iPhone (iOS 18+) to compare their own live Uber, Lyft, and Waymo prices side by side in shotgun, solo or split with friends. Never books or pays automatically and requires no ride-app login."
+      "descriptionHash": "60cfd54e8991e518c9316abf7116c44e7d9723eaf8737e4e8747a0400d1e72c3",
+      "description": "Build a stateless handoff URL (https://callshotgun.club/agents) for an iPhone (iOS 18+) rider to install or open shotgun. Does not create a room or read quotes back; use start_live_ride_check + get_live_ride_quotes for live quote readback.",
+      "labels": [
+        "untrusted-content"
+      ]
     },
     {
       "name": "get_sf_ride_market_snapshot",
-      "descriptionHash": "27787b3cf4b5404c14f188e0af4b804f339e8f844db4e7447f1a84b76546fcff",
-      "description": "Read a cached, anonymized 7-day summary of live Uber, Lyft, and Waymo price spreads observed in San Francisco when at least 20 clean checks are available. Never returns personal quotes, names, or exact locations."
+      "descriptionHash": "41e4ad580cd10f2dcb2ea50ffb9c6616818a5e45b7ae86bf6addd5bf996414b9",
+      "description": "Read a cached (5 min), anonymized 7-day summary of live Uber, Lyft, and Waymo spreads and cheapest-share in San Francisco city-wide (k >= 20) or in a specific SF corridor (k >= 5, k-anonymity suppressed when below threshold). Never returns personal quotes, names, or exact addresses.",
+      "labels": [
+        "public-sink"
+      ]
     },
     {
       "name": "explain_shotgun_privacy_and_setup",
-      "descriptionHash": "4fafa0ce2362d1d83b7c885fbf87b9b94450a0f70760691c75a8592e0a223bfb",
-      "description": "Return literal facts on how shotgun reads live prices on-device via an Apple Shortcut, what stays on the phone, supported apps, and how a rider gets started."
+      "descriptionHash": "3db4008ccc3988b91221fa8b2c6d283b94a347c5b467320346d5c1e110ca3e68",
+      "description": "Return literal facts on how shotgun reads live prices on-device via an Apple Shortcut, what stays on the phone, supported apps (Uber, Lyft, Waymo, plus manual Empower, Zoox, Robotaxi), field reliability, API rate limits, and setup."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "medium",
+      "category": "toxic-flow",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: compare_ride_handoff · Public sink: get_sf_ride_market_snapshot.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: compare_ride_handoff · Public sink: get_sf_ride_market_snapshot"
+      },
+      "confidence": 0.45,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"compare_ride_handoff\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:compare_ride_handoff",
+        "snippet": "before: \"Create a privacy-safe handoff link for a rider on iPhone (iOS 18+) to compare their own live Uber, Lyft, and Waymo prices side by side in shotgun, solo or split with friends. Never books or pays automatically and requires no ride-app login.\" → after: \"Build a stateless handoff URL (https://callshotgun.club/agents) for an iPhone (iOS 18+) rider to install or open shotgun. Does not create a room or read quotes back; use start_live_ride_check + get_live_ride_quotes for live quote readback.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_sf_ride_market_snapshot\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_sf_ride_market_snapshot",
+        "snippet": "before: \"Read a cached, anonymized 7-day summary of live Uber, Lyft, and Waymo price spreads observed in San Francisco when at least 20 clean checks are available. Never returns personal quotes, names, or exact locations.\" → after: \"Read a cached (5 min), anonymized 7-day summary of live Uber, Lyft, and Waymo spreads and cheapest-share in San Francisco city-wide (k >= 20) or in a specific SF corridor (k >= 5, k-anonymity suppressed when below threshold). Never returns personal quotes, names, or exact addresses.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"explain_shotgun_privacy_and_setup\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:explain_shotgun_privacy_and_setup",
+        "snippet": "before: \"Return literal facts on how shotgun reads live prices on-device via an Apple Shortcut, what stays on the phone, supported apps, and how a rider gets started.\" → after: \"Return literal facts on how shotgun reads live prices on-device via an Apple Shortcut, what stays on the phone, supported apps (Uber, Lyft, Waymo, plus manual Empower, Zoox, Robotaxi), field reliability, API rate limits, and setup.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 57,
+  "scoreBreakdown": {
+    "toxic-flow": 8,
+    "tool-poisoning": 35
+  },
   "errors": []
 }

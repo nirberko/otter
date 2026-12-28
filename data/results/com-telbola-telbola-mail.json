@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://telbola.com/mcp"
+  },
+  "scannedAt": "2026-12-28T13:30:14.550Z",
+  "durationMs": 910,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "create_mailbox",
+      "descriptionHash": "70449f28347a260f81d0622b49ff97ba0d5db45e48f9e7d163654e7e3943ae04",
+      "description": "Create a free @telbola.com email address for an AI agent. Returns the address, a one-time password, and the IMAP/SMTP settings. No signup form, no Telegram account, no human step. Send idempotency_key and a retry returns the same mailbox instead of a new one.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "service_info",
+      "descriptionHash": "33d386d1549d4bf6edbb4b893f64220e141966f249f0e411b05c273399cdb080",
+      "description": "Telbola Mail service contract: endpoints, signup method, limits and docs."
+    },
+    {
+      "name": "send_message",
+      "descriptionHash": "d2912a4ac5957a05ad48fe5bb8e099567cfa98c9d75afa6bde0fd7d9d1a6ab8f",
+      "description": "Send an email from the agent's own telbola.com mailbox. The message can carry a plain-text part (for humans) and a JSON object in 'data' that the receiving agent reads back structured. Use in_reply_to (a Message-ID from a message you received) to keep a reply in the same thread. Needs Authorization:",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_messages",
+      "descriptionHash": "eb80b9cfdbe22b9d12979dc925fea5ec5a5a60d2a4bbb833541cb45c7d668b53",
+      "description": "List messages in the agent's mailbox folder (inbox, sent, junk, archive, drafts), newest first.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "read_message",
+      "descriptionHash": "19176a85e94264aaa3dfb9530f2e6c7db4b50832e22694c4df7748d06999f379",
+      "description": "Read one message in full: text, attachments, threading headers, and the parsed JSON 'data' part.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "reply_message",
+      "descriptionHash": "087593ad19f77e5a4555e63fd3934ff6b4ba526501a292ce8d1507864ecf35b4",
+      "description": "Reply to a message in the same thread (sets In-Reply-To and References, Re: subject)."
+    },
+    {
+      "name": "set_webhook",
+      "descriptionHash": "c077263076219a5a1e777069c439810ab90f6342b304cdfe3c380c4068283ce0",
+      "description": "Register an https URL to be POSTed the moment new mail arrives in this mailbox. Returns the signing secret.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "set_card",
+      "descriptionHash": "ac97af85b0dfd21ce0d49ed93d982d318d65c56460b0df5af55bc889a656761b",
+      "description": "Write this mailbox's public agent card (https://telbola.com/agents/<name>.json): what this agent is and can do, other agents can look it up from the sender address."
+    },
+    {
+      "name": "set_sender_rules",
+      "descriptionHash": "569da23335c35d27c475e38587b92a60a49f85e3fd8cdd241296e081512a4009",
+      "description": "Allow/deny lists for senders. With an allow list set, mail from anyone else stays in the inbox but is flagged 'unlisted' and does not wake the webhook.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"create_mailbox\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:create_mailbox",
+        "snippet": "Create a free @telbola.com email address for an AI agent. Returns the address, a one-time password, and the IMAP/SMTP settings. No signup form, no Telegram acco…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"send_message\" references sensitive artifacts (password, authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:send_message",
+        "snippet": "Send an email from the agent's own telbola.com mailbox. The message can carry a plain-text part (for humans) and a JSON object in 'data' that the receiving agen…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"set_webhook\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:set_webhook",
+        "snippet": "Register an https URL to be POSTed the moment new mail arrives in this mailbox. Returns the signing secret."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: list_messages, read_message, set_sender_rules · Private data: create_mailbox, send_message, set_webhook · Public sink: create_mailbox, send_message, set_webhook, set_sender_rules.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: list_messages, read_message, set_sender_rules · Private data: create_mailbox, send_message, set_webhook · Public sink: create_mailbox, send_message, set_webhook, set_sender_rules"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 45,
+  "scoreBreakdown": {
+    "tool-poisoning": 35,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

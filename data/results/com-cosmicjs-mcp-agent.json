@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.cosmicjs.com/v1/agent"
+  },
+  "scannedAt": "2026-12-28T13:56:43.235Z",
+  "durationMs": 408,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "cosmic_agent_signup",
+      "descriptionHash": "a7a7dbf076ae27924781d3fa0d09eedc4df8b2baf1a372efc347dcad12b48fe1",
+      "description": "Create a new, unclaimed Cosmic project + bucket tied to a human email. Returns bucket keys (read_key, write_key) plus an agent_key the agent uses for verify/status. The bucket starts in restricted mode (no AI credits, max 50 objects, max 5 MB media). Cosmic emails the human a 6-digit OTP and a butto",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "cosmic_agent_verify",
+      "descriptionHash": "51c2c60fa9ea1102c43e3bab3500b5995d3b67d136c3653866a32943f0650024",
+      "description": "Submit the 6-digit OTP code the human received via email to verify the agent project. On success, the bucket lifts restricted-mode limits (AI credits, object/media caps) and the result includes dashboard_url, a single-use link that expires in 24 hours. Always give dashboard_url to the human as their",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "cosmic_agent_status",
+      "descriptionHash": "3dc1f5aed21594ca488f0635d12fc17b4b4f78878d03a1d15731fc2e12f96d2d",
+      "description": "Return the current auth_type (\"unclaimed\" or \"verified\"), plan, claim status, and tier limits for the agent key. Pass agent_key from cosmic_agent_signup when the connection has no Authorization header. Use this after a 402 agent_unclaimed_limit error."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"cosmic_agent_verify\" references sensitive artifacts (password, authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:cosmic_agent_verify",
+        "snippet": "Submit the 6-digit OTP code the human received via email to verify the agent project. On success, the bucket lifts restricted-mode limits (AI credits, object/me…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"cosmic_agent_status\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:cosmic_agent_status",
+        "snippet": "Return the current auth_type (\"unclaimed\" or \"verified\"), plan, claim status, and tier limits for the agent key. Pass agent_key from cosmic_agent_signup when th…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"agent\" exposes tools that together enable an exfiltration flow. Untrusted content: cosmic_agent_verify · Private data: cosmic_agent_verify · Public sink: cosmic_agent_signup, cosmic_agent_verify.",
+      "evidence": {
+        "source": "server:agent",
+        "snippet": "Untrusted content: cosmic_agent_verify · Private data: cosmic_agent_verify · Public sink: cosmic_agent_signup, cosmic_agent_verify"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 50,
+  "scoreBreakdown": {
+    "tool-poisoning": 30,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

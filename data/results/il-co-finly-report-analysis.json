@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://finly.co.il/mcp/reports"
   },
-  "scannedAt": "2026-12-19T10:19:59.902Z",
-  "durationMs": 2686,
+  "scannedAt": "2026-12-28T13:34:11.264Z",
+  "durationMs": 2585,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,10 +17,12 @@
   "tools": [
     {
       "name": "analyze_balance_report",
-      "descriptionHash": "8acd75c03fb9ad745760c4cdb9122bb7d62fb491a12462c35d46b4559f4fb702",
-      "description": "Analyze a PDF, JPEG or PNG balance report. Include the pre-issued operation for encrypted result recovery and safe same-payload replay for up to 15 minutes from issuance; restarting the service ends recovery. Omit operation only for legacy immediate-only delivery. Raw reports are not persisted. Retu",
+      "descriptionHash": "b565253621ebae5cd996ca69b34cc99484ef6aa82754ee6a7cc794f099143480",
+      "description": "Analyze an Israeli mortgage balance report (PDF, JPEG or PNG), digital or scanned: loan tracks, balances, rates, and an initial refinance check, the same as on finly.co.il. Give the person result.document.text. Include the pre-issued operation for encrypted result recovery and safe same-payload repl",
       "labels": [
-        "private-data"
+        "untrusted-content",
+        "private-data",
+        "public-sink"
       ]
     },
     {
@@ -33,8 +35,11 @@
     },
     {
       "name": "get_report_analysis_requirements",
-      "descriptionHash": "c0d9ec580dca637a8c31a60d3f183c5014f00bbafb4bee4a61c4cb130fff5ccf",
-      "description": "Get the processing notice, external OCR supplier notices for existing-task authority or legacy approval, and a single-use proof-of-work challenge. Normal report analysis requires no additional FINLY approval. Solve SHA-256(challenge_token + \":\" + proof) so its first two bytes are zero."
+      "descriptionHash": "219264602717a916da3db070f31c9ed09c8c0cadce24d3eba4b183ac373afa3d",
+      "description": "Start here: get a single-use challenge, a private operation and the processing notice. No FINLY approval step. Solve SHA-256(challenge_token + \":\" + proof) so its first two bytes are zero.",
+      "labels": [
+        "private-data"
+      ]
     },
     {
       "name": "get_report_analysis_result",
@@ -45,8 +50,51 @@
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"reports\" exposes tools that together enable an exfiltration flow. Untrusted content: analyze_balance_report · Private data: analyze_balance_report, get_report_analysis_requirements · Public sink: analyze_balance_report, get_report_analysis_result · Destructive: delete_report_analysis_result.",
+      "evidence": {
+        "source": "server:reports",
+        "snippet": "Untrusted content: analyze_balance_report · Private data: analyze_balance_report, get_report_analysis_requirements · Public sink: analyze_balance_report, get_report_analysis_result · Destructive: delete_report_analysis_result"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"analyze_balance_report\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:analyze_balance_report",
+        "snippet": "before: \"Analyze a PDF, JPEG or PNG balance report. Include the pre-issued operation for encrypted result recovery and safe same-payload replay for up to 15 minutes from issuance; restarting the service ends recovery. Omit operation only for legacy immediate-only delivery. Raw reports are not persisted. Retu\" → after: \"Analyze an Israeli mortgage balance report (PDF, JPEG or PNG), digital or scanned: loan tracks, balances, rates, and an initial refinance check, the same as on finly.co.il. Give the person result.document.text. Include the pre-issued operation for encrypted result recovery and safe same-payload repl\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_report_analysis_requirements\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_report_analysis_requirements",
+        "snippet": "before: \"Get the processing notice, external OCR supplier notices for existing-task authority or legacy approval, and a single-use proof-of-work challenge. Normal report analysis requires no additional FINLY approval. Solve SHA-256(challenge_token + \":\" + proof) so its first two bytes are zero.\" → after: \"Start here: get a single-use challenge, a private operation and the processing notice. No FINLY approval step. Solve SHA-256(challenge_token + \":\" + proof) so its first two bytes are zero.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 50,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 30
+  },
   "errors": []
 }
