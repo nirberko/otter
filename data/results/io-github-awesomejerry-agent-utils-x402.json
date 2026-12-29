@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://agent-utils-x402.agentutils402.workers.dev/mcp"
   },
-  "scannedAt": "2026-12-24T11:55:14.168Z",
-  "durationMs": 608,
+  "scannedAt": "2026-12-29T12:58:18.190Z",
+  "durationMs": 714,
   "layers": {
     "metadata": true,
     "static": false
@@ -60,6 +60,28 @@
       "description": "Latest end-of-day quotes for up to 20 Taiwan Stock Exchange (TWSE) listed stocks and ETFs by code, e.g. 2330 (TSMC), 2317, 0050, 00919: open, high, low, close, change, % change, volume, turnover, trades, plus P/E, dividend yield and P/B where published. OTC (TPEx) codes are not covered and are retur"
     },
     {
+      "name": "tw_bank_lookup",
+      "descriptionHash": "feb857bd92e8d258bcd86f67e04d38d734cb5e37cb1e6338c40914c8f9e8965d",
+      "description": "Taiwan bank and branch codes for domestic transfers and payroll: 3-digit bank code (004 Bank of Taiwan, 822 CTBC) lists branches, 7-digit bank+branch code (0040037) returns one branch, or search by Chinese bank/branch name (玉山, 館前). Returns codes, names and addresses. Official FISC open data (data.g"
+    },
+    {
+      "name": "tw_postal_lookup",
+      "descriptionHash": "82a009c43a0e4cfc5299f4cf274fb449a012a5901be0ec5120f6257cfb731fa2",
+      "description": "Taiwan postal code lookup: a 3-digit code (100) or 3+3 code (106033) returns the district/township and county; a county, district or township name (大安區, 板橋, 台北) returns its 3-digit postal code. Includes approximate district center coordinates; shared codes (300 Hsinchu, 600 Chiayi) return every matc",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "tw_id_validate",
+      "descriptionHash": "567749c78421d9797761b79d2327667cc145d4367b87ee2298d9bad8708f4c3c",
+      "description": "Validate Taiwan identifiers offline: unified business number (UBN, current MOF rule since 2023), national ID, new and old resident certificate numbers, mobile barcode carrier, citizen digital certificate barcode and uniform invoice number. Auto-detects the type and returns validity, reason and norma",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
       "name": "web_extract",
       "descriptionHash": "64e64e8802d00f20a756f7d18df2eec4deb5b74bc2f3221ae3df8b3a350e70c5",
       "description": "Fetch a public web page and return LLM-ready content: clean Markdown (scripts, styles, navigation, footers and sidebars removed; headings, lists, links, code and quotes kept), plus title, description, author, published date, canonical URL, language, Open Graph tags, JSON-LD structured data and up to",
@@ -96,75 +118,47 @@
   ],
   "findings": [
     {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"tw_bank_lookup\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:tw_bank_lookup",
+        "snippet": "code, q, limit"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"tw_postal_lookup\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:tw_postal_lookup",
+        "snippet": "code, q"
+      },
+      "confidence": 0.55
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: web_extract · Private data: web_extract, domain_intel, crypto_price · Public sink: validate_identifier, domain_intel, dev_package · Destructive: validate_identifier.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: tw_postal_lookup, web_extract · Private data: web_extract, domain_intel, crypto_price · Public sink: validate_identifier, tw_postal_lookup, domain_intel, dev_package · Destructive: validate_identifier, tw_id_validate.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: web_extract · Private data: web_extract, domain_intel, crypto_price · Public sink: validate_identifier, domain_intel, dev_package · Destructive: validate_identifier"
+        "snippet": "Untrusted content: tw_postal_lookup, web_extract · Private data: web_extract, domain_intel, crypto_price · Public sink: validate_identifier, tw_postal_lookup, domain_intel, dev_package · Destructive: validate_identifier, tw_id_validate"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"fx_convert\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:fx_convert",
-        "snippet": "before: \"Convert an amount between ~30 major currencies (USD, EUR, JPY, GBP, CNY, KRW, ...) using the latest or a dated ECB reference rate (last ~90 days), with cross rates computed for any pair. Data: ECB euro reference rates - this data is available free of charge at ecb.europa.eu; this service adds cross-\" → after: \"Convert an amount between ~30 major currencies (USD, EUR, JPY, GBP, CNY, KRW, ...) using the latest or a dated ECB reference rate (last ~90 days), with cross rates computed for any pair. Data: ECB euro reference rates - this data is available free of charge at ecb.europa.eu; this service adds cross-\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"fx_history\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:fx_history",
-        "snippet": "before: \"Daily ECB reference-rate time series for up to 10 currencies against any base over the last ~90 days, with min/max/first/last/% change per currency. Data: ECB euro reference rates - this data is available free of charge at ecb.europa.eu; this service adds cross-rate computation, JSON formatting and \" → after: \"Daily ECB reference-rate time series for up to 10 currencies against any base over the last ~90 days, with min/max/first/last/% change per currency. Data: ECB euro reference rates - this data is available free of charge at ecb.europa.eu; this service adds cross-rate computation, JSON formatting and \""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"market_calendar\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:market_calendar",
-        "snippet": "before: \"Is the US stock market open on a date? Early close? Next/previous N trading days, trading-day counts between dates, or the full holiday + early-close list for a year (2000-2100). Computed from NYSE holiday rules incl. announced ad-hoc closures. (Paid tool: $0.005 USDC per call via x402 on eip155:845\" → after: \"Is the US stock market open on a date? Early close? Next/previous N trading days, trading-day counts between dates, or the full holiday + early-close list for a year (2000-2100). Computed from NYSE holiday rules incl. announced ad-hoc closures. (Paid tool: $0.01 USDC per call via x402 on eip155:8453\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"check_tw_invoice\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:check_tw_invoice",
-        "snippet": "before: \"Check Taiwan uniform invoice (tong yi fa piao) numbers against the official winning numbers from the Ministry of Finance: special, grand, first to sixth prizes and the additional sixth prize, with prize amount in NT dollars and claim deadline. Up to 50 numbers per call (AB-12345678, 12345678 or last\" → after: \"Check Taiwan uniform invoice (tong yi fa piao) numbers against the official winning numbers from the Ministry of Finance: special, grand, first to sixth prizes and the additional sixth prize, with prize amount in NT dollars and claim deadline. Up to 50 numbers per call (AB-12345678, 12345678 or last\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 43,
+  "score": 68,
   "scoreBreakdown": {
-    "toxic-flow": 20,
-    "tool-poisoning": 38
+    "schema-smell": 12,
+    "toxic-flow": 20
   },
   "errors": []
 }

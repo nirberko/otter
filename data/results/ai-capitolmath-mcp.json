@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://capitolmath.ai/mcp"
+  },
+  "scannedAt": "2026-12-29T12:43:50.875Z",
+  "durationMs": 743,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_records",
+      "descriptionHash": "c0bff705579cfc9c701c13f7855df24bbb4d76a3f666588557a9f1f8203ea127",
+      "description": "Search any kind of record CapitolMath holds — pick the kind, then that kind's filters — or run the organization's SAVED VIEWS by name. One tool for every kind: the kinds and the filters each takes are below.\n\n• kind=\"bill\" — A bill or resolution in one legislature, newest session first: outcome, fur",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_record",
+      "descriptionHash": "73a4fa1660bcd5522a0a2b33ddbf522e07e84ee9a7428ad52d82656c6a39c035",
+      "description": "One record of any kind in full, by its kind and the `id` a search returned. Answers { kind, id, record }. What each kind's record holds, and what to read before reporting it:\n\n• kind=\"bill\" — A bill's id is \"LOCATION/YEAR/NUMBER\", e.g. \"TX/2025/HB 11\" — every bill row, agenda item and vote row carri",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "find_model_legislation",
+      "descriptionHash": "c1a09dbcba116cd1b18729b422ec1bb003adf7852e424de6d9d138aa1b634602",
+      "description": "Whether this bill's text also appears near-identically in OTHER states — the signature of a coordinated campaign — and which instance came FIRST. Lead with earliest_instance: the value is lead time, seeing a wave while it is still in a few states, not a complete census. Legitimately shared legislati",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_whip_count",
+      "descriptionHash": "3da150922b3afc0265060ffd66e35847a4a5d976665af93722e8636ab8aab8bb",
+      "description": "FORECAST, not a record: how each seated member of a chamber is projected to vote on a bill that has NOT been voted on, so you can see where the votes are and who is still movable. Returns the UNCERTAIN members first — the ones worth a conversation — with the projected tally as context; pass full_ros",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_legislator_votes",
+      "descriptionHash": "b089bd75df5996d947587b62660025bcc7bf6c108ed5afa585a2dc990b6d6e4f",
+      "description": "Every yes/no floor vote a legislator cast, newest first, each joined to its bill. Filter by vote, and by the bill's session, outcome, topic, origin_chamber, is_resolution, text_contains and sponsor_name_contains (the bill kind's other filters don't apply to votes). Each row carries the bill's `id` f"
+    },
+    {
+      "name": "get_executive_signing_history",
+      "descriptionHash": "d1900655b3f5a7f78637344de4f307777a7f6a686b9da93873100419333cba92",
+      "description": "Every bill a governor or the President acted on, newest first — the counterpart to get_legislator_votes. A legislator's record is the votes they cast; an executive's is the bills they signed or refused to. Each row leads with the ACTION (signed, vetoed, or unsigned — became law without a signature) ",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "compare_legislators",
+      "descriptionHash": "382ed41bf6683667096572825f3ac3bee657ddcad7c387c4fc65c546cb441087",
+      "description": "Fetch several legislators at once and return a compact table for side-by-side comparison: party, chamber, district, leadership post, start date, and their vote-derived ideology scores. Pass 2–10 legislator ids.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"get_record\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:get_record",
+        "snippet": "One record of any kind in full, by its kind and the `id` a search returned. Answers { kind, id, record }. What each kind's record holds, and what to read before…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"find_model_legislation\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:find_model_legislation",
+        "snippet": "Whether this bill's text also appears near-identically in OTHER states — the signature of a coordinated campaign — and which instance came FIRST. Lead with earl…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_executive_signing_history, compare_legislators · Private data: search_records, get_record, find_model_legislation, get_whip_count, get_executive_signing_history · Public sink: compare_legislators · Destructive: search_records.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_executive_signing_history, compare_legislators · Private data: search_records, get_record, find_model_legislation, get_whip_count, get_executive_signing_history · Public sink: compare_legislators · Destructive: search_records"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 59,
+  "scoreBreakdown": {
+    "tool-poisoning": 22,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

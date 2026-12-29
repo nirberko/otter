@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://expy.com.br/mcp"
   },
-  "scannedAt": "2026-12-24T11:41:28.029Z",
-  "durationMs": 1019,
+  "scannedAt": "2026-12-29T12:46:07.539Z",
+  "durationMs": 1675,
   "layers": {
     "metadata": true,
     "static": false
@@ -73,11 +73,12 @@
     },
     {
       "name": "bin_create",
-      "descriptionHash": "45e6487814d079374e602422b06c9754e8ff65610c948cae4005f2488e296389",
-      "description": "Create a throwaway request bin with a TTL of up to 24 hours. Returns the capture URL, the read URL and a read token that is shown exactly once. Any HTTP method sent to the capture URL is recorded with its method, filtered headers, query, body and a truncated source IP.",
+      "descriptionHash": "c2036aa2aa92e2875c6b407fdc0907b42b68edf646e8f48322c6dfd3c55de7df",
+      "description": "Create a temporary request bin for up to 24 hours. Stores the creator IP to enforce quotas. Do not send secrets. Returns the capture URL, the read URL and a read token that is shown exactly once. Any HTTP method sent to the capture URL is recorded with its method, filtered headers, query, body and a",
       "labels": [
         "untrusted-content",
-        "private-data"
+        "private-data",
+        "public-sink"
       ]
     },
     {
@@ -91,15 +92,27 @@
     },
     {
       "name": "request_feature",
-      "descriptionHash": "90dbf628a62329e447d2c0836843fc3840218092e7a6de9e8ba5e11dd4af02b0",
-      "description": "Agents can ask for new tools here. When a needed external check is not available, describe it with the need field and optionally add a use case, an example input and your agent name. Requests are stored in SQLite and reviewed by the operator. Use this MCP tool (request_feature) or POST /v1/feedback ",
+      "descriptionHash": "f60c888e3d970c7bc1c8fb1430fe8e4a38e539344d730034a921022a8943a0a6",
+      "description": "Records a suggestion for a new tool for the operator to review. Meant for when the user themselves wants to suggest a new tool. Submitted fields, time, transport and shortened user agent are stored in SQLite for operator review. Do not submit secrets or personal data. Limited to 5 requests per hour ",
       "labels": [
-        "untrusted-content",
+        "private-data",
         "public-sink"
       ]
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"bin_create\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:bin_create",
+        "snippet": "Create a temporary request bin for up to 24 hours. Stores the creator IP to enforce quotas. Do not send secrets. Returns the capture URL, the read URL and a rea…"
+      },
+      "confidence": 0.65
+    },
     {
       "id": "MCP-TOOL-POISON-003",
       "severity": "high",
@@ -125,22 +138,60 @@
       "confidence": 0.3
     },
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"request_feature\" references sensitive artifacts (secret). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:request_feature",
+        "snippet": "Records a suggestion for a new tool for the operator to review. Meant for when the user themselves wants to suggest a new tool. Submitted fields, time, transpor…"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: dns_auth, http_probe, bin_create, bin_read, request_feature · Private data: dns_auth, bin_create, bin_read · Public sink: dns_auth, request_feature · Destructive: cron_next.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: dns_auth, http_probe, bin_create, bin_read · Private data: dns_auth, bin_create, bin_read, request_feature · Public sink: dns_auth, bin_create, request_feature · Destructive: cron_next.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: dns_auth, http_probe, bin_create, bin_read, request_feature · Private data: dns_auth, bin_create, bin_read · Public sink: dns_auth, request_feature · Destructive: cron_next"
+        "snippet": "Untrusted content: dns_auth, http_probe, bin_create, bin_read · Private data: dns_auth, bin_create, bin_read, request_feature · Public sink: dns_auth, bin_create, request_feature · Destructive: cron_next"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"bin_create\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:bin_create",
+        "snippet": "before: \"Create a throwaway request bin with a TTL of up to 24 hours. Returns the capture URL, the read URL and a read token that is shown exactly once. Any HTTP method sent to the capture URL is recorded with its method, filtered headers, query, body and a truncated source IP.\" → after: \"Create a temporary request bin for up to 24 hours. Stores the creator IP to enforce quotas. Do not send secrets. Returns the capture URL, the read URL and a read token that is shown exactly once. Any HTTP method sent to the capture URL is recorded with its method, filtered headers, query, body and a\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"request_feature\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:request_feature",
+        "snippet": "before: \"Agents can ask for new tools here. When a needed external check is not available, describe it with the need field and optionally add a use case, an example input and your agent name. Requests are stored in SQLite and reviewed by the operator. Use this MCP tool (request_feature) or POST /v1/feedback \" → after: \"Records a suggestion for a new tool for the operator to review. Meant for when the user themselves wants to suggest a new tool. Submitted fields, time, transport and shortened user agent are stored in SQLite for operator review. Do not submit secrets or personal data. Limited to 5 requests per hour \""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 59,
+  "score": 41,
   "scoreBreakdown": {
-    "tool-poisoning": 22,
+    "tool-poisoning": 39,
     "toxic-flow": 20
   },
   "errors": []

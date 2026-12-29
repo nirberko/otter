@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://bitdepth.dev/api/mcp/mcp"
+  },
+  "scannedAt": "2026-12-29T13:11:04.209Z",
+  "durationMs": 639,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "list_models",
+      "descriptionHash": "9c3d0cc843ac0593ad0dcbbf042eebb9c240d05173d54b702818898507e65fc1",
+      "description": "Models Bitdepth grades nightly, with as_of date and endpoint count."
+    },
+    {
+      "name": "get_scorecard",
+      "descriptionHash": "ebe2443a1a74266a915d85a50e14796117756b6067071b7235ddc0042c1501d6",
+      "description": "Every endpoint serving the model: declared quant, nights, primary columns, price in and out per million tokens, and state (within, outside, no_data, stale, untrusted, or held while the provider is in its notice period). Sorted by the model's first primary column, best first.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_endpoint",
+      "descriptionHash": "231f6cd4e6792fd1f86d5074e7865774a42f5741f56aa40986370be3b373c161",
+      "description": "One endpoint's row for a model, including the per-night exact series. Use the tag from get_scorecard, e.g. deepinfra/fp8."
+    },
+    {
+      "name": "get_drift",
+      "descriptionHash": "47460bcabcf8a1b27b3f7d7109a1a86b4bfe874694007ef35977a2f8e51ae464",
+      "description": "Endpoint and model pairs whose score moved beyond the noise threshold between the first and last nights of the window. An empty list means nothing moved."
+    },
+    {
+      "name": "get_market_summary",
+      "descriptionHash": "b42accf8c40e0c22d8b9c0fed87bb946563a16b2e6ce9a6d8a0ac88e581550fc",
+      "description": "Per graded model: endpoints listed, how many sit inside and outside the noise floor, the output price range (min, median, max per million tokens), and the cheapest endpoint inside the floor. The citation numbers.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_best_value_endpoint",
+      "descriptionHash": "7f6e8b668adf4ffae40beda2bbc57eb0482582239169a0a7f5be508555f542d9",
+      "description": "For one model, the endpoints inside the noise floor with at least 7 nights, ranked by blended price ((3 x input + output) / 4 per million tokens), cheapest first. Top 3.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "check_before_route",
+      "descriptionHash": "d9e13efcbb4dee0b1869a4db8e960c02f73b122a5bc29e7cca30650e29febe0d",
+      "description": "Should I send calls to this endpoint, on last night's grade? Returns route true (inside the floor, 7+ nights), false (outside), or inconclusive (too few nights or stale data), with the reason and, when not true, the best value alternative.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_route_list",
+      "descriptionHash": "93537d7fa19e38a44bb89394d2a9c84af182370cfc40a2f3aac825f6b13cb278",
+      "description": "The endpoints to allow for a model tonight, cheapest first, and the ones left out with the reason. Includes a ready OpenRouter provider block ({\"only\": [...], \"sort\": \"price\", \"allow_fallbacks\": true}) to put in the request body, so the router never sends calls to an endpoint outside the floor. Same"
+    },
+    {
+      "name": "check_declared",
+      "descriptionHash": "799f49da59d4c6a037bdc84b0f8a75be68609d7ba29e091de64a36670898d470",
+      "description": "The precision this endpoint declares on the router (fp8, bf16 and so on) and whether that declaration changed during the window. A declaration is a claim; the grade measures behavior."
+    },
+    {
+      "name": "get_changes",
+      "descriptionHash": "21f6d0422d8bf43e67aad5eb07499de5aa55d73eafd8e4e6e58ec9a1c6543825",
+      "description": "Every endpoint whose grade state, declared precision or listed price changed last night, plus endpoints that appeared or left the router. The same feed Watch subscribers are emailed from.",
+      "labels": [
+        "untrusted-content"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_changes · Private data: get_scorecard, get_market_summary, get_best_value_endpoint · Public sink: check_before_route.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_changes · Private data: get_scorecard, get_market_summary, get_best_value_endpoint · Public sink: check_before_route"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

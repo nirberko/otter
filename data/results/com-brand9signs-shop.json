@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://brand9signs.com/shop/mcp/"
   },
-  "scannedAt": "2026-12-21T12:02:06.021Z",
-  "durationMs": 702,
+  "scannedAt": "2026-12-29T12:48:18.795Z",
+  "durationMs": 674,
   "layers": {
     "metadata": true,
     "static": false
@@ -27,7 +27,7 @@
     },
     {
       "name": "get_price",
-      "descriptionHash": "a922ee6724c06934ccc6e5f8ebc0567252d9bf123ceeae7518a547921ebd9699",
+      "descriptionHash": "a4cc1c942cf163eb48f0c1c3a505b44bd38cfa21636b6c35cf2db598daa2ea35",
       "description": "Returns the exact price of one setup from the brand9signs.com price engine (the same engine the product page, cart and checkout use): price.text (the price as a complete sentence), line_cents (the product), ship_cents (shipping, null when it depends on a ZIP not given), total_cents, each_cents, pric"
     },
     {
@@ -39,6 +39,14 @@
       "name": "show_price_card",
       "descriptionHash": "b45b11cbd222f0c3d45bbfc59c7a94ccf4bc874a7827bd8f65d0cee6e9490127",
       "description": "Shows a price card for one setup: product, size, quantity and price, with a button to design and order on brand9signs.com. Takes the same setup inputs (product, size, quantity, options); the server prices the setup itself, so the card always shows the engine's price."
+    },
+    {
+      "name": "print_size_check",
+      "descriptionHash": "3c68871d555f099c14fb6087b733e536b9f2ef33d74d5628c6138abad6e4cd97",
+      "description": "For a customer's own picture or design (for example one made in ChatGPT, often 1024 x 1024, 1024 x 1536 or 1536 x 1024 pixels): the largest sizes it prints at for a product, from the same artwork grading the Brand 9 designer and order check use. Returns sizes_in.great (sharp up close), sizes_in.good",
+      "labels": [
+        "private-data"
+      ]
     },
     {
       "name": "create_text_design",
@@ -53,10 +61,68 @@
         "private-data",
         "public-sink"
       ]
+    },
+    {
+      "name": "create_order",
+      "descriptionHash": "5538a1584ba7a14a062c585e8a5824ad2d8bdc8d15a802878a6647b464e16d67",
+      "description": "WRITE. Creates an order for one printed product (yard signs, banners, aluminum, ACM, PVC, foam board, acrylic and other print products from get_price) with the customer's artwork, ship-to address and email. Nothing is charged: the order is saved unpaid and the result shows the seller, the full price",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "checkout_order",
+      "descriptionHash": "817119151a002e11a98a3be6c2a30ca07e6ee7918a80f705f08dd332578b1d6d",
+      "description": "SENSITIVE WRITE (payment). Starts payment for an order from create_order: returns checkout_url, a Stripe Checkout page for exactly that order and total (card, Link or wallet), plus the amount due including any sales tax. The charge happens only when the payer completes that page. Calling it again fo",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "order_status",
+      "descriptionHash": "80325e96fead3483d73828738753c53cb8c5131a9801fc6826ce25b5b0d8d9cd",
+      "description": "READ. Status of an order from create_order: unpaid, payment processing, paid, in production, shipped (with carrier and tracking) or delivered, with its total. Needs the order_id and the email the order was created with.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: checkout_order, order_status · Private data: print_size_check, request_design, create_order, checkout_order · Public sink: request_design, create_order, checkout_order, order_status.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: checkout_order, order_status · Private data: print_size_check, request_design, create_order, checkout_order · Public sink: request_design, create_order, checkout_order, order_status"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_price\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_price",
+        "snippet": "before: \"Returns the exact price of one setup from the brand9signs.com price engine (the same engine the product page, cart and checkout use): price.text (the price as a complete sentence), line_cents (the product), ship_cents (shipping, null when it depends on a ZIP not given), total_cents, each_cents, pric\" → after: \"Returns the exact price of one setup from the brand9signs.com price engine (the same engine the product page, cart and checkout use): price.text (the price as a complete sentence), line_cents (the product), ship_cents (shipping, null when it depends on a ZIP not given), total_cents, each_cents, pric\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 20
+  },
   "errors": []
 }
