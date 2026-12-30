@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://partpacket.com/mcp"
   },
-  "scannedAt": "2026-12-19T10:15:46.543Z",
-  "durationMs": 261,
+  "scannedAt": "2026-12-30T12:08:25.197Z",
+  "durationMs": 762,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,8 @@
   "tools": [
     {
       "name": "quote_project",
-      "descriptionHash": "a7e24949f6699971c1ea3659802a859368e967e86e595724c0b7bcd758b98987",
-      "description": "Price a whole hardware design in one call. PartPacket splits the files into parts (circuit board Gerbers + drill files, STL prints, DXF sheet metal, STEP), measures and checks each part, prices each with the shops that make it, and returns one combined total. For a folder on disk prefer the partpack",
+      "descriptionHash": "dd05656b61066e9807d1072c3cf070a38aba4220fb373e5403ac853d91c37210",
+      "description": "Price a whole hardware design in one call. PartPacket splits the files into parts (circuit board Gerbers + drill files, STL prints, DXF sheet metal, STEP), measures and checks each part, prices each with the shops that make it, and returns summary (a sentence for the person), quotePage (their privat",
       "labels": [
         "private-data",
         "public-sink"
@@ -42,10 +42,18 @@
     },
     {
       "name": "create_quote",
-      "descriptionHash": "10a804f8d129ef4b936daa516a66772e88b9d36d4dc7a46614ed91cad751bd4b",
-      "description": "Upload a part and obtain live manufacturing estimates. Files are sent to eligible providers and retained privately for seven days. Only FDM STL in millimeters is currently live. Does not order or pay.",
+      "descriptionHash": "6a901e8101ec42db883cbdc7f4a1908d70bb143b063750168eb6870839b3c483",
+      "description": "Price one 3D-printed part from an STL file in millimeters. For circuit boards, sheet metal, STEP files or more than one part, use quote_project. The file goes to the print shops for pricing and is kept privately for seven days. Start your answer with summary and the quotePage link, their private pag",
       "labels": [
-        "private-data",
+        "private-data"
+      ]
+    },
+    {
+      "name": "request_order_review",
+      "descriptionHash": "db4a74663fe1cbffbcf179f0eb639c322f0dd81ac7ee30588762576985e34db3",
+      "description": "Ask PartPacket to email one full price and a payment link within one working day. Get explicit permission to share the person's email, country, postcode, optional deadline and optional note first. The buyer pays what the shops charge, plus the card fee. No markup. This only asks for the price: nothi",
+      "labels": [
+        "untrusted-content",
         "public-sink"
       ]
     },
@@ -56,19 +64,78 @@
       "labels": [
         "private-data"
       ]
-    },
-    {
-      "name": "request_order_review",
-      "descriptionHash": "b8ce22fd83673f49e4d499f9eeddf85b88d2babb09b9f2438105e94f7651fec3",
-      "description": "Request human review of a saved quote. Requires quoting access token and contact email. Never places a provider order or takes payment. Unavailable until review notifications are connected.",
-      "labels": [
-        "private-data",
-        "public-sink"
-      ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"quote_project\" is 1106 chars, far longer than this server's median (210). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:quote_project",
+        "snippet": "Price a whole hardware design in one call. PartPacket splits the files into parts (circuit board Gerbers + drill files, STL prints, DXF sheet metal, STEP), meas…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: request_order_review · Private data: quote_project, get_project, list_providers, create_quote, get_quote · Public sink: quote_project, request_order_review.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: request_order_review · Private data: quote_project, get_project, list_providers, create_quote, get_quote · Public sink: quote_project, request_order_review"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"quote_project\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:quote_project",
+        "snippet": "before: \"Price a whole hardware design in one call. PartPacket splits the files into parts (circuit board Gerbers + drill files, STL prints, DXF sheet metal, STEP), measures and checks each part, prices each with the shops that make it, and returns one combined total. For a folder on disk prefer the partpack\" → after: \"Price a whole hardware design in one call. PartPacket splits the files into parts (circuit board Gerbers + drill files, STL prints, DXF sheet metal, STEP), measures and checks each part, prices each with the shops that make it, and returns summary (a sentence for the person), quotePage (their privat\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"create_quote\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:create_quote",
+        "snippet": "before: \"Upload a part and obtain live manufacturing estimates. Files are sent to eligible providers and retained privately for seven days. Only FDM STL in millimeters is currently live. Does not order or pay.\" → after: \"Price one 3D-printed part from an STL file in millimeters. For circuit boards, sheet metal, STEP files or more than one part, use quote_project. The file goes to the print shops for pricing and is kept privately for seven days. Start your answer with summary and the quotePage link, their private pag\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"request_order_review\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:request_order_review",
+        "snippet": "before: \"Request human review of a saved quote. Requires quoting access token and contact email. Never places a provider order or takes payment. Unavailable until review notifications are connected.\" → after: \"Ask PartPacket to email one full price and a payment link within one working day. Get explicit permission to share the person's email, country, postcode, optional deadline and optional note first. The buyer pays what the shops charge, plus the card fee. No markup. This only asks for the price: nothi\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 45,
+  "scoreBreakdown": {
+    "tool-poisoning": 35,
+    "toxic-flow": 20
+  },
   "errors": []
 }

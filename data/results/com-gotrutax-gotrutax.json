@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://gotrutax.com/mcp/public"
+  },
+  "scannedAt": "2026-12-30T12:41:05.963Z",
+  "durationMs": 1513,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_sales_tax_rate",
+      "descriptionHash": "03783573279b1b203a76687a5c53f136e872fdbdab51d1bc2f80fb4a936f8124",
+      "description": "Combined US sales tax rate for general goods at a ZIP code (or city and state), with the state, county, city and district parts and the date the rates were last checked. A ZIP that belongs to another state is answered at the asked state's rate and labelled in zip_scope (state, matches_state, reason)"
+    },
+    {
+      "name": "check_product_taxability",
+      "descriptionHash": "ea31979347429161283d7822bcb2e062c7ff5bb68c1be62986739c78550eefb0",
+      "description": "Whether a product (e.g. candy, groceries, clothing, diapers, software, prepared food) is subject to sales tax in a US state, the rate that applies, and why. A product-type name from GET /api/v1/public/product-types (for example general, hot_food, sweetened_tea) is answered exactly as GET /api/v1/pub",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "check_economic_nexus",
+      "descriptionHash": "75c8f0114b11d8330449b130df2db935bb90b0dab0690b1df1296228a3e5a01f",
+      "description": "Given a seller's sales and transaction counts per state, report which states' economic nexus thresholds are crossed or close, using each state's current threshold."
+    },
+    {
+      "name": "ask_sales_tax_question",
+      "descriptionHash": "339e108da27b7627d76e5347e8bc67873feec53bdadf3758d69ba980f277a84b",
+      "description": "Answer a plain-English US sales tax question (rates, product taxability, tax-free holidays, upcoming rate changes, nexus) with sources and an as-of date. A rate answer carries the same zip_scope block as get_sales_tax_rate (the ZIP's own state, matches_state, reason), and a taxability answer carries"
+    },
+    {
+      "name": "lookup_economic_nexus",
+      "descriptionHash": "7a765b643dcfb1e6afe48415b64b1adb3d7c2ec2f9751839b7603802b1b543b5",
+      "description": "The economic-nexus figures GoTruTax has stored for one US state, with the official page and a flag when two stored catalogues disagree. Does not evaluate a seller's sales."
+    },
+    {
+      "name": "check_marketplace_facilitator",
+      "descriptionHash": "2a96d605f6cd958b53c869f3a8a6c08de5e094a3aea25c90871be7ba08390c06",
+      "description": "Sentences in the stored state catalogue that mention a marketplace or marketplace facilitator, each with its source. Silence is not a finding that no statute exists."
+    },
+    {
+      "name": "check_category_taxability",
+      "descriptionHash": "c4861decb649e215b20dacd381e4eb5fb8c9afcc0752ffca0f9e665463e25113",
+      "description": "The rule-specific official source stored for SaaS, downloaded software, or digital media in one state. No source on file is not a taxable or exempt answer.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "list_filing_deadlines",
+      "descriptionHash": "cf8168213ff577ab1ec9d1546698f65e5093c0dca6648c26040f35e0c8e41af4",
+      "description": "Stored sales-tax filing due dates for the period that contains 15 December 2026, quoted from the state's own page. A missing cadence means no rule is stored."
+    },
+    {
+      "name": "list_filing_channels",
+      "descriptionHash": "94d0838da2d0b3fdcc28629bf36078f7bebb4793f79b0e6fdadf3632dc1f60e9",
+      "description": "The state's own filing portal and payment methods where a page was quoted, or not_verified with the ground otherwise. It files nothing.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "explain_pricing",
+      "descriptionHash": "06b401ac41687a45ab1a98090753727639f3b616a9e5579563d5e7cd44e2bc0a",
+      "description": "The published Monitor, Standard, and Pro prices, annual billing at 10% off, and the 30-day free trial."
+    },
+    {
+      "name": "start_signup",
+      "descriptionHash": "8ac9ab0eba5861fb8e61b237693278d4b94e7b22f96a3c6f984a5c8ad129da28",
+      "description": "Returns the signup URL. Does not create an account or submit the form.",
+      "labels": [
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"check_product_taxability\" is 1659 chars, far longer than this server's median (163). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:check_product_taxability",
+        "snippet": "Whether a product (e.g. candy, groceries, clothing, diapers, software, prepared food) is subject to sales tax in a US state, the rate that applies, and why. A p…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"public\" exposes tools that together enable an exfiltration flow. Untrusted content: check_product_taxability · Private data: check_category_taxability, list_filing_channels · Public sink: check_product_taxability, start_signup.",
+      "evidence": {
+        "source": "server:public",
+        "snippet": "Untrusted content: check_product_taxability · Private data: check_category_taxability, list_filing_channels · Public sink: check_product_taxability, start_signup"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 77,
+  "scoreBreakdown": {
+    "tool-poisoning": 3,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

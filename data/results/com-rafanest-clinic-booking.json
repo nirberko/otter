@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://rafanest.com/api/mcp"
+  },
+  "scannedAt": "2026-12-30T12:11:07.205Z",
+  "durationMs": 894,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_practitioners",
+      "descriptionHash": "bc6dbeceb683c4299816b39c44b86b7af08ff3e8c3eb4235fb4dee4c016c8329",
+      "description": "Find clinics and practitioners on rafanest.com that chose to be listed for AI agents. All filters are optional. Each result carries the practitioner_slug the other tools take, and the clinic time zone."
+    },
+    {
+      "name": "list_services",
+      "descriptionHash": "9037aa4a367417013a17d0d0da17abd2c797ec53521a3c93ae6c0981ffabce7d",
+      "description": "A clinic's public treatments: id, name, description, length in minutes, whether it is given in person or remotely, and price in USD when the clinic set one. No auth required."
+    },
+    {
+      "name": "list_locations",
+      "descriptionHash": "b07c0b194b775a233def563040669c4279cdb8deb23b380160423ec82225e101",
+      "description": "A clinic's locations: id, name and address. No auth required."
+    },
+    {
+      "name": "get_available_days",
+      "descriptionHash": "c3d8e86fff9fef858ca6f46875578b98a822a47b7d7c8ad76a589c31219680de",
+      "description": "The weekdays (0 = Sunday .. 6 = Saturday) on which a location has opening hours. No auth required."
+    },
+    {
+      "name": "get_time_slots",
+      "descriptionHash": "3baa98b9ee3addbe7e4fbcd8012126a29d23a6b11be097d4092d44114bdf78f3",
+      "description": "Free appointment slots for a service at a location. Pass days (up to 14) to get every day with a free slot from the date onward in one call. With days omitted, returns the slots of that one date. In each slot, start and end are UTC; start_local is the same moment on the clinic clock (its zone is tim"
+    },
+    {
+      "name": "send_booking_code",
+      "descriptionHash": "824f0bd9000014201437c2fa58e18e8bede72b03c894ac76f997778a74d197ce",
+      "description": "Step 1 of booking for a person who has no account session: emails a 6-digit code to the person's own address. Call it only after the person confirmed the service, the time, the location and their details, and agreed to the terms. The person reads the code out and book_with_code takes it. The code li",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "book_with_code",
+      "descriptionHash": "c4d565837f1a3dda2057d1772bc525f29c9ad1c781b702c5db4939b0b272e83f",
+      "description": "Step 2: books the appointment with the code the person read out, under the same name and email given to send_booking_code. Creates the person's account on first use, as the clinic's booking page does. The code is the one the person received by email. On success returns the appointment (status pendin",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_practitioner_info",
+      "descriptionHash": "2d77300b2ca412df1e3d1330df609344275375c2ba994780586bd0cf078868d0",
+      "description": "About the clinic: name, specialty, logo, time_zone (the zone every start_local is in), its cancellation and rescheduling policy (allow_patient_cancel: may the person cancel with their own link), first_visit_paid_in_advance (true: a first visit is paid and booked on booking_url, not here), and terms_"
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"book_with_code\" appears informational but accepts parameters (code) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:book_with_code",
+        "snippet": "practitioner_slug, full_name, email, phone, agree_terms, code, location_id, service_id, start_time, agree_communications"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "medium",
+      "category": "toxic-flow",
+      "title": "Toxic flow: untrusted input can reach an external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: book_with_code · Public sink: send_booking_code, book_with_code.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: book_with_code · Public sink: send_booking_code, book_with_code"
+      },
+      "confidence": 0.45,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 84,
+  "scoreBreakdown": {
+    "schema-smell": 8,
+    "toxic-flow": 8
+  },
+  "errors": []
+}

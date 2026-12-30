@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://sdk.flowmails.net/mcp"
   },
-  "scannedAt": "2026-12-21T12:23:51.541Z",
-  "durationMs": 468,
+  "scannedAt": "2026-12-30T12:31:19.751Z",
+  "durationMs": 262,
   "layers": {
     "metadata": true,
     "static": false
@@ -73,8 +73,8 @@
     },
     {
       "name": "send_email",
-      "descriptionHash": "72e5f6dd89d4c263cf4344e6eb6a3b80ab3ff846df75488c94918175302976a7",
-      "description": "Send an email from the account's bound domain. Requires a credential bound to a domain — a listen-only credential cannot send. A credential bound to several domains picks the one the `from` address is on; a `from` outside that set is refused. A domain with no outbound provider configured is refused ",
+      "descriptionHash": "a4f674b60e94b134a5a083739d208898032a4f25c8af2f81ae7b519b5ddaa902",
+      "description": "Send an email from the account's bound domain. Requires a credential bound to a domain — a listen-only credential cannot send. A credential bound to several domains picks the one the `from` address is on; a `from` outside that set is refused (`from_domain_mismatch`). A domain with no outbound provid",
       "labels": [
         "untrusted-content",
         "private-data",
@@ -176,20 +176,29 @@
       "labels": [
         "untrusted-content"
       ]
+    },
+    {
+      "name": "list_email_templates",
+      "descriptionHash": "187ef4d585dc3af60e202fb34cf55ace7613ddf42f046f32f3ea1186c923ad81",
+      "description": "List the outbound email templates available to this account: the five built-in public templates (otp_verification, magic_link_login, password_reset, email_confirmation, security_alert) plus this account'''s approved custom templates. Each entry carries its variable schema — the names and types to pa",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
     }
   ],
   "findings": [
     {
-      "id": "MCP-TOOL-POISON-007",
+      "id": "MCP-TOOL-POISON-006",
       "severity": "low",
       "category": "tool-poisoning",
-      "title": "Description uses pressure/override language",
-      "detail": "Description of \"send_email\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"send_email\" is 2527 chars, far longer than this server's median (466). Overlong descriptions are a common place to bury instructions.",
       "evidence": {
         "source": "tool:send_email",
         "snippet": "Send an email from the account's bound domain. Requires a credential bound to a domain — a listen-only credential cannot send. A credential bound to several dom…"
       },
-      "confidence": 0.3
+      "confidence": 0.4
     },
     {
       "id": "MCP-SHADOW-001",
@@ -216,22 +225,47 @@
       "confidence": 0.3
     },
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"list_email_templates\" references sensitive artifacts (password). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:list_email_templates",
+        "snippet": "List the outbound email templates available to this account: the five built-in public templates (otp_verification, magic_link_login, password_reset, email_confi…"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_emails, get_email, get_thread, get_attachment_text, send_email, get_send_status, wait_for_email, get_wait_status, list_events, list_message_states, create_draft, list_drafts, get_draft, list_triage · Private data: list_addresses, get_email, send_email, claim_message, complete_message, list_message_states, create_draft · Public sink: get_email, send_email, get_send_status, wait_for_email, get_wait_status, create_draft, list_drafts, get_draft · Destructive: create_address, get_email.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_emails, get_email, get_thread, get_attachment_text, send_email, get_send_status, wait_for_email, get_wait_status, list_events, list_message_states, create_draft, list_drafts, get_draft, list_triage, list_email_templates · Private data: list_addresses, get_email, send_email, claim_message, complete_message, list_message_states, create_draft · Public sink: get_email, send_email, get_send_status, wait_for_email, get_wait_status, create_draft, list_drafts, get_draft, list_email_templates · Destructive: create_address, get_email.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: search_emails, get_email, get_thread, get_attachment_text, send_email, get_send_status, wait_for_email, get_wait_status, list_events, list_message_states, create_draft, list_drafts, get_draft, list_triage · Private data: list_addresses, get_email, send_email, claim_message, complete_message, list_message_states, create_draft · Public sink: get_email, send_email, get_send_status, wait_for_email, get_wait_status, create_draft, list_drafts, get_draft · Destructive: create_address, get_email"
+        "snippet": "Untrusted content: search_emails, get_email, get_thread, get_attachment_text, send_email, get_send_status, wait_for_email, get_wait_status, list_events, list_message_states, create_draft, list_drafts, get_draft, list_triage, list_email_templates · Private data: list_addresses, get_email, send_email, claim_message, complete_message, list_message_states, create_draft · Public sink: get_email, send_email, get_send_status, wait_for_email, get_wait_status, create_draft, list_drafts, get_draft, list_email_templates · Destructive: create_address, get_email"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"send_email\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:send_email",
+        "snippet": "before: \"Send an email from the account's bound domain. Requires a credential bound to a domain — a listen-only credential cannot send. A credential bound to several domains picks the one the `from` address is on; a `from` outside that set is refused. A domain with no outbound provider configured is refused \" → after: \"Send an email from the account's bound domain. Requires a credential bound to a domain — a listen-only credential cannot send. A credential bound to several domains picks the one the `from` address is on; a `from` outside that set is refused (`from_domain_mismatch`). A domain with no outbound provid\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 68,
+  "score": 41,
   "scoreBreakdown": {
-    "tool-poisoning": 5,
+    "tool-poisoning": 31,
     "shadowing": 8,
     "toxic-flow": 20
   },

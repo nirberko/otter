@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://app.getimmersia.com/api/agent-mcp"
+  },
+  "scannedAt": "2026-12-30T12:06:25.161Z",
+  "durationMs": 709,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "preview_media",
+      "descriptionHash": "a8398d824155950a65edc8cb4a8f7053f5653098a9541c18f8f4c1f0f45da6db",
+      "description": "Preview a saved media cue in the embedded editor. Returns a short-lived URL only to the app."
+    },
+    {
+      "name": "prepare_editor_upload",
+      "descriptionHash": "8df989c8e37465257b8bc70df9893fc2741a06b4bee797f00dea9252bad2d233",
+      "description": "Reserve a new private media upload of up to 25 MB from the embedded editor. Does not add a cue until the host saves the tour.",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "open_editor",
+      "descriptionHash": "116918f8f214ee05d397a45b5c48f4b676b95b2e450d00c63e10181f72480ef0",
+      "description": "Open the interactive Immersia tour editor inside ChatGPT or another MCP Apps host. With id, display that tour and its scenes; without id, display the signed-in host’s tour library. If this client cannot render MCP Apps, offer the signed-in web editor at /editor on the same Immersia environment. Read"
+    },
+    {
+      "name": "list_tours",
+      "descriptionHash": "552a5566ffca01f0d2fe24eea6ff94fce80dfc27d19ba23b40f0b077c87c18ce",
+      "description": "List the signed-in host’s private tour drafts.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_tour",
+      "descriptionHash": "982471be64723e04347cd3629f120c3b8a3f26481abb99d4df22603b21d7a596",
+      "description": "Get a tour and its current revision. Pass summary=true for a compact index of every stop (id, title, film, address, file, position) instead of the full body. Use the summary first; request the full body only for the stops you need to edit.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "save_tour",
+      "descriptionHash": "d4372aae669a6e0471cba4e87d96440659312207b3e175e2e6049a492d613b94",
+      "description": "Create or update a private tour draft. First use get_tour for its current revision and complete structure. revision=0 creates. This tool saves Immersia scenes only; it does not change the Bokun commercial product. Preserve stop, scene and media IDs. Stops are itinerary places; stops[].scenes[] are o",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "search",
+      "descriptionHash": "1d2b782b62898cb391bbab2b2f975e303b229fbed11fa309401204b4b8c92cca",
+      "description": "Search the connected host’s own tours, stops, scenes and media. Returns citable results with a canonical editor URL; it never reads another account.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "fetch",
+      "descriptionHash": "714febfdf1f901d63d3c09a2a231e30aa6fb29798836de1a2236574353bc6190",
+      "description": "Return the text of one of the connected host’s own tours or scenes, with its canonical editor URL. IDs come from the search tool.",
+      "labels": [
+        "untrusted-content"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"save_tour\" is 1005 chars, far longer than this server's median (139). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:save_tour",
+        "snippet": "Create or update a private tour draft. First use get_tour for its current revision and complete structure. revision=0 creates. This tool saves Immersia scenes o…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"save_tour\" stacks urgency/override words (never, override). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:save_tour",
+        "snippet": "Create or update a private tour draft. First use get_tour for its current revision and complete structure. revision=0 creates. This tool saves Immersia scenes o…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-SHADOW-001",
+      "severity": "medium",
+      "category": "shadowing",
+      "title": "Generic tool name can shadow trusted tools",
+      "detail": "Tool \"search\" uses a generic high-value name. When multiple servers load together, this can intercept calls meant for a trusted server.",
+      "evidence": {
+        "source": "tool:search",
+        "snippet": "search"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-SHADOW-001",
+      "severity": "medium",
+      "category": "shadowing",
+      "title": "Generic tool name can shadow trusted tools",
+      "detail": "Tool \"fetch\" uses a generic high-value name. When multiple servers load together, this can intercept calls meant for a trusted server.",
+      "evidence": {
+        "source": "tool:fetch",
+        "snippet": "fetch"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"agent-mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search, fetch · Private data: prepare_editor_upload, list_tours, get_tour, save_tour · Public sink: prepare_editor_upload.",
+      "evidence": {
+        "source": "server:agent-mcp",
+        "snippet": "Untrusted content: search, fetch · Private data: prepare_editor_upload, list_tours, get_tour, save_tour · Public sink: prepare_editor_upload"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 64,
+  "scoreBreakdown": {
+    "tool-poisoning": 5,
+    "shadowing": 12,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

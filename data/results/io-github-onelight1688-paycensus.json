@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://agent.paycensus.com/mcp"
   },
-  "scannedAt": "2026-12-05T14:04:11.551Z",
-  "durationMs": 819,
+  "scannedAt": "2026-12-30T12:54:49.205Z",
+  "durationMs": 241,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,8 +17,11 @@
   "tools": [
     {
       "name": "agent_rank",
-      "descriptionHash": "3dbf42587f9762897ba5a4a8dd19c101faca9732328800f0e6814243a8852cc2",
-      "description": "PayCensus Agent Trust Rank: machine-payable x402 endpoints scored from real settlement behaviour (40% volume + 25% buyer diversity + 15% ticket sanity + 20% identity). Noise classes excluded by construction. Scored under PCETS v1.1 (see /data/standard.json)."
+      "descriptionHash": "1a87d1b0fbb049fddd889c2ec2914d69ff7230686755e67870e2d06f01b9fd7d",
+      "description": "PayCensus Agent Trust Rank: machine-payable x402 endpoints scored from real settlement behaviour (PCETS v1.1: 35% volume + 25% buyer diversity + 15% ticket sanity + 20% identity + 5% rail coverage). Noise classes excluded by construction. Scored under PCETS v1.1 (see /data/standard.json). Each row c",
+      "labels": [
+        "private-data"
+      ]
     },
     {
       "name": "agent_map",
@@ -36,6 +39,28 @@
       "description": "How to self-serve subscribe to the Agent API plus plan ($49/mo, 100k calls/day) by paying USDC on Base via x402. Free guidance: returns the HTTP payment flow for agent.paycensus.com/api/x402/plan — the payment handshake happens over HTTP, not via MCP."
     },
     {
+      "name": "agent_discover",
+      "descriptionHash": "e2e84910e5760021d54b154f5bbac841b5eeda7332a8608c9558be5d949423da",
+      "description": "PayCensus Discovery — what agents can buy, by category. Machine-payable x402 offers (live 402-challenge captures) with seller-declared per-call price, trust grade, PAC conformance and 30-day demand. The distribution surface of the verification network; listed != endorsement. Cross-check agent_rank o",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "agent_history",
+      "descriptionHash": "90bc3e789028144631385c6eaefae5ca6d889235a3ee417efd12c3b8ac88fb9b",
+      "description": "Anchored daily trajectory of one payment agent from the append-only history ledger (txs/volume/buyers/grade per day; starts 2026-12-27, backfilled from ~90 days of retained snapshots). Digest anchored into the Bitcoin trust chain."
+    },
+    {
+      "name": "agent_route",
+      "descriptionHash": "b4fe9bd6948556901292028cd8672f4efd304b70c5a541f385a4b768139e2116",
+      "description": "Run-time routing over machine-payable payment agents: best verified agents for a category/price/chain/grade constraint, ordered by trust grade and score, with daily 402-challenge probe latency. listed != endorsement.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
       "name": "gate_compare",
       "descriptionHash": "4666f0c7028757884c7305462c7468099b7c6f93ab3573ba3cc5457410890ed9",
       "description": "Five honest comparisons of Gate (agent spend governance: budgets, Trust-Rank allowlists, approvals, hash-linked audit) vs raw agent keys, platform caps, manual approval, self-built scripts and scoring-only tools. Read-only data."
@@ -46,13 +71,48 @@
       "description": "Copy-ready ASPL v0.1 starter spend policies for paying AI agents (web research, data pipeline, support copilot, procurement, CI, e-commerce ops, multi-team org, strict read-only). Pass slug for the full YAML; omit for the list."
     },
     {
+      "name": "gate_agent_route",
+      "descriptionHash": "610289bce74fc9db862bbf1df6cb27f3102fc1a8115f89d6860cbe2728a37385",
+      "description": "Gate payment-agent routing: best verified machine-payable agent (Trust-Rank graded) per category/price/chain/grade, to feed allowlists, budgets and audit before an agent pays. listed != endorsement."
+    },
+    {
       "name": "gate_spend_exposure",
       "descriptionHash": "eea7946681de29ad407c47033605f8454807fd3ab7ccf68c719beabb72f6c910",
       "description": "The 10-question agent spend exposure self-check scoring model (0-100) with tier thresholds. Returns questions and scoring so an agent can self-assess; interactive version runs in-browser."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: agent_discover · Private data: agent_rank · Public sink: agent_discover · Destructive: agent_route.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: agent_discover · Private data: agent_rank · Public sink: agent_discover · Destructive: agent_route"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"agent_rank\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:agent_rank",
+        "snippet": "before: \"PayCensus Agent Trust Rank: machine-payable x402 endpoints scored from real settlement behaviour (40% volume + 25% buyer diversity + 15% ticket sanity + 20% identity). Noise classes excluded by construction. Scored under PCETS v1.1 (see /data/standard.json).\" → after: \"PayCensus Agent Trust Rank: machine-payable x402 endpoints scored from real settlement behaviour (PCETS v1.1: 35% volume + 25% buyer diversity + 15% ticket sanity + 20% identity + 5% rail coverage). Noise classes excluded by construction. Scored under PCETS v1.1 (see /data/standard.json). Each row c\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 60,
+  "scoreBreakdown": {
+    "toxic-flow": 20,
+    "tool-poisoning": 20
+  },
   "errors": []
 }

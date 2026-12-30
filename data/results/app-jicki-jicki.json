@@ -1,0 +1,666 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://jicki.app/mcp"
+  },
+  "scannedAt": "2026-12-30T12:36:04.489Z",
+  "durationMs": 1916,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "get_dashboard",
+      "descriptionHash": "d6881badf40bd1b528777ecd41b86e330cf0dfdc38f10f94d23d7d70802c1061",
+      "description": "One-call kitchen overview: today's meals (household time zone), items expiring soon (red <3 days, amber <7), below-threshold items (including used-up, auto-removed items with buy_again_below as removed:true entries; restock_suggestions counts them), shopping list summary with estimated total, househ"
+    },
+    {
+      "name": "search_inventory",
+      "descriptionHash": "478b2b0d2ae17233783c917a183c890822efe4cd536a41d47358f8d4dd8e8e20",
+      "description": "Search inventory by item name/notes/category (case-insensitive substring), optionally filtered by location/category. Blank qty is reported as \"qty not recorded\"."
+    },
+    {
+      "name": "list_inventory",
+      "descriptionHash": "7bd2dd2e584850a2c80f7aed98c65015127ef7ee0cefa488625cfcd654d7cfd4",
+      "description": "List inventory with optional filters (location, category, text query, expiring within N days, below threshold only). Returns expiry status and below_threshold flags. With below_threshold_only:true it also returns used-up (auto-removed) items that had buy_again_below as removed:true, qty 0 entries (s"
+    },
+    {
+      "name": "add_inventory_item",
+      "descriptionHash": "4053b70b9235bb07fd495f12e353990117e38ea7885ec4fbc843fe156d762240",
+      "description": "Add one or many inventory items (pass fields for one, or items:[...] for many). Does not merge with existing rows; use update_inventory_item to change qty of an existing row. Adding an item clears any \"used up, buy again\" suggestion for the same name+location."
+    },
+    {
+      "name": "update_inventory_item",
+      "descriptionHash": "56c05e6b612bf4034cbac90ab93af14e178e29e382045ed90edbc4d069a7f2c0",
+      "description": "Update one or many inventory rows by id: set any field (qty, unit, location, best_before, opened, category, notes, buy_again_below) and/or adjust qty by a delta (adjust_qty: -200). AUTO-REMOVE: if the new numeric qty is <= 0 (set to 0 or reduced to/below 0) the row is removed from inventory (snapsho",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "delete_inventory_item",
+      "descriptionHash": "db44658d24beb298b8b294b91825716f56e49ca675c1af904381acd309f0fce3",
+      "description": "Delete inventory row(s), saving their full fields in Recently Deleted for restore_deleted_item. Requires confirm:true. Setting qty to 0 with update_inventory_item records an item as used up: that auto-removes the row with a used-up snapshot (and a buy-again suggestion if buy_again_below is set).",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "list_removed_inventory",
+      "descriptionHash": "0c862570e296510411a964ab3510bb311bc94038e347a57a3b640f0679201801",
+      "description": "Inventory rows that were auto-removed because qty reached 0 (newest first, default last 30 days). Each: removed_id, id (= inventory_id), name, previous_qty, unit, location, category, best_before, buy_again_below, restock_suggested, removed_by, removed_at, source, restored_at (null unless restored). "
+    },
+    {
+      "name": "restore_inventory_item",
+      "descriptionHash": "19f014cf21d04e7b4662e612cbebd1ce7108cda79cf0ef52906eaaa01d6f8f8a",
+      "description": "Undo an auto-removal: puts the exact removed row back (same inventory id and fields, qty = previous_qty unless qty is given). Pass removed_id (or removed_ids[]), or inventory_id for its latest removal. Closes its buy-again suggestion. Response: restored[] (inventory rows), message."
+    },
+    {
+      "name": "dismiss_restock",
+      "descriptionHash": "1611c7dd3f9d96e1b0d9c89fa8a7d48715a48c1ad794c1d731f3f2a94f80b83c",
+      "description": "Stop suggesting a used-up (auto-removed) item for buying again (kitchen by default; module:household for household items). Does not touch inventory or the shopping list."
+    },
+    {
+      "name": "expiring_soon",
+      "descriptionHash": "ca38909d7c363bc9466c66fc42498c495c41fd881bf1fdacb6ab64f010126059",
+      "description": "Items whose best_before is within N days (default 7), including already-expired ones, soonest first. level: expired / red (<3 days) / amber (<7) / ok."
+    },
+    {
+      "name": "below_threshold",
+      "descriptionHash": "74f74a4eeaf1c7c154c8e49e3e70567cdc9a93b8f6aae51e21233d55350fc024",
+      "description": "Items whose numeric qty is below their buy-again amount, PLUS used-up items that were auto-removed at qty 0 and had buy_again_below set: those entries have removed:true, id:null, inventory_id (old id), removed_id, qty:0, previous_qty, restock_suggested:true and on_shopping_list. They disappear once "
+    },
+    {
+      "name": "get_meal_plan",
+      "descriptionHash": "ff57ac3ba4206a0193e770b7472d23e7e6c2407430ed1f6546280b4abe10a716",
+      "description": "Meals between start and end inclusive (default: this Mon–Sun in the household time zone), with recipe names, grouped by date; within a day meals follow the settings.meal_slots order (case-insensitive; unknown slots last, then id). Each meal has is_leftover (true only when cook_meal_id is set). Batch"
+    },
+    {
+      "name": "set_meals",
+      "descriptionHash": "ff75dfdd222b404ae6624bc2ec06e938b419e034bc80451c8d463cbd394ce001",
+      "description": "Bulk upsert meals (e.g. a whole week); also the tool to update a single meal. Each meal is matched by id, else by (date, slot, eaters) — the existing meal in that slot for the same people is updated, otherwise inserted (with eaters omitted: the slot’s meal for everyone, else its only meal). add:true",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "delete_meal",
+      "descriptionHash": "dce9daa20a03bcb9cbe368af27dc856e1779ea6c546e1c5b5ccbbcd0de3182c6",
+      "description": "Delete a meal-plan entry (or several with ids). Requires confirm:true.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "swap_meals",
+      "descriptionHash": "c172116566b582a3f39fed1e82bd8e12a0897fef5e68c968966f5613c2fa27ae",
+      "description": "Swap two meals (a and b, each by id or date+slot): exchanges their date and slot. If b names an empty date+slot, a is simply moved there. Refused when it would put leftovers on an earlier day than the meal they were cooked in (move the leftovers first)."
+    },
+    {
+      "name": "mark_meal_cooked",
+      "descriptionHash": "a895d91576e5d15fbde560760406e11f88daef7c24ccf628c00b8483ee79e357",
+      "description": "Mark a meal cooked (leftover meals: eaten). DEFAULT deduct:false — it only sets cooked/cooked_at and, for non-leftover meals with a recipe, increments the recipe's times_cooked and sets last_cooked; inventory is NOT changed. Pass deduct:true to also subtract the linked recipe's ingredient quantities",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "unmark_meal_cooked",
+      "descriptionHash": "db8a30b99d5fcd1c5ded3fd2ea1143f963d18e5eefd412d27e783d746ac550bf",
+      "description": "Undo the cooked flag on a meal (does NOT restore inventory; adjust with update_inventory_item, and bring back auto-removed rows with restore_inventory_item). Decrements recipe times_cooked."
+    },
+    {
+      "name": "get_shopping_list",
+      "descriptionHash": "05bba21917e8664ff47613b6b8f33862a83bd7ad33ba485969c4f0e9d22a3880",
+      "description": "Shopping list grouped by shop (Shop 1 / Shop 2 / Unassigned) with estimated totals in the household currency (unit/pack est_cost × qty; null qty counts as 1, zero as 0). No payer tracking. Each item has section 'grocery' (food, default) or 'household' (supplies; bought household items go to househol"
+    },
+    {
+      "name": "shopping_for_meals",
+      "descriptionHash": "0200f48711c311ec9a2e1a7eff363cce86082a693ecff3773109200d1751ded1",
+      "description": "What to buy for planned meals: every ingredient of the uncooked meals with a recipe between start and end (default: today to the end of this Mon–Sun week, household time zone; days before today are skipped), scaled by each meal's batch_scale and totalled across meals, less what the pantry holds and "
+    },
+    {
+      "name": "shopping_check",
+      "descriptionHash": "999c30ec8b1cb57dbde6031b0217fb8e82b9f044ce781ea86624337bb1ad9fd6",
+      "description": "What to sort out before a shop (the Shopping screen's \"Before you shop\" card). Looks at uncooked meals with a recipe from today for 7 days, meals marked cooked in the last 14 days without taking ingredients off the pantry, use-by dates and how long fresh food keeps since it was bought. Read-only. it",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "confirm_pantry_items",
+      "descriptionHash": "2b37206f9e0b006bb89c634ede7fa8131c8565e727302ab51e81b79b662098b1",
+      "description": "Say pantry items are still there and still good (\"Still have it\" on the Shopping check): shopping_check stops suggesting them as used up or gone off until they change again or age past how long they keep. Changes nothing else."
+    },
+    {
+      "name": "add_shopping_items",
+      "descriptionHash": "d69e5ca6164aa3745eb4cc392606b13cae639f3fecd748801fb726eef67b82d1",
+      "description": "Add items to the shopping list, each with optional qty, unit, reason, shop (1 or 2), est_cost (unit/pack estimate in the household currency; totals multiply by qty), category, linked meal and section ('grocery' default, or 'household' for household supplies, which mark_bought then adds to household "
+    },
+    {
+      "name": "update_shopping_item",
+      "descriptionHash": "eab57014a20f2369522f560a561a58ffebeb0f11afbb463049141505fc0114cf",
+      "description": "Edit shopping list item(s) by id: item, qty, unit, reason, shop, est_cost (unit/pack estimate in the household currency; totals multiply by qty), category, meal_plan_id, section (grocery/household)."
+    },
+    {
+      "name": "mark_bought",
+      "descriptionHash": "c2d11f19f3f4bdde3dbf2929dcf5b94e4b3fce0dfb675e81839b8d3b0e1d164c",
+      "description": "Mark shopping items bought (ticks them off the list). Each item is atomic: bought flag, optional stock addition, restock clearing and activity log commit together. Earlier successful items remain committed if a later item fails. Retrying a bought id returns already bought and its matching current st"
+    },
+    {
+      "name": "remove_shopping_items",
+      "descriptionHash": "565168c355c1bddb67a0a9eef6d920f2afecaf93bbeaf2514b83905e53e6b199",
+      "description": "Remove items from the shopping list by id (e.g. no longer needed). mark_bought is for purchased items.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "list_recipes",
+      "descriptionHash": "ca42ad812a29659e841e853045c7c221c52dcf49c38f5efa4229b5be2fc32a5f",
+      "description": "Recipe library with description, tags, per-person ratings, times cooked, last cooked, protein and needs_review (legacy recipes the cleanup could not fully generalise). Optional text query, tag filter and meal_type filter (matches the legacy meal_type label or the matching tag)."
+    },
+    {
+      "name": "get_recipe",
+      "descriptionHash": "19f767207bded895ff56ec3f5a1f93efa0fbb0c5d3323e83e7dbe549a01062e5",
+      "description": "Full reusable recipe by id or name: description, tags, serves, ingredients (name, qty, unit, note = preparation, canonical_key), ordered steps (text with {{ing:N}} / {{ing:N:a/b}} quantity tokens, plus rendered plain text), ratings/notes per person, storage, swaps, times cooked, needs_review/review_",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "delete_recipe",
+      "descriptionHash": "4161ef73a1b9b4263f8442693c7f75eea1b366d5a0c4dcc5504738ee68009100",
+      "description": "Delete one recipe, saving its fields, ingredients, steps and ratings in Recently Deleted for restore_deleted_item. Requires confirm:true. Planned meals keep their dish names while the recipe link is cleared. Returns {deleted:{id,name}|null, already_deleted, restorable:true}.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "create_recipe",
+      "descriptionHash": "8a5943d10064535c48c0d6bb0439ab2e541e539466e903f51aba3baa6fb4a0c5",
+      "description": "Create a standalone, reusable recipe with ingredients and steps in one call. Fails if the name exists (use update_recipe, or upsert:true). Recipe rules (enforced server-side; violations return 400 {error, code:\"recipe_validation\", errors:[{path, code, message, suggestion?}], warnings}). Recipes are ",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "update_recipe",
+      "descriptionHash": "78c4ce1140ce80c90382cefbd993775e4a9781db07516fe45de0e5bc8d6bdc13",
+      "description": "Update recipe fields by id (or by name when no id). If ingredients or steps arrays are given they replace the existing lists, and the final lists are checked against each other (send both when positions change). Recipe rules (enforced server-side; violations return 400 {error, code:\"recipe_validatio",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "rate_recipe",
+      "descriptionHash": "b57c071734b787600fcbb47c8d56b8da3e17ed1224feabc11ebd939ed318bf12",
+      "description": "Set one person's rating (1-5), would-make-again and notes for a recipe (by id or name). person defaults to the logged-in user (signed-in member); agents must pass person."
+    },
+    {
+      "name": "get_activity_log",
+      "descriptionHash": "9ccee40d57aa1c8992a56f0058cd929282e9a38c474004085c3387614121b2c1",
+      "description": "Recent write operations across the whole home (who did what), newest first. Filters: action, since, module (kitchen | tasks | household | bills | settings), person (member user ID | agent name | agent = any AI agent), actor (exact agent name). Each agent has its own bearer token and is logged under ",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_settings",
+      "descriptionHash": "b657819a83976a57585b192560c3df84ab54b963adfb48d44fb096e1a25e153e",
+      "description": "Household settings: meal slot labels, locations, people, household rules, shopping estimate note."
+    },
+    {
+      "name": "set_setting",
+      "descriptionHash": "45b08d3611b7e378ac1fde30012d7375a13e200c039d73930bf05b33bff478b5",
+      "description": "Set a household setting (e.g. household_rules array, meal_slots array, household_people array of names of people who eat here without an account (kids, a flatmate), timezone as an IANA name like \"Europe/London\"; dates and \"today\" follow it; currency as an ISO code like \"GBP\" for bills and shopping e"
+    },
+    {
+      "name": "get_memories",
+      "descriptionHash": "82e4c1c7b5261eb7371fbb2d8776dbf12fc56ce36063ec77549d1ae3202254e4",
+      "description": "Things this household has asked Jicki to remember: shared household memories plus your own. plan_kinds is the default meals to plan when a request does not name any. kind \"schedule\" entries are who is where when; starts/ends (yyyy-mm-dd, inclusive) date one-offs and stretches, and entries that have "
+    },
+    {
+      "name": "update_memories",
+      "descriptionHash": "10d0b59cd6c466d8f0e9ad8df3c43ed52e80c6ade74711f7639176d3a2f310e4",
+      "description": "Remember or forget standing preferences and schedules. add: [{text, scope: household|me, plan_kinds?, kind?, starts?, ends?}], remove: memory ids. A schedule with an end date is forgotten once it ends.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "set_meal",
+      "descriptionHash": "081f0dfbb7b826b85823420d783ed2ea746d96cac8ceb2f4079a5790e96c09de",
+      "description": "Save one meal ({date, slot, dish, recipe_name, ...} at the top level) or several (meals: [...], same as set_meals). Matched by id, else by date+slot."
+    },
+    {
+      "name": "list_deleted_items",
+      "descriptionHash": "b1d19791ccaa8a0d9a34fd84830fd917fbf002d31f044457b5e99f0d1ac048c0",
+      "description": "Recently Deleted: pantry items and complete recipes saved by explicit deletes since v2.5.0. Kept until restored; used-up pantry items remain in list_removed_inventory. Returns items {id,kind,original_id,name,deleted_at,deleted_by}, count, total, offset, has_more."
+    },
+    {
+      "name": "restore_deleted_item",
+      "descriptionHash": "4a6241a0a71332f4856264f70244982d64cb3e2c8a0c23ecd6189ba0c96ff0fa",
+      "description": "Restore a pantry item or complete recipe from Recently Deleted by deleted_items id. Restores original fields and timestamps, recipe ingredients, steps, ratings and unchanged meal links. Safe to retry. Returns {restored,already_restored,kind,item_id,name}. Conflicts return 409 without overwriting cur"
+    },
+    {
+      "name": "week_review",
+      "descriptionHash": "1ab381edc059ab17a362c962daa3cba2f657e724eeaf78929d1dfa85acbc176f",
+      "description": "Look back on one Monday-to-Sunday week (the week holding start, default this week, in the household time zone): dinners = Dinner meals marked cooked, without leftovers or takeaway {count, dishes [{dish, date}]}; favourite = the best rated of those dinners {dish, recipe_id, rating, raters} or null; j",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "year_review",
+      "descriptionHash": "f94ff6cd029afcb6d2299c32ef805fcec73f041eae20f4d710dfc0dbaff4467d",
+      "description": "Look back on one calendar year in the household time zone (default the current year; in January, the year just ended): dinners = Dinner meals marked cooked, without leftovers or takeaway {count, different, busiest {month, count} or null, dishes [names, most cooked first]}; most = the three most cook",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "get_dinner_requests",
+      "descriptionHash": "a3f416e1aa405b7c7f26b41de0704297746e9d2d9f0a7ae6ed39e8a1a850fd27",
+      "description": "What people in the household have said they feel like for dinner and nobody has planned yet: requests [{id, person (member user ID), dish, created_at}], oldest first, from the last 30 days. Planning a dish whose name has the words asked for answers the request, and a vague one (\"something spicy\") is"
+    },
+    {
+      "name": "add_dinner_request",
+      "descriptionHash": "7c2dc028ff441ce7f948eec7042f3ec836b13208d4ae63da3ce4e87ccee64bc7",
+      "description": "Someone feels like a dish (\"I feel like tacos\"): keeps it as a dinner request until it is planned. Plans nothing. set_meals plans a dish for a named day. person defaults to the signed-in member; agents must pass person. Asking twice changes nothing. planned {meal_id, date, dish} comes back when a co"
+    },
+    {
+      "name": "remove_dinner_request",
+      "descriptionHash": "49e6cee037cd25aab02bab4881f50c84e595e10e7dbd5b03848cf48dd9497dac",
+      "description": "Take dinner requests off the list by id (or several with ids) without planning them. Requires confirm:true.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "delete_dinner_photo",
+      "descriptionHash": "ceb8d1bd428ca70ba3c92134312111d4dda9914e5a5f79100381a3a4b44a58b4",
+      "description": "Delete one of the household's own photos of a dinner (get_recipe lists them as photos). It cannot be brought back. Requires confirm:true. Returns {deleted:{id,recipe_id}|null, already_deleted}.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "list_household_items",
+      "descriptionHash": "b8c6f9f3015a8b3519355a8d951463c5a224f0fb95f4994efc53ea0397975355",
+      "description": "Use to browse the household inventory (supplies and assets around the home; NOT the kitchen pantry, which is list_inventory). Filters: query (name/brand/notes/model), location (room), category, status, low_only, include_gone (default false). group_by room|category adds groups[]. Each item: {id,name,"
+    },
+    {
+      "name": "search_household_items",
+      "descriptionHash": "67ac4c302937c67a4706748fa7999cc065bac71286e6e344aed5e02dda12b77f",
+      "description": "Shortcut for list_household_items with a text query (name, brand, notes, model, category). Returns the same shape."
+    },
+    {
+      "name": "add_household_item",
+      "descriptionHash": "2cf6c68d40e04cc9db583ada2da48eaf60446a23bfbd8a48e5e39fb8159c9d92",
+      "description": "Use to add one or many household items (pass fields for one, or items:[...]). Does not merge with existing rows (use update_household_item to change qty). Adding an item clears a \"used up, buy again\" suggestion for the same name+room. Returns {added:[item]}."
+    },
+    {
+      "name": "update_household_item",
+      "descriptionHash": "5fdfc9bdc627628eac40ab463d7233b8426b824bbce8108866d2963cf8bb585a",
+      "description": "Use to change household items by id: any field (qty, unit, status, location, category, min_qty, consumable, dates, notes...) and/or adjust_qty (+1 / -1). One (id + fields) or many (updates:[{id,...}]). AUTO-REMOVE: for consumable items a numeric qty set or reduced to <= 0 removes the row (snapshot k",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "delete_household_item",
+      "descriptionHash": "ca7d91ceca9981985c616c3dd2777617691fa35ba5303a27c93b19bba449bff5",
+      "description": "Permanently delete household item(s) (no snapshot). Requires confirm:true. Setting qty to 0 with update_household_item records used-up supplies and can be undone. Returns {deleted:[item]}.",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "household_low_stock",
+      "descriptionHash": "5a70762f2bb955c7eb5591da5c28aa71352a553843d32889f9f721e53e12db6d",
+      "description": "Use to see what household supplies need buying: items with status 'low' or qty <= min_qty, plus used-up consumables that were auto-removed and had min_qty (entries with removed:true, id:null, item_id, removed_id, qty:0, on_shopping_list). Nothing is added to the shopping list automatically; add_shop"
+    },
+    {
+      "name": "household_expiring_and_warranty",
+      "descriptionHash": "67712eb5c4b5e0c45da455a9a2a4d817ae5fa0a7847c698584681cd084e8e432",
+      "description": "Use for upcoming household deadlines: items whose expiry_date is within `days` (default 30; includes already expired) and warranties ending within `days` (includes those ended in the last 30 days). Each has expiry/warranty {date, days_left, level: expired|red|amber|ok}. Returns {days, expiring:[item"
+    },
+    {
+      "name": "list_removed_household",
+      "descriptionHash": "314010b14c5f231a59d0fa4bdba610e85b449886ab1751120bda8ba1fa5b54b4",
+      "description": "Used-up household consumables that were auto-removed at qty 0 (newest first, default last 30 days). Each: removed_id, id (= item_id), name, previous_qty, unit, location, category, min_qty, restock_suggested, removed_by, removed_at, restored_at. include_restored:true to include restored ones."
+    },
+    {
+      "name": "restore_household_item",
+      "descriptionHash": "b2dba7132a01c493165d99a00f31240439e2bd0e31cfe47ea0eccd42f7d2221c",
+      "description": "Undo an auto-removal: puts the exact household item back (same id and fields, qty = previous_qty unless qty is given). Pass removed_id, removed_ids[] or item_id (its latest removal). Returns {restored:[{removed_id,status,item}], message}."
+    },
+    {
+      "name": "list_tasks",
+      "descriptionHash": "afb82191bb3b5dabf8528dd4af37f96bdc5b0cae1e608e62b4543b0d3628dda2",
+      "description": "Use to see household tasks/chores/projects. Smart views: today (overdue + due today), upcoming (due after today), overdue, someday (no due date), done (completed/skipped in the last done_days), open (all not done, default) or all (open + recently done). Filters: assignee (member user ID, both, me = "
+    },
+    {
+      "name": "get_task",
+      "descriptionHash": "c0da33e0b2fad4d75e1328f797f1696a006a9d8993dc29e7ae41cc167ede9a59",
+      "description": "Use to read one task in full: all fields plus subtasks[] (checklist / project children with status), parent {id,title}, history[] (last 20 completions/skips with date and who), last_done, progress, recurrence_label and the linked related item if any."
+    },
+    {
+      "name": "create_task",
+      "descriptionHash": "f964f068f44c74404765094959a582d4e92bf44c4d4da126b1d0ccf750007d91",
+      "description": "Use to add a task, chore or project. Either pass fields, or quick: a short natural phrase that is parsed for you: \"Vacuum lounge every Sat @member #living-room !high\" (@name/@both = assignee, #area, ! = high priority, today/tomorrow/fri/next week/15/11/2026-11-20 = due date, \"at 7pm\" = time, \"every "
+    },
+    {
+      "name": "update_task",
+      "descriptionHash": "ac62944c20987a29e3ced65ab681a5f4ada88fbc5f6991e86f7d2bd627b0354c",
+      "description": "Use to edit tasks by id: any field (title, notes, type, area, assignee, due_date, due_time, priority, status, recurrence, parent_id, sort_order, related_type/related_id). One task (id + fields) or many (updates:[{id,...}]). Setting status \"done\" behaves exactly like complete_task and \"skipped\" like "
+    },
+    {
+      "name": "complete_task",
+      "descriptionHash": "5e152ab9e0ab4d35fd1eaed57b3624c2895d08805eb80cffd764c9b96d2b441f",
+      "description": "Use when a task/chore is done. Send due_date to identify the occurrence: retries return already_completed:true without advancing again. Without it, the current due date is used and retries after advancement are not safe. Logs a completion (task_completions: who, when, note). One-off tasks become sta",
+      "labels": [
+        "untrusted-content",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "skip_task",
+      "descriptionHash": "c2234d2fd9fd6b39ee6052496f14071518778423a6e765c363ae223394350d7c",
+      "description": "Use to skip this occurrence without doing it. Recurring: logs a 'skipped' history entry and advances to the next occurrence (no credit, streak info unchanged). One-off: status skipped. Returns {task, skipped:true, next_due}."
+    },
+    {
+      "name": "delete_task",
+      "descriptionHash": "3dd8272495530cc03abf4bf9bddf9bb240d6861e8c1c635ff2c11918ebb1aa3d",
+      "description": "Permanently delete a task with its subtasks and history. Requires confirm:true. complete_task and skip_task keep the task and its history. Returns {deleted:[{id,title}]}.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "add_subtask",
+      "descriptionHash": "3936dfed1f2dfca7aa837325786ecca088b90596d1b3cd8749acee6b9d5167cb",
+      "description": "Use to add checklist items / child tasks under a task or project (inherit its area and assignee unless given). Pass title or titles[]. Returns {parent_id, added:[task]}."
+    },
+    {
+      "name": "reorder_tasks",
+      "descriptionHash": "f4a6155fe9935e33ba42bd5eb1ddb7366c258f4d72b461f28c3694ea060eaf11",
+      "description": "Optional: set manual order. ids in the wanted order (siblings). Returns {ok, order}."
+    },
+    {
+      "name": "create_project",
+      "descriptionHash": "29bd3a76d74db4f1d1084af45b3d85f492c44e108a9f7d4edd3b3a3d789fcc86",
+      "description": "Use for a bigger job made of steps, e.g. \"Move bedroom around\": creates a type=project task plus child tasks (strings or {title, assignee, due_date}). The project shows progress (children done / total). Returns {task (with subtasks)}."
+    },
+    {
+      "name": "list_task_history",
+      "descriptionHash": "fb4a7c10f80bd792aa1335b046998db410dc463edf6ea3811d2f817252283b38",
+      "description": "Use for 'who did what' and chore streaks: completions and skips, newest first (task_id to filter one task, person member user ID, days look-back default 30). Also returns light-hearted stats: done_this_month per person (household calendar month) and done_in_window per person. Returns {entries:[{task"
+    },
+    {
+      "name": "send_high_five",
+      "descriptionHash": "033b410c66659d892128519a2ecb17fc72dc1355793351eeec1e2f60539ae30d",
+      "description": "Send a high five from the signed-in member to the household member who finished a job, thanking them; they get a notification unless they switched it off. completion_id is the finished job in get_dashboard tasks.high_fives.jobs[].id or get_task history[].id. One per person per finished job: a repeat",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_bills",
+      "descriptionHash": "58d5447292e9a1a77b851cfe801090acbbfe9460bc09d32254cc9112d5a62dc0",
+      "description": "List bills (amounts in integer cents of the household currency, given as currency), with due/overdue buckets and a whole-household summary of recorded unpaid bills over the next 30 days. view: open (default), overdue, upcoming (today through days), paid, archived or all. Results {bills, summary, tot"
+    },
+    {
+      "name": "get_bill",
+      "descriptionHash": "21934abae415971a1978b6662d6091039b7f36b63527ab26fbbb69fb4e5a3ffa",
+      "description": "Read one bill with its current version, previous occurrence id and next occurrence, if generated. Its version is the expected_version that changes need."
+    },
+    {
+      "name": "create_bill",
+      "descriptionHash": "ce2f03b4d069e9cc9d2227cbd8cf8854fc2f7f49c206512163faf665f443b72a",
+      "description": "Create an unpaid bill. Requires a stable source_key (e.g. provider:invoice-id, or a UUID retained for retries). Reusing it returns the existing bill without overwriting it; check deduplicated and use update_bill for corrections. Amounts are integer cents in the household currency, or null. No money "
+    },
+    {
+      "name": "update_bill",
+      "descriptionHash": "03b70d6b25a00141d4f1753fced74050a2eae10d1a9f7658d0e94c1aa4818434",
+      "description": "Edit an unpaid or archived bill with expected_version. Paid records are preserved: reopen_bill first to correct them. Only this occurrence changes. Changing due_date resets the recurrence day; generated next occurrences are independent.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "mark_bill_paid",
+      "descriptionHash": "dc0d5ec13e1d69ae7922b58b9de2bc8d8ff7c8a6acfaa5e4ef9be3c68f6885b8",
+      "description": "Record a confirmed payment, never initiate a payment. Requires expected_version. Defaults paid_on to today in the household time zone and paid_amount_cents to the recorded amount; an unknown amount requires an explicit payment amount. Atomically records payment and creates exactly one next recurring",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "reopen_bill",
+      "descriptionHash": "5b80ddf8634efbaf5117cf0a18edc587afe424997bcb3a8dac628cbd3e259ef3",
+      "description": "Correct an accidental payment or restore an archived bill to unpaid. Requires expected_version. Clears payment fields; previous payment details remain in Activity. Undoing payment atomically archives an unpaid next occurrence, preserving its edits. Recording payment again restores that same occurren"
+    },
+    {
+      "name": "archive_bill",
+      "descriptionHash": "6d2dac9e7082bc281587f6734fe8c446f01a5efb3b9383631d14ed60fa6503b8",
+      "description": "Archive an unpaid bill that is cancelled or no longer needed. Reversible with reopen_bill; no deletion. Stops that occurrence generating a future bill. Paid records remain in history. Requires expected_version.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "delete_bill",
+      "descriptionHash": "ec067e7da1b7baf7c1bc922855bb2c918c598d8d4121ebe77116c1f7f9a2d04e",
+      "description": "Permanently delete an archived bill (archive it first). Paid bills stay in payment history and cannot be deleted. Requires confirm:true and expected_version.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_home_overview",
+      "descriptionHash": "793e3566fcb4994b8205c0bfe3f0d41a7c997626ee6b1b41a62d7c7fab0bc22e",
+      "description": "What's on today across the whole home (in the household's time zone, settings.timezone). Returns {date, household_name, greeting_hint, meals:[today's meals], tasks:{overdue, today, upcoming (next 7 days), counts}, kitchen:{expiring, below_threshold, restock_suggestions}, household:{low, expiring, wa"
+    },
+    {
+      "name": "global_search",
+      "descriptionHash": "07e55f294e47b4f5b993e39b7fab3deb0b9fc23aea483a7fcb881d777b8dfa7d",
+      "description": "Use to find anything by text across the home: kitchen pantry (inventory), household items, recipes, tasks, bills and shopping list. Returns {query, total, results:[{type: inventory|household|recipe|task|shopping|bill, id, title, subtitle, route (website path)}], by_type:{...counts}}. Max `limit` per"
+    },
+    {
+      "name": "export_all",
+      "descriptionHash": "729870e57326afe90c13049cfce0591b469129d8902b6f9f9fcff9b0385f889a",
+      "description": "Use for a backup: returns every table as JSON rows ({app, exported_at, tables:{name:[rows]}, counts}). modules filter: kitchen, household, tasks, bills, platform. Read-only. (The website/REST also offers a CSV zip at /api/export?format=zip.)",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_user_prefs",
+      "descriptionHash": "247ea56c40718145fbd0420be1d5f3061fd376bc31146d9637b560229e72132c",
+      "description": "Read display preferences and the Light/Dark mode catalogue. People get their own; agents may pass a member user ID or omit person for all members. Retired or unknown themes are returned as Jicki in Auto mode; personal accents resolve into accessible light and dark scales. Each person's prefs include"
+    },
+    {
+      "name": "set_user_prefs",
+      "descriptionHash": "a9bf858bc8804e8292ab295300090097ff6d38a025238f427526f43c2d76dc50",
+      "description": "Change show_ask (whether Ask appears in this member's menu), display mode (auto follows the device, light, dark) and the units preference unit_system (metric or imperial; display only, stored recipes keep their own units; cups, tsp and tbsp never convert). Saves explicitly requested changes. Agents ",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_dietary_prefs",
+      "descriptionHash": "5c2d02d6b3fbc9275527107a5169e86d1371a30e91f3a97a6d81f0925492f7d0",
+      "description": "Read your dietary preferences, or the combined restrictions for shared household meals. Shared results are aggregated without member names. With people (member user IDs, as in a meal's eaters) the combined restrictions cover only those members; names of people without an account add nothing."
+    },
+    {
+      "name": "set_dietary_prefs",
+      "descriptionHash": "0ba817b613378b571e631481c72723250ab9375b30292f58944b253f6b7a6bdf",
+      "description": "Save explicitly requested dietary preferences. Omitted fields stay unchanged. Avoid lists replace the current list. For shared meals all members’ restrictions are combined."
+    },
+    {
+      "name": "set_birthday",
+      "descriptionHash": "6d69f82df40b73419eecaf34b31c75ffc29124f23b4d63f0f427de58349c99b9",
+      "description": "Save or remove the birthday of someone in the household: a member, or a name from the household_people setting (add the name there first). Day and month only, never a year. On the day, Today shows it and the birthday person chooses dinner. Read them with get_settings (birthdays: person to MM-DD).",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_whoopsie_tally",
+      "descriptionHash": "8e0a598ec096dcd4a33516b7509583e3b1372d928d44b2a0c444f7be563ccb31",
+      "description": "Read the household member scores. Returns {scores:[{person,count,updated_at,updated_by}], last_change:{person,delta,actor,created_at,...}|null, version, timeline:[{id,person,at,actor}], applied_client_ids}. Timeline contains surviving +1 events (each applied -1 cancels that person's most recent +1),"
+    },
+    {
+      "name": "get_whoopsie_timeline",
+      "descriptionHash": "66fc786715ff4e46a2ee2399115a6f760e821104b28da78bfec46b6d79659fef",
+      "description": "Read surviving points as {entries:[{id,person,at,actor}],version}, newest first. Each applied undo cancels that person's most recent +1 in event order; floor-at-zero no-ops are ignored. at prefers occurred_at over created_at."
+    },
+    {
+      "name": "adjust_whoopsie_tally",
+      "descriptionHash": "2c5f207f30f82455b490edecc68819f880f3b0c954a734757c9552e33ea1cdce",
+      "description": "Add or remove one point for any household member, regardless of caller. Requires a stable client_id for retries. Count floors at zero; a zero-floor attempt consumes its key without changing the score or last_change. Reusing a key with different person/delta returns 409. Returns the shared tally snap",
+      "labels": [
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "set_tally_time",
+      "descriptionHash": "a7cb713ac629473d35024f0efda209b71f31ad04172b4ac9fb72fcab930a97e2",
+      "description": "Change when one surviving point happened. id is an entry id from the timeline; at is an ISO 8601 instant, not in the future. The score and the order of undo do not change. Safe to repeat. Any household member may correct any point. Returns the shared tally snapshot. POST only.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_profile",
+      "descriptionHash": "2cedb36beec95781e0f4a8f66a53d1a79d858549b51319a0068b9677f92e18b3",
+      "description": "Return the signed-in member profile for these credentials. The stable user id is unchanged across refresh and reconnect.",
+      "labels": [
+        "private-data"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"set_meals\" is 1612 chars, far longer than this server's median (310). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:set_meals",
+        "snippet": "Bulk upsert meals (e.g. a whole week); also the tool to update a single meal. Each meal is matched by id, else by (date, slot, eaters) — the existing meal in th…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"mark_meal_cooked\" is 1645 chars, far longer than this server's median (310). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:mark_meal_cooked",
+        "snippet": "Mark a meal cooked (leftover meals: eaten). DEFAULT deduct:false — it only sets cooked/cooked_at and, for non-leftover meals with a recipe, increments the recip…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"get_recipe\" is 1785 chars, far longer than this server's median (310). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:get_recipe",
+        "snippet": "Full reusable recipe by id or name: description, tags, serves, ingredients (name, qty, unit, note = preparation, canonical_key), ordered steps (text with {{ing:…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"create_recipe\" is 2458 chars, far longer than this server's median (310). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:create_recipe",
+        "snippet": "Create a standalone, reusable recipe with ingredients and steps in one call. Fails if the name exists (use update_recipe, or upsert:true). Recipe rules (enforce…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"update_recipe\" is 2531 chars, far longer than this server's median (310). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:update_recipe",
+        "snippet": "Update recipe fields by id (or by name when no id). If ingredients or steps arrays are given they replace the existing lists, and the final lists are checked ag…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_activity_log\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_activity_log",
+        "snippet": "Recent write operations across the whole home (who did what), newest first. Filters: action, since, module (kitchen | tasks | household | bills | settings), per…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_profile\" references sensitive artifacts (credentials). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_profile",
+        "snippet": "Return the signed-in member profile for these credentials. The stable user id is unchanged across refresh and reconnect."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: create_recipe, update_recipe, week_review, year_review, complete_task, send_high_five · Private data: delete_inventory_item, set_meals, shopping_check, get_recipe, create_recipe, update_recipe, get_activity_log, delete_household_item, update_bill, mark_bill_paid, archive_bill, get_profile · Public sink: set_meals, create_recipe, update_recipe, complete_task, send_high_five, adjust_whoopsie_tally, set_tally_time · Destructive: update_inventory_item, delete_inventory_item, delete_meal, mark_meal_cooked, remove_shopping_items, delete_recipe, update_memories, remove_dinner_request, delete_dinner_photo, update_household_item, delete_household_item, complete_task, delete_task, delete_bill, export_all, set_user_prefs, set_birthday, adjust_whoopsie_tally.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: create_recipe, update_recipe, week_review, year_review, complete_task, send_high_five · Private data: delete_inventory_item, set_meals, shopping_check, get_recipe, create_recipe, update_recipe, get_activity_log, delete_household_item, update_bill, mark_bill_paid, archive_bill, get_profile · Public sink: set_meals, create_recipe, update_recipe, complete_task, send_high_five, adjust_whoopsie_tally, set_tally_time · Destructive: update_inventory_item, delete_inventory_item, delete_meal, mark_meal_cooked, remove_shopping_items, delete_recipe, update_memories, remove_dinner_request, delete_dinner_photo, update_household_item, delete_household_item, complete_task, delete_task, delete_bill, export_all, set_user_prefs, set_birthday, adjust_whoopsie_tally"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 48,
+  "scoreBreakdown": {
+    "tool-poisoning": 32,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

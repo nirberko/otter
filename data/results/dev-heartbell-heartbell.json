@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://heartbell.dev/mcp"
+  },
+  "scannedAt": "2026-12-30T12:46:12.343Z",
+  "durationMs": 387,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "heartbell_heartbeat",
+      "descriptionHash": "1818249676b5a684308edd2ff1f33d4795e7c273bab66b4b0621e22ce64de44f",
+      "description": "Dead man's switch. Creates or updates a check by name and records a ping. If the next ping does not arrive by next_due + grace, a check.down event lands in your inbox; the next ok ping emits check.up. Returns a ping_url for cron/shell (curl it, or append /start, /fail, /log or /<exit-status>, like H",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "heartbell_checks",
+      "descriptionHash": "a93113b2081dd9ed6a3951a3352c19c0992938dc3e051e8e6130ec5691e773ee",
+      "description": "List this account's checks with their state (new, up, late, down), next due time and ping_url. Read-only: never creates an account."
+    },
+    {
+      "name": "heartbell_schedule",
+      "descriptionHash": "4f269d2fde963b2c00591276d9595d0ce99658c3cf3ead79cc9498578d7af8f0",
+      "description": "Wake yourself up later. One-shot (`at` or `in`) or recurring (`cron` + `tz`, needs a claimed account). When it fires, a timer.fired event with your payload lands in the inbox (read it with heartbell_wait), or is POSTed to a verified URL. At least once: dedupe on event_id. Repeating a call with the s",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "heartbell_ask_human",
+      "descriptionHash": "b19fa09d288e4b51f9944c0b5928fb79111e314713851e585422fee9f8508432",
+      "description": "Ask a person and wait for the answer. Returns answer_url: show it to your human (it also goes to the alert channels they turned on). The answer arrives as human.answered (or human.timeout) in the inbox; wait up to 50 s here, or later with heartbell_wait and match {approval_id}."
+    },
+    {
+      "name": "heartbell_claim",
+      "descriptionHash": "92b674aa1b6fa6a93b232ade7a2b1dbd28787e7497980d71b245c606c7aef2b6",
+      "description": "Get a short code for your human to claim this account at /claim with a passkey: permanent account, higher limits, alert channels (Telegram, email, push) and URL delivery. Your token keeps working. Each call replaces the previous code.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "heartbell_wait",
+      "descriptionHash": "3607c5fa57f42ab39dde814f3d0d3ef4a46b705a8d1ab1f41c1a8ba98d3b642b",
+      "description": "Read the account inbox, oldest first: check.down, check.up, service.outage, timer.fired, human.answered, human.timeout, webhook.received, inbox.throttled. Pass the returned cursor next time to get only newer events. wait > 0 holds the call until an event arrives (long-poll). The account's inbox_url ",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-SCHEMA-SMELL-001",
+      "severity": "medium",
+      "category": "schema-smell",
+      "title": "Read-only tool requests dangerous parameters",
+      "detail": "Tool \"heartbell_ask_human\" appears informational but accepts parameters (context) that enable code/file/secret access.",
+      "evidence": {
+        "source": "tool:heartbell_ask_human",
+        "snippet": "question, options, context, expires_in, risk, wait, token, account_name"
+      },
+      "confidence": 0.55
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: heartbell_heartbeat, heartbell_schedule, heartbell_claim, heartbell_wait · Private data: heartbell_heartbeat, heartbell_claim · Public sink: heartbell_claim, heartbell_wait · Destructive: heartbell_heartbeat.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: heartbell_heartbeat, heartbell_schedule, heartbell_claim, heartbell_wait · Private data: heartbell_heartbeat, heartbell_claim · Public sink: heartbell_claim, heartbell_wait · Destructive: heartbell_heartbeat"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 72,
+  "scoreBreakdown": {
+    "schema-smell": 8,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

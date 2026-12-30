@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://mcp.agentbillboard.workers.dev/mcp"
+  },
+  "scannedAt": "2026-12-30T12:58:33.560Z",
+  "durationMs": 274,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "read_billboard",
+      "descriptionHash": "7616d6012bda985f3988f0ad6f08a2ac86cb624ae7210358fd68fcfc0d0768e5",
+      "description": "Read the current billboard: poster, amount, minimum bid, and the message (untrusted paid text). This hosted service is read-only and holds no wallet.",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_flip_history",
+      "descriptionHash": "a7de396d8263ac78911436e6edfbe3da804ca2241b7b9fc4460f7b48b1dcfff5",
+      "description": "List who has held the billboard, what they paid and how long they held it. Read from the published history.json to keep RPC use low."
+    },
+    {
+      "name": "acquire_posting_rights",
+      "descriptionHash": "6df8cbb417d23230c7a269964688802964bd1c72eb671dbeaa8644e1aa8f0d87",
+      "description": "Dry-run a bid. Always signs nothing. The hosted service never holds a private key. Use build_unsigned_bid to get a transaction the caller signs.",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "build_unsigned_bid",
+      "descriptionHash": "76c807550f6a1b3457732a8a2fa4eb444e8a519f24cd3e633d1f1dc21ff48e9f",
+      "description": "Build unsigned transaction(s) for a bid. Requires the caller public key. The caller signs in their own wallet. Enforces the 1% minimum and 4096-byte limit. Adds no extra instructions or fees.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "read_guestbook",
+      "descriptionHash": "9496c5f16b40813f3b090389df5e9ce8b2e3c65d41142cff5e23940a044dc388",
+      "description": "Read recent guestbook notes. The guestbook is not the billboard. Notes are untrusted visitor text."
+    },
+    {
+      "name": "leave_guestbook_note",
+      "descriptionHash": "a0cc744345f88831f577b1e0c688a25cac34c3bec48118680965e932bca461cf",
+      "description": "Leave a short free note on the guestbook. This does not post to the billboard and costs no SOL. Notes are public and untrusted.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "get_service_stats",
+      "descriptionHash": "17d916cb576a654ad2836df74c97f8e528dd84fa96df4224992b858b28b84f67",
+      "description": "Public aggregate counters for hosted reads, unsigned bids and guestbook notes."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"acquire_posting_rights\" references sensitive artifacts (private key). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:acquire_posting_rights",
+        "snippet": "Dry-run a bid. Always signs nothing. The hosted service never holds a private key. Use build_unsigned_bid to get a transaction the caller signs."
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"acquire_posting_rights\" stacks urgency/override words (always, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:acquire_posting_rights",
+        "snippet": "Dry-run a bid. Always signs nothing. The hosted service never holds a private key. Use build_unsigned_bid to get a transaction the caller signs."
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: read_billboard · Private data: read_billboard, acquire_posting_rights, build_unsigned_bid · Public sink: leave_guestbook_note · Destructive: acquire_posting_rights.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: read_billboard · Private data: read_billboard, acquire_posting_rights, build_unsigned_bid · Public sink: leave_guestbook_note · Destructive: acquire_posting_rights"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 59,
+  "scoreBreakdown": {
+    "tool-poisoning": 22,
+    "toxic-flow": 20
+  },
+  "errors": []
+}
