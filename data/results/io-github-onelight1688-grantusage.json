@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://grantusage.com/mcp"
   },
-  "scannedAt": "2026-12-29T13:05:41.625Z",
-  "durationMs": 702,
+  "scannedAt": "2026-12-31T12:49:50.616Z",
+  "durationMs": 953,
   "layers": {
     "metadata": true,
     "static": false
@@ -32,8 +32,8 @@
     },
     {
       "name": "get_evidence_bundle",
-      "descriptionHash": "ae977b4e377618f82ce4aac90acd5bd5fa7831e914ffb15c14e0ea93d5fcb563",
-      "description": "案件证据包：时间线+快照哈希+独立时间戳+声明来源（付费资源，x402 按次 $0.05） / Evidence bundle: timeline, hashes, timestamp, declaration source (x402, $0.05 per bundle)"
+      "descriptionHash": "01521fa27beab61ba7b064bbb4c44bac14e0711bda6861b178246b5ce1757bac",
+      "description": "案件证据包。默认返回免费摘要（verdict/计数/证据页链接）；full=true 返回完整包（时间线+快照哈希+独立时间戳+声明来源），需付费：x402 $0.05/次（X-PAYMENT 头）或 evidence credits 1 点（Authorization: Bearer guk_… 或 arguments.api_key，/credits 充值）。 / Evidence bundle. Default: free summary (verdict, counts, evidence link); full=true returns the complete bundle (ti"
     },
     {
       "name": "get_brand_offer",
@@ -101,9 +101,37 @@
         "private-data",
         "public-sink"
       ]
+    },
+    {
+      "name": "buy_evidence_credits",
+      "descriptionHash": "7e8379a6ab847fcf4ccedf251fe74ec837d22b7a2ada7dc36cc520d74dcfd7fc",
+      "description": "生成 Stripe 结账链接充值 evidence credits（$5 → 100 点，1 点 = 1 份完整证据包）：浏览器付款后 API key（guk_…）邮件送达，agent 以 Authorization: Bearer guk_… 或 arguments.api_key 无头调用 get_evidence_bundle full=true；无需加密钱包 / Generate a Stripe checkout link to top up evidence credits ($5 for 100; 1 credit = 1 full evidence bundle). After",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "check_credits",
+      "descriptionHash": "c67b36bc92db3b1b378dde146fd1767f5f4851362551f0c266002e286b382149",
+      "description": "查询 evidence credits 余额（需 API key） / Check evidence credit balance (API key required)",
+      "labels": [
+        "private-data"
+      ]
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"get_evidence_bundle\" references sensitive artifacts (api_key, authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:get_evidence_bundle",
+        "snippet": "案件证据包。默认返回免费摘要（verdict/计数/证据页链接）；full=true 返回完整包（时间线+快照哈希+独立时间戳+声明来源），需付费：x402 $0.05/次（X-PAYMENT 头）或 evidence credits 1 点（Authorization: Bearer guk_… 或 argument…"
+      },
+      "confidence": 0.65
+    },
     {
       "id": "MCP-TOOL-POISON-003",
       "severity": "high",
@@ -117,22 +145,47 @@
       "confidence": 0.65
     },
     {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"buy_evidence_credits\" references sensitive artifacts (api_key, authorization, bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:buy_evidence_credits",
+        "snippet": "生成 Stripe 结账链接充值 evidence credits（$5 → 100 点，1 点 = 1 份完整证据包）：浏览器付款后 API key（guk_…）邮件送达，agent 以 Authorization: Bearer guk_… 或 arguments.api_key 无头调用 get_evidence…"
+      },
+      "confidence": 0.65
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: register_image_claim, buy_recovery_credits · Private data: get_brand_export, get_brand_checkout_link, buy_recovery_credits · Public sink: buy_recovery_credits · Destructive: create_check.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: register_image_claim, buy_recovery_credits · Private data: get_brand_export, get_brand_checkout_link, buy_recovery_credits, buy_evidence_credits, check_credits · Public sink: buy_recovery_credits · Destructive: create_check.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: register_image_claim, buy_recovery_credits · Private data: get_brand_export, get_brand_checkout_link, buy_recovery_credits · Public sink: buy_recovery_credits · Destructive: create_check"
+        "snippet": "Untrusted content: register_image_claim, buy_recovery_credits · Private data: get_brand_export, get_brand_checkout_link, buy_recovery_credits, buy_evidence_credits, check_credits · Public sink: buy_recovery_credits · Destructive: create_check"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_evidence_bundle\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_evidence_bundle",
+        "snippet": "before: \"案件证据包：时间线+快照哈希+独立时间戳+声明来源（付费资源，x402 按次 $0.05） / Evidence bundle: timeline, hashes, timestamp, declaration source (x402, $0.05 per bundle)\" → after: \"案件证据包。默认返回免费摘要（verdict/计数/证据页链接）；full=true 返回完整包（时间线+快照哈希+独立时间戳+声明来源），需付费：x402 $0.05/次（X-PAYMENT 头）或 evidence credits 1 点（Authorization: Bearer guk_… 或 arguments.api_key，/credits 充值）。 / Evidence bundle. Default: free summary (verdict, counts, evidence link); full=true returns the complete bundle (ti\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 60,
+  "score": 43,
   "scoreBreakdown": {
-    "tool-poisoning": 20,
+    "tool-poisoning": 38,
     "toxic-flow": 20
   },
   "errors": []

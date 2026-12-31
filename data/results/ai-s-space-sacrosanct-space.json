@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://s-space.ai/mcp"
   },
-  "scannedAt": "2026-12-16T15:30:28.886Z",
-  "durationMs": 857,
+  "scannedAt": "2026-12-31T12:28:35.338Z",
+  "durationMs": 1238,
   "layers": {
     "metadata": true,
     "static": false
@@ -27,28 +27,94 @@
     },
     {
       "name": "prepare_purchase",
-      "descriptionHash": "02d61055c80d9c942da584950eb9c87df50f60ebe1e9eef42b1931f936ca5314",
-      "description": "Prepare a guest per-call purchase: returns the authoritative price split, payment_id, purchase_ticket, reissued commerce_scope, and payment_plan. Pay by sending payment_plan.calls (to/value/data verbatim) from the buyer wallet as ONE atomic batch transaction on Base Mainnet — the platform call's dat",
+      "descriptionHash": "ed010d91f2271fd1d7015721f15abc01185a70b27eb68625234065f37d49ada7",
+      "description": "Prepare a guest per-call purchase: returns the total in USDC on Base (price + $0.005 network gas fee) and a USDC payment authorization (typed_data) for the buyer wallet to sign. Signing moves no money. You are charged only if the Space gives its result.",
       "labels": [
         "private-data"
       ]
     },
     {
       "name": "complete_purchase",
-      "descriptionHash": "242f455f2d8b942bac2cf16f78bb8ae04efe53d48874c52d23ddfe1ff4ccf16b",
-      "description": "After paying with prepare_purchase.payment_plan, submit the mined transaction hash with the payment_id, purchase_ticket, and commerce_scope. Verifies the payment on-chain, then executes the purchased function and returns its result.",
+      "descriptionHash": "b1d32cc5e7037d3080449b1b4aa51201705f942fdfe05d388a16969824254f94",
+      "description": "Send the signed authorization from prepare_purchase (unchanged) with its signature and the inputs. The Space runs first; only if it answers is the payment settled on Base and the result returned. If it fails, nothing is charged. PAYMENT_PENDING: call again with the same parameters.",
       "labels": [
         "public-sink"
       ]
     },
     {
       "name": "get_purchase_status",
-      "descriptionHash": "31170e3a365f321fd454975b5ad64029a7cc2daab723e4000b9e31b924aeb06a",
-      "description": "Recover a purchase after a dropped connection: reports whether a (payment_id, tx_hash) pair was already consumed."
+      "descriptionHash": "7e0469eaded795cd4e155b1a5896ea085f889f95cc87ef5c8788047c19738de7",
+      "description": "For purchases paid the older way (a transaction hash and payment_id): reports whether that pair was already used. Current purchases recover by calling complete_purchase again with the same parameters."
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"prepare_purchase\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:prepare_purchase",
+        "snippet": "Prepare a guest per-call purchase: returns the total in USDC on Base (price + $0.005 network gas fee) and a USDC payment authorization (typed_data) for the buye…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"complete_purchase\" references sensitive artifacts (authorization). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:complete_purchase",
+        "snippet": "Send the signed authorization from prepare_purchase (unchanged) with its signature and the inputs. The Space runs first; only if it answers is the payment settl…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"prepare_purchase\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:prepare_purchase",
+        "snippet": "before: \"Prepare a guest per-call purchase: returns the authoritative price split, payment_id, purchase_ticket, reissued commerce_scope, and payment_plan. Pay by sending payment_plan.calls (to/value/data verbatim) from the buyer wallet as ONE atomic batch transaction on Base Mainnet — the platform call's dat\" → after: \"Prepare a guest per-call purchase: returns the total in USDC on Base (price + $0.005 network gas fee) and a USDC payment authorization (typed_data) for the buyer wallet to sign. Signing moves no money. You are charged only if the Space gives its result.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"complete_purchase\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:complete_purchase",
+        "snippet": "before: \"After paying with prepare_purchase.payment_plan, submit the mined transaction hash with the payment_id, purchase_ticket, and commerce_scope. Verifies the payment on-chain, then executes the purchased function and returns its result.\" → after: \"Send the signed authorization from prepare_purchase (unchanged) with its signature and the inputs. The Space runs first; only if it answers is the payment settled on Base and the result returned. If it fails, nothing is charged. PAYMENT_PENDING: call again with the same parameters.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"get_purchase_status\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:get_purchase_status",
+        "snippet": "before: \"Recover a purchase after a dropped connection: reports whether a (payment_id, tx_hash) pair was already consumed.\" → after: \"For purchases paid the older way (a transaction hash and payment_id): reports whether that pair was already used. Current purchases recover by calling complete_purchase again with the same parameters.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 61,
+  "scoreBreakdown": {
+    "tool-poisoning": 39
+  },
   "errors": []
 }

@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://app.bindx.ai/mcp"
   },
-  "scannedAt": "2026-12-30T11:59:25.435Z",
-  "durationMs": 2626,
+  "scannedAt": "2026-12-31T12:27:30.382Z",
+  "durationMs": 2546,
   "layers": {
     "metadata": true,
     "static": false
@@ -24,6 +24,40 @@
       "name": "get_company",
       "descriptionHash": "d891e51ef17035581d70f4a3daa221dbb29521378c4f353a30f6fbc086d66505",
       "description": "Карточка компании по ID из BINDX или точному ИНН (10–12 цифр). По ИНН работает и для компаний вне legacy-каталога: реквизиты, директор ЕГРЮЛ, выручка Ф2.2110, чистая прибыль/убыток Ф2.2400, капитал (баланс 1300), адрес ГИР БО, люди, учредители из снимка и раскрытия."
+    },
+    {
+      "name": "get_company_risks",
+      "descriptionHash": "fe0996f15e8cdb564fd8a8f44b4918e047d62e88c84cc22b1439f8bf612045aa",
+      "description": "Рисковые сигналы контрагента по точному ИНН (10 или 12 цифр, юрлица и ИП) перед сделкой. Требует ключа MCP (анонимно — demo_key_required), НЕ расходует квоту уникальных компаний, кэш источника ФНС до 12 часов. Проверяет официальный сервис ФНС «Прозрачный бизнес» (сумма недоимки/пеней/штрафов и разби"
+    },
+    {
+      "name": "get_companies_risks",
+      "descriptionHash": "d168f1e36d95db213c8841218bad91f9c0491c8b3ca4b6b0cfcb519b854ec46f",
+      "description": "Пакетная проверка налоговых рисков списком ИНН перед сделкой или отгрузкой: от 1 до 20 ИНН (10 цифр юрлица, 12 ИП) строкой identifiers через запятую, пробел или перенос строки (именно строка, не массив). Требует ключа MCP (анонимно — demo_key_required), НЕ расходует квоту компаний, общий 12-часовой "
+    },
+    {
+      "name": "get_company_socials",
+      "descriptionHash": "b9d3fdbbbd6dbb114063d5b8f7542e13ebac1f742a178243ac7fd3d8c4cac437",
+      "description": "Сообщества и каналы компании в соцсетях по точному ИНН (10 или 12 цифр): ссылки, размещённые на официальном сайте компании (ВКонтакте, Telegram, Одноклассники, MAX, YouTube, Rutube, Дзен). Официальная привязка к сайту — без угадывания чужих групп с похожим названием. Требует бесплатный ключ MCP (ано",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "get_social_posts",
+      "descriptionHash": "5813fb1eef601201672c064968056e04ed1287e84a5a849a212312b29778f50d",
+      "description": "Последние публичные посты соцсети компании как есть (дословный текст, без пересказа ИИ): текст поста с переносами строк, дата публикации, число просмотров, ссылка на пост, название и подписчики канала. Поддерживаются: 1) публичный Telegram-канал по ссылке https://t.me/<username> или https://t.me/s/<",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "submit_company_socials",
+      "descriptionHash": "ad483aa0be2455fbae7135ed1197278f1c635b6fd194dc521a4060c9efcb59f7",
+      "description": "Передать ссылки на соцсети компании, найденные вашим AI-агентом (поиск и токены нейросети — на стороне пользователя, BINDX нейросеть для поиска НЕ использует). Параметры: точный ИНН itn (10–12 цифр) и urls — массив от 1 до 5 ссылок на страницы в VK, Telegram, OK, MAX, YouTube (каналы), Rutube (канал",
+      "labels": [
+        "public-sink"
+      ]
     },
     {
       "name": "get_company_disclosures",
@@ -135,21 +169,34 @@
   ],
   "findings": [
     {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"submit_company_socials\" is 1579 chars, far longer than this server's median (268). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:submit_company_socials",
+        "snippet": "Передать ссылки на соцсети компании, найденные вашим AI-агентом (поиск и токены нейросети — на стороне пользователя, BINDX нейросеть для поиска НЕ использует). …"
+      },
+      "confidence": 0.4
+    },
+    {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_mentions · Private data: reveal_contacts · Public sink: reveal_contacts.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_company_socials, get_social_posts, search_mentions · Private data: reveal_contacts · Public sink: submit_company_socials, reveal_contacts.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: search_mentions · Private data: reveal_contacts · Public sink: reveal_contacts"
+        "snippet": "Untrusted content: get_company_socials, get_social_posts, search_mentions · Private data: reveal_contacts · Public sink: submit_company_socials, reveal_contacts"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 80,
+  "score": 77,
   "scoreBreakdown": {
+    "tool-poisoning": 3,
     "toxic-flow": 20
   },
   "errors": []
