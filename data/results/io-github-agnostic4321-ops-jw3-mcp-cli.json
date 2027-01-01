@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://nzhbfeahymmyqerzjgbt.supabase.co/functions/v1/mcp-server"
   },
-  "scannedAt": "2026-12-30T12:48:07.358Z",
-  "durationMs": 2861,
+  "scannedAt": "2027-01-01T13:43:55.246Z",
+  "durationMs": 3024,
   "layers": {
     "metadata": true,
     "static": false
@@ -161,6 +161,22 @@
       ]
     },
     {
+      "name": "read_effective_policy",
+      "descriptionHash": "56a023640348d34d92f338a880e30071b5bb9aaeb6dc6e3671f6640955dec29b",
+      "description": "READ-ONLY: returns the merged effective risk policy (account limits ∩ optional per-agent profile ∩ active PAT caps), including autonomy mode, per-order/daily caps, remaining daily headroom, venue/symbol/market/action allowlists, stop-loss requirement, and kill-switch / circuit-breaker state. Call be",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "preflight_order",
+      "descriptionHash": "a5309f300b71702e9426898f360fd987cca349cf17c31b5b52139a074f54e30f",
+      "description": "READ-ONLY dry-run check of a candidate order against the server-enforced risk policy (account ∩ agent ∩ PAT). Does not reserve budget or place any order. Returns { allowed, reason, effective_policy } so autonomous agents and CLIs can verify compliance before executing.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
       "name": "daily_prep",
       "descriptionHash": "eddf81ac53c53410357b02ff1e37f43f82ec7678cf29adcc86d285bd9ab9b252",
       "description": "Build the morning brief (risk header, positions, 5-venue funding/OI, liquidation proxy, macro 24h, regime, JEV bias per name) and record it as the day's 'Daily analysis' in the diary. Reads need mcp:read; the diary write needs trade:propose (or pass write:false for a dry run). Sections carry [DATA]/",
@@ -276,13 +292,13 @@
     },
     {
       "name": "propose_trade_perps",
-      "descriptionHash": "d6b2e8f012d6bdbb1670519112015e009ac22c475532ce13101aafeb2ef04d1e",
-      "description": "APPROVAL CARD ONLY — NEVER auto-executed. Propose a perpetual futures order. Default dydx; pass venue for another perps venue. Recorded as a proposed card; the result carries deep_link, the in-app page where the user reviews, confirms and signs. Never executes, never moves funds. Needs the trade:pro"
+      "descriptionHash": "596d0fc366dd8a3429d42395c30638d9ae0e18a22aedf250abff933b84f53774",
+      "description": "APPROVAL CARD ONLY — NEVER auto-executed. Propose a perpetual futures order. Default hyperliquid; pass venue for another perps venue. Recorded as a proposed card; the result carries deep_link, the in-app page where the user reviews, confirms and signs. Never executes, never moves funds. Needs the tr"
     },
     {
       "name": "propose_limit_order",
-      "descriptionHash": "64941dfadcd29e7b286cba8715a8c39672d93b8e11e711dc04f473d237c869ea",
-      "description": "APPROVAL CARD ONLY — NEVER auto-executed. Propose a resting LIMIT order that opens the in-app ticket of its venue type: a CEX slug (binance, bybit, okx, kucoin, gateio, mexc, bitget, bingx, coinbase, kraken) lands on the CEX ticket, an on-chain perps venue (dydx, hyperliquid, polymarket, aster, paci"
+      "descriptionHash": "5d006625e7172b805899b15fd0d1928962afe41b0a32e87ccc02f1d0eed442e8",
+      "description": "APPROVAL CARD ONLY — NEVER auto-executed. Propose a resting LIMIT order that opens the in-app ticket of its venue type: a CEX slug (binance, bybit, okx, kucoin, gateio, mexc, bitget, bingx, coinbase, kraken) lands on the CEX ticket, an on-chain perps venue (hyperliquid, dydx, polymarket, aster, paci"
     },
     {
       "name": "propose_cancel_order",
@@ -409,6 +425,24 @@
       "labels": [
         "public-sink"
       ]
+    },
+    {
+      "name": "list_strategies",
+      "descriptionHash": "77f625474af3bb8ae207833eec3334e49f05690d0ba05cfbbae97b958f16f12a",
+      "description": "READ-ONLY: returns the curated JW3 strategy catalog (templates + risk presets) and the user's running or paused strategy instances (paper and live)."
+    },
+    {
+      "name": "apply_strategy",
+      "descriptionHash": "6d96efbd620caac11da509ec4d9d5c44c9f3522fc5af80f45c120a2c9494af62",
+      "description": "Deploy a curated strategy template (volatility_grid, funding_carry, smart_dip_ladder, breakout_bracket, auto_rebalance) with a risk preset (conservative|balanced|aggressive). Defaults to mode='paper' (shadow mode, zero real orders). mode='live' requires trade:execute scope + YOLO eligibility. Server",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "read_agent_brain",
+      "descriptionHash": "e6718fe2b756acb41e0b460b3f8119d2fe602510aec0fc8572a7a050d5c0b2e2",
+      "description": "READ-ONLY: returns J's learned memory rules (pinned rules, diary-synthesized edge rules with evidence count and win rate) plus the user's current tilt/streak status from recent closed trades."
     }
   ],
   "findings": [
@@ -489,18 +523,44 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp-server\" exposes tools that together enable an exfiltration flow. Untrusted content: analyze_market, list_open_orders, read_closed_pnl, propose_rwa_trade, propose_schedule, propose_cancel_order, propose_close_position, propose_reduce_position, propose_set_exits, propose_connect, propose_launchpad_action, navigate_trading · Private data: list_connections, propose_close_all_positions, read_onchain_balances, read_venue_balances, daily_prep, reserve_sweep, read_rwa, read_user_profile, read_launchpads, propose_rwa_trade, propose_dca, propose_swap, propose_transfer, propose_connect, propose_launchpad_action, read_ton_defi, propose_ton_liquidity, propose_ton_farm · Public sink: propose_trade, propose_trade_ideas, propose_bracket, read_launchpads, create_watch, cancel_watch, propose_ton_liquidity, get_insights · Destructive: propose_predict_market, close_position, set_exits, cancel_order, read_risk_limits, daily_prep, execute_trade, reserve_sweep, propose_launchpad_action.",
+      "detail": "Server \"mcp-server\" exposes tools that together enable an exfiltration flow. Untrusted content: analyze_market, list_open_orders, read_closed_pnl, propose_rwa_trade, propose_schedule, propose_cancel_order, propose_close_position, propose_reduce_position, propose_set_exits, propose_connect, propose_launchpad_action, navigate_trading · Private data: list_connections, propose_close_all_positions, read_onchain_balances, read_venue_balances, daily_prep, reserve_sweep, read_rwa, read_user_profile, read_launchpads, propose_rwa_trade, propose_dca, propose_swap, propose_transfer, propose_connect, propose_launchpad_action, read_ton_defi, propose_ton_liquidity, propose_ton_farm · Public sink: propose_trade, propose_trade_ideas, propose_bracket, read_launchpads, create_watch, cancel_watch, propose_ton_liquidity, get_insights · Destructive: propose_predict_market, close_position, set_exits, cancel_order, read_risk_limits, read_effective_policy, preflight_order, daily_prep, execute_trade, reserve_sweep, propose_launchpad_action, apply_strategy.",
       "evidence": {
         "source": "server:mcp-server",
-        "snippet": "Untrusted content: analyze_market, list_open_orders, read_closed_pnl, propose_rwa_trade, propose_schedule, propose_cancel_order, propose_close_position, propose_reduce_position, propose_set_exits, propose_connect, propose_launchpad_action, navigate_trading · Private data: list_connections, propose_close_all_positions, read_onchain_balances, read_venue_balances, daily_prep, reserve_sweep, read_rwa, read_user_profile, read_launchpads, propose_rwa_trade, propose_dca, propose_swap, propose_transfer, propose_connect, propose_launchpad_action, read_ton_defi, propose_ton_liquidity, propose_ton_farm · Public sink: propose_trade, propose_trade_ideas, propose_bracket, read_launchpads, create_watch, cancel_watch, propose_ton_liquidity, get_insights · Destructive: propose_predict_market, close_position, set_exits, cancel_order, read_risk_limits, daily_prep, execute_trade, reserve_sweep, propose_launchpad_action"
+        "snippet": "Untrusted content: analyze_market, list_open_orders, read_closed_pnl, propose_rwa_trade, propose_schedule, propose_cancel_order, propose_close_position, propose_reduce_position, propose_set_exits, propose_connect, propose_launchpad_action, navigate_trading · Private data: list_connections, propose_close_all_positions, read_onchain_balances, read_venue_balances, daily_prep, reserve_sweep, read_rwa, read_user_profile, read_launchpads, propose_rwa_trade, propose_dca, propose_swap, propose_transfer, propose_connect, propose_launchpad_action, read_ton_defi, propose_ton_liquidity, propose_ton_farm · Public sink: propose_trade, propose_trade_ideas, propose_bracket, read_launchpads, create_watch, cancel_watch, propose_ton_liquidity, get_insights · Destructive: propose_predict_market, close_position, set_exits, cancel_order, read_risk_limits, read_effective_policy, preflight_order, daily_prep, execute_trade, reserve_sweep, propose_launchpad_action, apply_strategy"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"propose_trade_perps\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:propose_trade_perps",
+        "snippet": "before: \"APPROVAL CARD ONLY — NEVER auto-executed. Propose a perpetual futures order. Default dydx; pass venue for another perps venue. Recorded as a proposed card; the result carries deep_link, the in-app page where the user reviews, confirms and signs. Never executes, never moves funds. Needs the trade:pro\" → after: \"APPROVAL CARD ONLY — NEVER auto-executed. Propose a perpetual futures order. Default hyperliquid; pass venue for another perps venue. Recorded as a proposed card; the result carries deep_link, the in-app page where the user reviews, confirms and signs. Never executes, never moves funds. Needs the tr\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"propose_limit_order\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:propose_limit_order",
+        "snippet": "before: \"APPROVAL CARD ONLY — NEVER auto-executed. Propose a resting LIMIT order that opens the in-app ticket of its venue type: a CEX slug (binance, bybit, okx, kucoin, gateio, mexc, bitget, bingx, coinbase, kraken) lands on the CEX ticket, an on-chain perps venue (dydx, hyperliquid, polymarket, aster, paci\" → after: \"APPROVAL CARD ONLY — NEVER auto-executed. Propose a resting LIMIT order that opens the in-app ticket of its venue type: a CEX slug (binance, bybit, okx, kucoin, gateio, mexc, bitget, bingx, coinbase, kraken) lands on the CEX ticket, an on-chain perps venue (hyperliquid, dydx, polymarket, aster, paci\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 57,
+  "score": 44,
   "scoreBreakdown": {
-    "tool-poisoning": 23,
+    "tool-poisoning": 36,
     "toxic-flow": 20
   },
   "errors": []

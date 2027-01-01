@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://csscreme.com/mcp"
   },
-  "scannedAt": "2026-12-16T00:34:29.162Z",
-  "durationMs": 742,
+  "scannedAt": "2027-01-01T13:00:30.537Z",
+  "durationMs": 319,
   "layers": {
     "metadata": true,
     "static": false
@@ -67,11 +67,39 @@
     },
     {
       "name": "decode_url",
-      "descriptionHash": "6c3b8bc1c5eb2f6a408b2da628213fa5bdeb812054e9eebc08f6c07980729f17",
-      "description": "Fetch a public site's HTML and stylesheets and return what its CSS declares: named custom properties that look like design tokens, the colours it uses most, its font stacks, border radii, spacing values, and the framework it appears to be built with. Also returns a \"drop\" report: roughly how many wo",
+      "descriptionHash": "c41cd0ffb56e460ea08929011c985a4938276f293468cbe4540679db510e82c6",
+      "description": "Fetch a public site's HTML and stylesheets and return what its CSS declares: named custom properties that look like design tokens, the colours it uses most, its font stacks, border radii, spacing values, and the framework it appears to be built with. It also returns `painted`, what the page shows fo",
       "labels": [
         "untrusted-content",
         "private-data",
+        "public-sink",
+        "destructive"
+      ]
+    },
+    {
+      "name": "get_build_prompt",
+      "descriptionHash": "98f786247e3dd33d1cb48661436af6e6caed6d129a94af9a56002b281798f624",
+      "description": "Choose a site, copy its design, make it yours. Reads one public page and returns a Markdown prompt (PROMPT.md) to paste into an AI builder: the measured design system (colour roles, fonts, type scale, radius, spacing, breakpoints, dark mode) with its DESIGN.md link and fingerprint, the page's sectio",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "verify_build",
+      "descriptionHash": "9380e4f25608720b88b7d5ead6939e22fe5b45095879a9fcba52809cdaa9e8a4",
+      "description": "After a build from get_build_prompt or a DESIGN.md, pass the public URL of the result (a preview deploy works; localhost does not) and its source: the source URL, or the fingerprint printed in the prompt. With a source URL both pages are read, and each design field the source declares (six colour ro",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_page_code",
+      "descriptionHash": "ae2f7c3d6c0a701c304390543dfec8e77344b932a17e542149acad04ea4fa047",
+      "description": "Reads one public page and hands back its own code, cut into the sections its outline finds (hero, features, pricing, footer...). With no section it returns the map: each section's number, kind, heading, element count and how many CSS rules apply to it, the inline icons (flagged when they are a brand",
+      "labels": [
+        "untrusted-content",
         "destructive"
       ]
     },
@@ -107,6 +135,15 @@
       ]
     },
     {
+      "name": "get_template_starter",
+      "descriptionHash": "525741b5fea884fe8fb5227f2100730ffc9a753b4b06ab64f52a7d06c2dec89d",
+      "description": "Returns the complete starter for one of the page templates as a single HTML file: the same responsive page its CSS Crème template page previews and hands over, with the CSS inline, no build step and no dependencies. Its colours sit in six custom properties that match the template's DESIGN.md (get_de",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
       "name": "get_scene_embed",
       "descriptionHash": "af1ce3e8475c67b0c95d26b33bf5c7fdb06d3109652e47f2379a0ee5ed68681e",
       "description": "Returns paste-ready code for a CSS Crème Scene: an interactive 3D meadow (four seasons, dandelion clocks, or a garden of peonies, white roses, lilies, irises, hydrangeas, tulips or daffodils, at any hour) grown by code in the browser, with no models or images to load. Give it the `roles` (and option",
@@ -115,8 +152,50 @@
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"decode_url\" is 2725 chars, far longer than this server's median (527). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:decode_url",
+        "snippet": "Fetch a public site's HTML and stylesheets and return what its CSS declares: named custom properties that look like design tokens, the colours it uses most, its…"
+      },
+      "confidence": 0.4
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: search_themes, get_install_command, decode_url, verify_build, get_page_code, get_design_md_for_url, get_template_starter, get_scene_embed · Private data: get_design_md, get_theme_tokens, get_agent_rules, decode_url, get_build_prompt, verify_build, get_design_md_for_url, decode_site, verify_design_md, get_template_starter · Public sink: decode_url · Destructive: decode_url, get_build_prompt, get_page_code, get_design_md_for_url.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: search_themes, get_install_command, decode_url, verify_build, get_page_code, get_design_md_for_url, get_template_starter, get_scene_embed · Private data: get_design_md, get_theme_tokens, get_agent_rules, decode_url, get_build_prompt, verify_build, get_design_md_for_url, decode_site, verify_design_md, get_template_starter · Public sink: decode_url · Destructive: decode_url, get_build_prompt, get_page_code, get_design_md_for_url"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"decode_url\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:decode_url",
+        "snippet": "before: \"Fetch a public site's HTML and stylesheets and return what its CSS declares: named custom properties that look like design tokens, the colours it uses most, its font stacks, border radii, spacing values, and the framework it appears to be built with. Also returns a \"drop\" report: roughly how many wo\" → after: \"Fetch a public site's HTML and stylesheets and return what its CSS declares: named custom properties that look like design tokens, the colours it uses most, its font stacks, border radii, spacing values, and the framework it appears to be built with. It also returns `painted`, what the page shows fo\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    }
+  ],
+  "score": 59,
+  "scoreBreakdown": {
+    "tool-poisoning": 22,
+    "toxic-flow": 20
+  },
   "errors": []
 }

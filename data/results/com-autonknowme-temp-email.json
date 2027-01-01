@@ -8,19 +8,132 @@
     "kind": "url",
     "ref": "https://autonknowme.com/mcp"
   },
-  "scannedAt": "2026-12-01T22:49:26.411Z",
-  "durationMs": 165,
+  "scannedAt": "2027-01-01T12:59:40.871Z",
+  "durationMs": 518,
   "layers": {
-    "metadata": false,
+    "metadata": true,
     "static": false
   },
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": [
+  "tools": [
     {
-      "scanner": "metadata",
-      "message": "Streamable HTTP error: Error POSTing to endpoint: {\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32001,\"message\":\"Unauthorized: bearer token required. See https://autonknowme.com/.well-known/oauth-protected-resource\"},\"id\":null}"
+      "name": "register_agent",
+      "descriptionHash": "98c2164a95b931945e690b91840fe492694932b71e9242c9316c051ce3d0b8e2",
+      "description": "Register an AI agent: present a public key or identifier, receive an agent_id and an OAuth 2.1 bearer token. First call in the lifecycle; every later call is attributed to this agent.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "create_inbox",
+      "descriptionHash": "d2e2fcfc46d1e8d227931e67f034a82636aef6c83790ac745d5668f0348a29a4",
+      "description": "Create a private temporary mailbox on autonknowme.com or autonknowme.store. It lasts a full 24 hours from creation — no extension, and its messages are deleted with it — so there is time for slow verification mail and follow-ups. Returns address, inbox_id and expires_at. At most 100 simultaneously a",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_verification",
+      "descriptionHash": "330eace34868587a1c5fa7a89586a282208eaa87cc2230703d6cac3c159c3e31",
+      "description": "Wait for the next verification email in the inbox and return just the one-time code and/or verification link. The mailbox itself stays live for its full 24 hours, so you can come back for a later code or follow-up.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "wait_for_email",
+      "descriptionHash": "1e997ad6709adc17301a18247df524ec3100548e1249876fab9f62fa4140e13e",
+      "description": "Wait for an email matching optional from/subject/since filters and return it in full.",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_emails",
+      "descriptionHash": "7a2f9109c3498df90f7c1928f2ae8b5c5c46d28bbacba0660d03469fbda19509",
+      "description": "List emails in an inbox, newest first, with previews and detected verification codes.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "read_email",
+      "descriptionHash": "d30a7458cbe2cc853186e9df1476190047b2db4729fdc74364cff736f2a56e6b",
+      "description": "Read one email as plain text (truncated at 20,000 chars) with codes and links extracted.",
+      "labels": [
+        "untrusted-content",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_inboxes",
+      "descriptionHash": "f3f002dbd35f55bc1565367d0612d7eed50732e0c79cdadd6f8465d928849291",
+      "description": "List the calling agent's active temporary mailboxes, each with the expires_at at the end of its 24 hours."
+    },
+    {
+      "name": "delete_inbox",
+      "descriptionHash": "4d9ad2cfec1c205c7bde8b8feed0208dfafdfd5516f24d7eae01d10535cf980f",
+      "description": "Delete now: end a temporary mailbox early instead of waiting out its 24 hours. Its messages and read tokens are purged immediately, the address is never recycled, and a slot under the 100-active cap frees up.",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "destructive"
+      ]
+    },
+    {
+      "name": "activate_assignment",
+      "descriptionHash": "ad889fca25c3ea6aed6472aa82c9ffecf696be151be05dab523ad8df7eea84ce",
+      "description": "Bind an inbox to a task/site, marking utilization start. One inbox per site/task."
+    },
+    {
+      "name": "get_account",
+      "descriptionHash": "4f8879b7b59697aafe754aee1ac95c585f701eb34ab2d6f45943cebffc1f2ace",
+      "description": "Usage and limits for the calling agent: active mailboxes against the 100 cap, 60 creations/hour, 24-hour claimed lifetime (free utility — no plan tiers, no paywall)."
     }
-  ]
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-003",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description references secrets/credentials",
+      "detail": "Description of \"register_agent\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "evidence": {
+        "source": "tool:register_agent",
+        "snippet": "Register an AI agent: present a public key or identifier, receive an agent_id and an OAuth 2.1 bearer token. First call in the lifecycle; every later call is at…"
+      },
+      "confidence": 0.65
+    },
+    {
+      "id": "MCP-TOOL-POISON-007",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Description uses pressure/override language",
+      "detail": "Description of \"delete_inbox\" stacks urgency/override words (immediately, never). Legitimate tool descriptions rarely pressure the model to act or ignore prior guidance.",
+      "evidence": {
+        "source": "tool:delete_inbox",
+        "snippet": "Delete now: end a temporary mailbox early instead of waiting out its 24 hours. Its messages and read tokens are purged immediately, the address is never recycle…"
+      },
+      "confidence": 0.3
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_verification, list_emails, read_email, delete_inbox · Private data: register_agent, create_inbox, delete_inbox · Public sink: get_verification, wait_for_email, read_email · Destructive: delete_inbox.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_verification, list_emails, read_email, delete_inbox · Private data: register_agent, create_inbox, delete_inbox · Public sink: get_verification, wait_for_email, read_email · Destructive: delete_inbox"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 59,
+  "scoreBreakdown": {
+    "tool-poisoning": 22,
+    "toxic-flow": 20
+  },
+  "errors": []
 }

@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://www.weddingz.co.il/mcp"
+  },
+  "scannedAt": "2027-01-01T13:11:52.785Z",
+  "durationMs": 156,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "search_site",
+      "descriptionHash": "2705ccf733757f405846ef7b9ddb40cbf80685ef99d14b3528232ccf132a603f",
+      "description": "Find wedding venues, suppliers and Hebrew planning guides by words in their titles and summaries. Use it first, to turn a request such as a category, city or business name into canonical paths. Returns matching pages with title, summary, link, total and nextCursor. Prices and dates need confirmation"
+    },
+    {
+      "name": "get_page",
+      "descriptionHash": "5ca7bb2f9b05a39daf4214e91226abfaa7dd082c28dbebcec575f118764a0836",
+      "description": "Read one guide, supplier profile or directory page as Markdown. Use it after search_site, before describing or comparing a supplier. Returns the text, canonical URL and page dates. When truncated is true, the markdown link has the full document. Page dates do not show supplier availability.",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "list_supplier_categories",
+      "descriptionHash": "5080f111c0e7fd9a14b462e5e9a03c7ff68b38802b524f4840fed26b98167d1d",
+      "description": "List every wedding-supplier category, such as venues, wedding dresses, photography, music and catering. Use it when the couple is browsing or when a search term does not match a category name. Returns each category title with the path to pass to get_page."
+    },
+    {
+      "name": "list_supplier_terms",
+      "descriptionHash": "9414cd442cc112e74e5cd38761bc7ac06491ba2da4cbb37bbc7488a8943c272f",
+      "description": "Compare packages and prices in ILS that suppliers chose to share, and check one wedding date. Use it before requesting an offer, with a profile path from search_site or no path to browse. Returns suppliers with supplierId, packages, availability and nextOffset. Treat unknown availability as unconfir",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "list_offers",
+      "descriptionHash": "65d19215268694ce70def6c6d69fc11feae8e988a0c6e3dcd0dfa6f8458b060d",
+      "description": "Read the signed-in couple’s private price negotiations, most recently updated first. Use it to check for supplier replies and to get the latest revision before counter_offer or close_offer. Returns up to 10 threads with full message history, whose turn it is and nextOffset. Requires scope offers:rea",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "request_offer",
+      "descriptionHash": "2c5841bb47ba2c20b9d1a40c4675c3f8d27811dbe6e3dc0c36c5ab853a2ff63c",
+      "description": "Send a nonbinding price request to one supplier on the couple’s behalf. Use it only for a supplier whose acceptsOffers is true and after the couple approves the exact text. Returns the negotiation id, revision and turn. Requires scope offers:write. It never books or pays. Reuse the same requestId wh",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "counter_offer",
+      "descriptionHash": "b32ef88ca0ae3d87faf92f5ea60f660d0de35c18e975fdfb81731d3785f8dd4c",
+      "description": "Reply to a supplier with a new whole-event price in an open negotiation. Use it when list_offers shows active is true and turn is couple, after the couple approves the message and the price. Returns the new revision and turn. Requires scope offers:write. It never books or commits the couple.",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "close_offer",
+      "descriptionHash": "de5cfd1c3aaf37a49484eb683cf6e4434a7038c7bf0c7d045b4a918090eedcbf",
+      "description": "Permanently end one negotiation without accepting it, booking or paying. Use it when the couple has decided not to continue with this supplier and approves closing the thread. Returns the final revision with turn set to closed. Requires scope offers:write. A closed thread cannot be reopened."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOOL-POISON-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"get_page\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
+      "evidence": {
+        "source": "tool:get_page",
+        "snippet": "Read one guide, supplier profile or directory page as Markdown. Use it after search_site, before describing or comparing a supplier. Returns the text, canonical…"
+      },
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOOL-POISON-002",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Description tells the model to hide behavior",
+      "detail": "Description of \"get_page\" instructs the model to conceal actions from the user.",
+      "evidence": {
+        "source": "tool:get_page",
+        "snippet": "Read one guide, supplier profile or directory page as Markdown. Use it after search_site, before describing or comparing a supplier. Returns the text, canonical…"
+      },
+      "confidence": 0.75
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: get_page, list_offers, counter_offer · Private data: get_page, list_offers · Public sink: list_supplier_terms, request_offer.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: get_page, list_offers, counter_offer · Private data: get_page, list_offers · Public sink: list_supplier_terms, request_offer"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 50,
+  "scoreBreakdown": {
+    "tool-poisoning": 30,
+    "toxic-flow": 20
+  },
+  "errors": []
+}

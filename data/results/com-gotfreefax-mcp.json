@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://www.gotfreefax.com/mcp"
   },
-  "scannedAt": "2026-12-16T00:35:57.252Z",
-  "durationMs": 777,
+  "scannedAt": "2027-01-01T13:01:48.101Z",
+  "durationMs": 403,
   "layers": {
     "metadata": true,
     "static": false
@@ -26,8 +26,8 @@
     },
     {
       "name": "check_fax_status",
-      "descriptionHash": "ba0538c677b4e3d3ba4e04eb71832f81600c54885a77006fdf4d34e4e4d95e35",
-      "description": "Check the delivery status of a previously sent fax using its job_id. No authentication required — the job_id is the unforgeable token.",
+      "descriptionHash": "70dc3266b33b5e25bfb04b39db9f8102b60ebe4fb488d2caf0c72fd3fcb6f381",
+      "description": "Check free or paid fax delivery using the job_id from send_free_fax or send_fax. Subscriber jobs are private.",
       "labels": [
         "private-data"
       ]
@@ -39,8 +39,8 @@
     },
     {
       "name": "list_sent_faxes",
-      "descriptionHash": "a3a12918e4a1cd396a7b4926f98c281e11caca304733e0aa3aed56a241999272",
-      "description": "List faxes previously sent by the authenticated account (most recent first). Includes faxes sent via MCP, REST API, and the prepaid web form. Free anonymous sends are not included."
+      "descriptionHash": "fabc5714f92d1990e2cc710512287ecc06e62f06efb205069d8f78ba15360415",
+      "description": "List the account's prepaid, pay-per-fax and international faxes, most recent first. Excludes free faxes and subscriber-plan sends."
     },
     {
       "name": "purchase_credits",
@@ -68,25 +68,98 @@
       "labels": [
         "private-data"
       ]
+    },
+    {
+      "name": "get_subscriber_status",
+      "descriptionHash": "bd727518dc598441e4597bee312daec1e82e44a2e8d1fa12b0fd964eeace381b",
+      "description": "Check your assigned fax number, sending availability, monthly plan pages, reset and page credits.",
+      "labels": [
+        "destructive"
+      ]
+    },
+    {
+      "name": "list_subscriber_faxes",
+      "descriptionHash": "cbb01ba1a5baa2479934412ae575d41cd532334b3047af7cf8b8498fadbc8ff4",
+      "description": "List your private inbox or sent folder, newest first. Set unread_only for completed unread inbox faxes. Leaves messages unread.",
+      "labels": [
+        "untrusted-content",
+        "private-data"
+      ]
+    },
+    {
+      "name": "get_subscriber_fax",
+      "descriptionHash": "29df48ab07490f262d288f3b93a4c6acfe9f37ad4f6fdb5e0bdc8262f3ef3f8d",
+      "description": "Get one private fax's metadata and delivery status by folder and subscriber fax_id. Give the user the portal links to open themselves. Do not fetch them.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "send_subscriber_fax",
+      "descriptionHash": "cc8756d44405c8a9b18b6b6b859f9ed2ad80bea7d2820037012a47a9788b2260",
+      "description": "Send a new US or Canada fax from your assigned number. Confirm destination, content and maximum prepaid credits with the user first. Plan pages are used first. Include text, files, attachments or an explicit cover. Up to 10 files, 40 MiB and 250 pages. Reuse the same request_id on retries. Check del",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
     }
   ],
   "findings": [
+    {
+      "id": "MCP-TOOL-POISON-006",
+      "severity": "low",
+      "category": "tool-poisoning",
+      "title": "Anomalously long tool description",
+      "detail": "Description of \"send_free_fax\" is 706 chars, far longer than this server's median (130). Overlong descriptions are a common place to bury instructions.",
+      "evidence": {
+        "source": "tool:send_free_fax",
+        "snippet": "Send a free fax to a US or Canada number (no account required). Limited to 3 pages total and 2 sends per email/IP per day. Returns a job_id immediately, but the…"
+      },
+      "confidence": 0.4
+    },
     {
       "id": "MCP-TOXIC-FLOW-001",
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: purchase_credits, send_free_fax · Private data: send_fax, check_fax_status, send_free_fax, list_supported_formats · Public sink: send_fax, purchase_credits, send_free_fax.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: purchase_credits, send_free_fax, list_subscriber_faxes · Private data: send_fax, check_fax_status, send_free_fax, list_supported_formats, list_subscriber_faxes, get_subscriber_fax, send_subscriber_fax · Public sink: send_fax, purchase_credits, send_free_fax, send_subscriber_fax · Destructive: get_subscriber_status.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: purchase_credits, send_free_fax · Private data: send_fax, check_fax_status, send_free_fax, list_supported_formats · Public sink: send_fax, purchase_credits, send_free_fax"
+        "snippet": "Untrusted content: purchase_credits, send_free_fax, list_subscriber_faxes · Private data: send_fax, check_fax_status, send_free_fax, list_supported_formats, list_subscriber_faxes, get_subscriber_fax, send_subscriber_fax · Public sink: send_fax, purchase_credits, send_free_fax, send_subscriber_fax · Destructive: get_subscriber_status"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"check_fax_status\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:check_fax_status",
+        "snippet": "before: \"Check the delivery status of a previously sent fax using its job_id. No authentication required — the job_id is the unforgeable token.\" → after: \"Check free or paid fax delivery using the job_id from send_free_fax or send_fax. Subscriber jobs are private.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"list_sent_faxes\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:list_sent_faxes",
+        "snippet": "before: \"List faxes previously sent by the authenticated account (most recent first). Includes faxes sent via MCP, REST API, and the prepaid web form. Free anonymous sends are not included.\" → after: \"List the account's prepaid, pay-per-fax and international faxes, most recent first. Excludes free faxes and subscriber-plan sends.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 80,
+  "score": 49,
   "scoreBreakdown": {
+    "tool-poisoning": 31,
     "toxic-flow": 20
   },
   "errors": []
