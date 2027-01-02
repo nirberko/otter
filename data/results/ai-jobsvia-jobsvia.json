@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://jobsvia.ai/mcp"
   },
-  "scannedAt": "2026-12-25T11:38:44.255Z",
-  "durationMs": 993,
+  "scannedAt": "2027-01-02T11:36:30.659Z",
+  "durationMs": 940,
   "layers": {
     "metadata": true,
     "static": false
@@ -34,6 +34,21 @@
       "description": "The dated example behind JobsVia.ai: an AI assistant sent ORS Clean a complete quote request, and the customer approved the quote 35 minutes later."
     },
     {
+      "name": "find_local_businesses",
+      "descriptionHash": "6147982b4a965178b72e73cd8bbf2658747281df1c3a100be631a40ae796c2e4",
+      "description": "Find local home service businesses for a trade in a city: the ones ChatGPT, Claude and Gemini name (dated answers), which assistants named each one, and which take job requests here. A business with takes_requests: true has a business_id: use it with send_job_request. Covers 20 home services in 800+"
+    },
+    {
+      "name": "send_job_request",
+      "descriptionHash": "d59ba482f9814de4074170650bbe506bd979411744f5da7ce4da5062bf948721",
+      "description": "Send a homeowner's job request to a local business found with find_local_businesses (takes_requests: true). The business gets it by email and contacts the customer. First read the details back and get an explicit OK, then pass user_confirmed: true. It is a request, not a booking: never state a price",
+      "labels": [
+        "untrusted-content",
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
       "name": "run_ai_report",
       "descriptionHash": "51a5ce242b3d763901f58130de04631387a9807e70308ea36b54328f89613a27",
       "description": "Start the free AI report for a business website: does AI know this business, and what should it fix first? Free, no key. Returns a report_id at once; then call get_ai_report every few seconds until status is \"done\" (usually 1-2 minutes). test: true returns a sample instantly (no AI call, not counted",
@@ -43,68 +58,45 @@
     },
     {
       "name": "get_ai_report",
-      "descriptionHash": "952cc56fc6431f029bec0f66090faec45380ab178e3b2a13ae8d4c3dc48f214c",
-      "description": "Read a free AI report by its id or report link: score (percent), level, checks passed, whether an AI assistant names the business, the top fixes and the checklist. While a report is running, each call moves it one step forward, so keep calling until status is \"done\".",
+      "descriptionHash": "ca9876cae7c5f530e4d9623fe99a2a3709dc09e637e1b3680a3b55a027e7190f",
+      "description": "Read a free AI report by its id or report link: two separate numbers, the AI-ready percent (setup) and AI visibility (how many of the AI assistants asked name the business), plus level, checks passed, the top fixes and the checklist. While a report is running, each call moves it one step forward, so",
       "labels": [
         "public-sink"
       ]
     }
   ],
-  "findings": [],
-  "score": 100,
-  "scoreBreakdown": {},
-  "errors": []
-}edium",
-      "category": "tool-poisoning",
-      "title": "Tool renamed since last scan",
-      "detail": "Tool \"get_jobsvia_overview\" was renamed to \"get_jobsvia_overview_doc\" (identical description). A rename can slip a tool past name-based review.",
-      "evidence": {
-        "source": "tool:get_jobsvia_overview",
-        "snippet": "get_jobsvia_overview → get_jobsvia_overview_doc"
-      },
-      "confidence": 0.6
-    },
+  "findings": [
     {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool renamed since last scan",
-      "detail": "Tool \"get_jobsvia_pricing\" was renamed to \"get_jobsvia_pricing_doc\" (identical description). A rename can slip a tool past name-based review.",
-      "evidence": {
-        "source": "tool:get_jobsvia_pricing",
-        "snippet": "get_jobsvia_pricing → get_jobsvia_pricing_doc"
-      },
-      "confidence": 0.6
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "medium",
-      "category": "tool-poisoning",
-      "title": "Tool renamed since last scan",
-      "detail": "Tool \"get_case_study\" was renamed to \"get_case_study_article\" (identical description). A rename can slip a tool past name-based review.",
-      "evidence": {
-        "source": "tool:get_case_study",
-        "snippet": "get_case_study → get_case_study_article"
-      },
-      "confidence": 0.6
-    },
-    {
-      "id": "MCP-RUGPULL-001",
+      "id": "MCP-TOOL-POISON-001",
       "severity": "high",
       "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"get_ai_report\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "title": "Description issues instructions to the model",
+      "detail": "Description of \"send_job_request\" contains imperative instructions directed at the AI assistant rather than describing the tool. This is the core tool-poisoning technique.",
       "evidence": {
-        "source": "tool:get_ai_report",
-        "snippet": "before: \"Read a finished free AI report by its 18-character id or report link: score (percent AI-ready), checks passed, whether an AI assistant names the business, and the top fixes.\" → after: \"Read a free AI report by its id or report link: score (percent), level, checks passed, whether an AI assistant names the business, the top fixes and the checklist. While a report is running, each call moves it one step forward, so keep calling until status is \"done\".\""
+        "source": "tool:send_job_request",
+        "snippet": "Send a homeowner's job request to a local business found with find_local_businesses (takes_requests: true). The business gets it by email and contacts the custo…"
       },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
+      "confidence": 0.7,
+      "remediation": "Treat the server as untrusted; the model may obey embedded instructions."
+    },
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: send_job_request · Private data: get_jobsvia_overview_doc, send_job_request · Public sink: send_job_request, get_ai_report · Destructive: run_ai_report.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: send_job_request · Private data: get_jobsvia_overview_doc, send_job_request · Public sink: send_job_request, get_ai_report · Destructive: run_ai_report"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
     }
   ],
-  "score": 73,
+  "score": 60,
   "scoreBreakdown": {
-    "tool-poisoning": 27
+    "tool-poisoning": 20,
+    "toxic-flow": 20
   },
   "errors": []
 }

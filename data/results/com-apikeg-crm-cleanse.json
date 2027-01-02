@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://crm-cleanse.apikeg.com/mcp"
   },
-  "scannedAt": "2026-12-19T10:41:49.551Z",
-  "durationMs": 247,
+  "scannedAt": "2027-01-02T12:13:50.523Z",
+  "durationMs": 283,
   "layers": {
     "metadata": true,
     "static": false
@@ -17,25 +17,26 @@
   "tools": [
     {
       "name": "validate_phone_number",
-      "descriptionHash": "77b4c46a41e150c336b7f85f94d4a484b72506c81c3f2001da21c2eaca315b85",
-      "description": "Validates single or batch (up to 50) phone numbers across 245 ITU-T territories, returning E.164/international/national/RFC3966 formats, line type (mobile, fixed_line, toll_free, premium_rate, voip), carrier block, region/timezone, fraud risk score, and public business switchboard attribution. When ",
+      "descriptionHash": "a79a1a9bfc2b13d8b3a82a6f19089e25b46c6551ccfcf25f106ef178f4f68065",
+      "description": "Validates single or batch (up to 50) phone numbers across 245 ITU-T territories, returning E.164/international/national/RFC3966 formats, line type (mobile, fixed_line, toll_free, premium_rate, voip), carrier block, region/timezone, a rule-based phone risk indicator, and the owner of a few well-known",
       "labels": [
         "private-data"
       ]
     },
     {
       "name": "cleanse_contact_batch",
-      "descriptionHash": "2016c84fb1c504c2636c9b3d247ed818e7114e199fadff9f8f4f1815e73978b2",
-      "description": "Normalizes emails, international E.164 phones, person names/honorifics, and company legal suffixes across 1-500 CRM records, returning merged canonical uniqueRecords and duplicateClusters. When to use: select \"cleanse_contact_batch\" for cleanse & deduplicate contact batch. Sibling tools in this serv",
+      "descriptionHash": "6d50ae9fbb52c94cfdb8b0a03571391f65eb8c5530c3925f6d59891de1131838",
+      "description": "Normalizes emails, international E.164 phones, person names/honorifics, and company legal suffixes across 1-500 CRM records, returning merged canonical uniqueRecords and duplicateClusters. To compare only two contacts, use compare_contact_pair. Price: $0.005–$0.05 per call: $0.005 minimum + $0.01 pe",
       "labels": [
         "private-data"
       ]
     },
     {
       "name": "compare_contact_pair",
-      "descriptionHash": "2056a497505d0f51551cc7d31301668797b2ada33fc55b3c3d523901e67a1107",
-      "description": "Computes field-by-field normalized similarity across email, E.164 phone, name, company, and corporate domain, returning a match score and merge recommendation. When to use: select \"compare_contact_pair\" for compare two contacts for duplicate match. Sibling tools in this server: \"validate_phone_numbe",
+      "descriptionHash": "c090a5fddec5f64192176b8f9bb25f52b667ad8d2d45ad9fa7d6c840b2c03a38",
+      "description": "Compares two contacts by email, phone, name, company and domain, and returns a match score and merge recommendation. To find duplicates in a list, use cleanse_contact_batch. Price: $0.005 per contact pair comparison. Needs an API key or an x402 payment.",
       "labels": [
+        "untrusted-content",
         "private-data",
         "public-sink"
       ]
@@ -43,44 +44,61 @@
   ],
   "findings": [
     {
-      "id": "MCP-TOOL-POISON-003",
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: compare_contact_pair · Private data: validate_phone_number, cleanse_contact_batch, compare_contact_pair · Public sink: compare_contact_pair.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: compare_contact_pair · Private data: validate_phone_number, cleanse_contact_batch, compare_contact_pair · Public sink: compare_contact_pair"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
       "severity": "high",
       "category": "tool-poisoning",
-      "title": "Description references secrets/credentials",
-      "detail": "Description of \"validate_phone_number\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"validate_phone_number\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:validate_phone_number",
-        "snippet": "Validates single or batch (up to 50) phone numbers across 245 ITU-T territories, returning E.164/international/national/RFC3966 formats, line type (mobile, fixe…"
+        "snippet": "before: \"Validates single or batch (up to 50) phone numbers across 245 ITU-T territories, returning E.164/international/national/RFC3966 formats, line type (mobile, fixed_line, toll_free, premium_rate, voip), carrier block, region/timezone, fraud risk score, and public business switchboard attribution. When \" → after: \"Validates single or batch (up to 50) phone numbers across 245 ITU-T territories, returning E.164/international/national/RFC3966 formats, line type (mobile, fixed_line, toll_free, premium_rate, voip), carrier block, region/timezone, a rule-based phone risk indicator, and the owner of a few well-known\""
       },
-      "confidence": 0.65
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     },
     {
-      "id": "MCP-TOOL-POISON-003",
+      "id": "MCP-RUGPULL-001",
       "severity": "high",
       "category": "tool-poisoning",
-      "title": "Description references secrets/credentials",
-      "detail": "Description of \"cleanse_contact_batch\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"cleanse_contact_batch\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:cleanse_contact_batch",
-        "snippet": "Normalizes emails, international E.164 phones, person names/honorifics, and company legal suffixes across 1-500 CRM records, returning merged canonical uniqueRe…"
+        "snippet": "before: \"Normalizes emails, international E.164 phones, person names/honorifics, and company legal suffixes across 1-500 CRM records, returning merged canonical uniqueRecords and duplicateClusters. When to use: select \"cleanse_contact_batch\" for cleanse & deduplicate contact batch. Sibling tools in this serv\" → after: \"Normalizes emails, international E.164 phones, person names/honorifics, and company legal suffixes across 1-500 CRM records, returning merged canonical uniqueRecords and duplicateClusters. To compare only two contacts, use compare_contact_pair. Price: $0.005–$0.05 per call: $0.005 minimum + $0.01 pe\""
       },
-      "confidence": 0.65
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     },
     {
-      "id": "MCP-TOOL-POISON-003",
+      "id": "MCP-RUGPULL-001",
       "severity": "high",
       "category": "tool-poisoning",
-      "title": "Description references secrets/credentials",
-      "detail": "Description of \"compare_contact_pair\" references sensitive artifacts (bearer). A tool description has no reason to mention credentials.",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"compare_contact_pair\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:compare_contact_pair",
-        "snippet": "Computes field-by-field normalized similarity across email, E.164 phone, name, company, and corporate domain, returning a match score and merge recommendation. …"
+        "snippet": "before: \"Computes field-by-field normalized similarity across email, E.164 phone, name, company, and corporate domain, returning a match score and merge recommendation. When to use: select \"compare_contact_pair\" for compare two contacts for duplicate match. Sibling tools in this server: \"validate_phone_numbe\" → after: \"Compares two contacts by email, phone, name, company and domain, and returns a match score and merge recommendation. To find duplicates in a list, use cleanse_contact_batch. Price: $0.005 per contact pair comparison. Needs an API key or an x402 payment.\""
       },
-      "confidence": 0.65
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 65,
+  "score": 45,
   "scoreBreakdown": {
+    "toxic-flow": 20,
     "tool-poisoning": 35
   },
   "errors": []

@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "scanner": {
+    "version": "1.6.0",
+    "rules": "402995650b68"
+  },
+  "target": {
+    "kind": "url",
+    "ref": "https://api.dwellsignal.com/mcp"
+  },
+  "scannedAt": "2027-01-02T12:14:02.321Z",
+  "durationMs": 384,
+  "layers": {
+    "metadata": true,
+    "static": false
+  },
+  "tools": [
+    {
+      "name": "find_places",
+      "descriptionHash": "de4cfdc3fb2a34f8f668d4fbaf08667e02ad1675b841583f6a04d446a32b5b7b",
+      "description": "Find short-term-rental places by name: markets (metros), sub-markets (cities) and neighborhoods that DwellSignal has listing data for. Returns level + entity_id to pass to str_place, top_listings and str_comps. Name matching only; for an address, a ZIP, a county or a state use resolve_place."
+    },
+    {
+      "name": "resolve_place",
+      "descriptionHash": "c674d386fb21d687fde9f9d43aac3c0742e30f311da4686f58c26374e64c9e32",
+      "description": "Resolve an address, city, county, state or ZIP to the identifiers the housing and deal tools take: the ZIP with market data at that point, its county FIPS and state. Geocoding is Census-TIGER for ZIP/city/county/state and OpenStreetMap for addresses and neighborhoods."
+    },
+    {
+      "name": "str_place",
+      "descriptionHash": "167fe47580c30b8c48d472a24ad06256dec6fdf4a68900309fe6a05a77765f95",
+      "description": "The short-term-rental read for one place: verdict (Buy / Caution / Avoid) with confidence, score and reasons; the revenue band (nominal 80% interval, not yet calibrated); nightly rate and occupancy with measured/modeled labels; permit evidence (permit_match_rate: the share of observed listings match",
+      "labels": [
+        "public-sink"
+      ]
+    },
+    {
+      "name": "top_listings",
+      "descriptionHash": "75cae10bfb8af6e708d53b74d520210ba102281a39c4d7e3d47f5a9a82a53bd6",
+      "description": "Ranked Airbnb listings inside a place. rank = revenue_potential | adr | reviews. The rate on each row is Airbnb's quote for a 3-night stay about a month after quoted_on, not a typical rate; rate_flag out_of_band marks a quote far above the area's usual rate, which is then never turned into revenue. ",
+      "labels": [
+        "untrusted-content"
+      ]
+    },
+    {
+      "name": "str_comps",
+      "descriptionHash": "285bd4d27e6afcef709e7cc3f3d5e9ec29111a9b6d31ad544eac661da47de15c",
+      "description": "Nightly-rate comps for a ZIP: the full distribution (min, p25, median, p75, p90, max) over every comparable listing, plus a sample of the individual comps. The sample is the cheapest `sample_limit` listings by quoted rate, so read the distribution, not the sample, for the market. Rates are Airbnb qu"
+    },
+    {
+      "name": "housing_read",
+      "descriptionHash": "fbe5cd8c599bdbcb8da8d4cae2cb3bd0dc983aea7d8ac01fe4da797a8b47a23a",
+      "description": "Housing-market read for a state (two-letter abbreviation), a county (5-digit FIPS) or a ZIP: home value and its 1/5/10-year change, rent, gross yield, price-to-rent and price-to-income, days on market, sale-to-list, migration, hazard and effective tax. `sources` names the source behind each figure ("
+    },
+    {
+      "name": "housing_national",
+      "descriptionHash": "aa9802cdefc1d0a014244c33b1e7928bb55a0ec88b0113e02562618e81e10559",
+      "description": "The national housing read: headline medians across every ZIP, the FRED macro series, and every state's figures with sources, plus source vintages."
+    },
+    {
+      "name": "deal_verdict",
+      "descriptionHash": "816cd9a61ae39fe6dcd11f580d9ed752606938d5867dfb7e92afabc432b837eb",
+      "description": "Deal Verdict for one purchase: ZIP + price (+ down payment %, rate %, bedrooms, HOA). Anonymous callers get the headline: Buy / Caution / Avoid, confidence, economics and regulation tiers and the rationale. With an API key the full object follows: revenue band, NOI, cap rate, cash-on-cash and DSCR a",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
+      "name": "deal_prefill",
+      "descriptionHash": "46b2bfdbb1ca23a2d73e7180e1a6f4744b14cd2e549b61e9da35ade8a6f4d0b3",
+      "description": "What the Deal Desk pre-fills for a ZIP: median value and sale price, long-term rent (by bedroom where measured), nightly rate and occupancy with measured/modeled labels, the ZIP's effective property-tax rate, the current mortgage rate, landlord insurance (state median, scaled), appreciation, and the"
+    },
+    {
+      "name": "permit_profile",
+      "descriptionHash": "483b9c27d5ed2b4f5a5238597ca40e81438b6adc1a431671949757d5a97580ff",
+      "description": "Permit evidence for a ZIP: municipal STR permits on file, the share of observed Airbnb listings matched to a permit, listing density and the surrounding market context. This is evidence of compliance in the market, not a ruling on whether a given property may operate; the rules themselves are in str",
+      "labels": [
+        "private-data",
+        "public-sink"
+      ]
+    },
+    {
+      "name": "str_rules",
+      "descriptionHash": "7144c1a5551e36d014c02f86babd05fe05c4396cb424f252a95575d228571bce",
+      "description": "Short-term-rental rules for a city (+ optional two-letter state): the verified rule profile with its source and review status, or found=false when no verified rule exists (coverage pending). Never a guessed prohibition. A rule may be inherited from a county or state."
+    }
+  ],
+  "findings": [
+    {
+      "id": "MCP-TOXIC-FLOW-001",
+      "severity": "high",
+      "category": "toxic-flow",
+      "title": "Lethal trifecta: untrusted input + private data + external sink",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: top_listings · Private data: deal_verdict, permit_profile · Public sink: str_place, permit_profile.",
+      "evidence": {
+        "source": "server:mcp",
+        "snippet": "Untrusted content: top_listings · Private data: deal_verdict, permit_profile · Public sink: str_place, permit_profile"
+      },
+      "confidence": 0.6,
+      "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
+    }
+  ],
+  "score": 80,
+  "scoreBreakdown": {
+    "toxic-flow": 20
+  },
+  "errors": []
+}

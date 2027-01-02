@@ -8,17 +8,25 @@
     "kind": "url",
     "ref": "https://govgazette.com/api/v1/mcp"
   },
-  "scannedAt": "2026-12-19T10:44:08.266Z",
-  "durationMs": 1307,
+  "scannedAt": "2027-01-02T12:16:05.120Z",
+  "durationMs": 1088,
   "layers": {
     "metadata": true,
     "static": false
   },
   "tools": [
     {
+      "name": "freshness",
+      "descriptionHash": "c3d4586e244baa9b340bc962acc79f06c1e360c70cd69068e81de02ba890490a",
+      "description": "Report actual source dates, coverage, record counts and SHA256 provenance.",
+      "labels": [
+        "private-data"
+      ]
+    },
+    {
       "name": "check_exclusions",
-      "descriptionHash": "9eda4020a7f46ec5e224274b6a92277cce8dc42b0d2fe1d99c7f60c0de0f1e02",
-      "description": "Check 1 to 20 identities against the active SAM snapshot. Send {\"identities\":[{\"name\":\"supplied organization name\"}]} with the actual supplied name, or use uei, cage or npi as strings. Omit unknown fields. Exact identifier matches and name-only possible matches are distinct. If the source is over 24",
+      "descriptionHash": "9a2396d5f6e3fae977dbbfaa8e8f33c919acef09702b282e3a4c9203d11b33cb",
+      "description": "Use only with 1 to 20 supplied identities. For a connection test call freshness with {}. For browsing use search_exclusions. Send {\"identities\":[{\"name\":\"supplied organization name\"}]} with the actual name, or verified uei, cage or npi strings. Names alone yield possible matches. If the SAM snapshot",
       "labels": [
         "public-sink"
       ]
@@ -43,8 +51,8 @@
     },
     {
       "name": "exclusion_changes",
-      "descriptionHash": "abe87dcfa88fb06d37ea47856684b6b3b1dbed594e818aa86b437cad0715d97f",
-      "description": "Compare two retained snapshots. No longer observed does not mean reinstated; enrichment-only changes are excluded."
+      "descriptionHash": "16edf42102eb209868c65a2f116bee8982d067e13ab6b3e4ded62fcc87faead8",
+      "description": "Requires from_generation from an older search_exclusions response. Omit to_generation for the current snapshot. Without a baseline, first call search_exclusions and save its generation for a later comparison. No longer observed does not mean reinstated; enrichment-only changes are excluded."
     },
     {
       "name": "exclusion_context",
@@ -57,22 +65,14 @@
       "description": "Explain deterministic primary NAICS overlap between a registered vendor and opportunity. Not an eligibility determination."
     },
     {
-      "name": "freshness",
-      "descriptionHash": "c3d4586e244baa9b340bc962acc79f06c1e360c70cd69068e81de02ba890490a",
-      "description": "Report actual source dates, coverage, record counts and SHA256 provenance.",
-      "labels": [
-        "private-data"
-      ]
-    },
-    {
       "name": "research_opportunity",
       "descriptionHash": "f43d7687ebb67b185e0a437ba76cf1a3e665252c08ac179442749ef09ed74f62",
       "description": "Build a cited research brief with retained notice requirements, exact award-number candidates and same-industry comparisons. Does not infer an incumbent or eligibility."
     },
     {
       "name": "search",
-      "descriptionHash": "d31f00741b997fa579fca1222ecf48b4da70401363acf7d67eb16bace3340caf",
-      "description": "Search public opportunities, vendors, awards, exclusions, or reference collections. Results include provenance and a generation-pinned cursor."
+      "descriptionHash": "26d8e02d85db98e932aa5d15304bdff3f0f35da3fdc93811aa6014e688cb57ca",
+      "description": "Specify collection using an exact listed name and q for keywords. For notices without a collection, use search_opportunities. Copy the returned generation and cursor when paging."
     },
     {
       "name": "search_exclusions",
@@ -84,8 +84,8 @@
     },
     {
       "name": "search_opportunities",
-      "descriptionHash": "0cbd284e8bb374d924adcdbd078497f05be9036a11d38cd5597fe64709525660",
-      "description": "Find official opportunity records by keywords, industry, set-aside, state, agency and source status. Active does not imply the deadline is open.",
+      "descriptionHash": "9f62c6f0c381425ff3ba2aa9de094339433149c9a4e98f719fc919b712d81e89",
+      "description": "Find official opportunity records by keywords, industry, set-aside, state, agency and source status. Active does not imply the deadline is open. A page may contain fewer records than requested. Until next_after is null, pass it as after with the returned generation and unchanged filters.",
       "labels": [
         "private-data"
       ]
@@ -109,10 +109,10 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: detail, document · Private data: detail, document, freshness, search_exclusions, search_opportunities · Public sink: check_exclusions.",
+      "detail": "Server \"mcp\" exposes tools that together enable an exfiltration flow. Untrusted content: detail, document · Private data: freshness, detail, document, search_exclusions, search_opportunities · Public sink: check_exclusions.",
       "evidence": {
         "source": "server:mcp",
-        "snippet": "Untrusted content: detail, document · Private data: detail, document, freshness, search_exclusions, search_opportunities · Public sink: check_exclusions"
+        "snippet": "Untrusted content: detail, document · Private data: freshness, detail, document, search_exclusions, search_opportunities · Public sink: check_exclusions"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
@@ -125,17 +125,56 @@
       "detail": "Tool \"check_exclusions\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
       "evidence": {
         "source": "tool:check_exclusions",
-        "snippet": "before: \"Check 1 to 20 identities against the active SAM snapshot. Each identity needs a name, UEI, CAGE, or NPI. Exact identifier matches and name-only possible matches are distinct. If the source is over 24 hours old or its date cannot be verified, the check returns a source_unavailable tool error without \" → after: \"Check 1 to 20 identities against the active SAM snapshot. Send {\"identities\":[{\"name\":\"supplied organization name\"}]} with the actual supplied name, or use uei, cage or npi as strings. Omit unknown fields. Exact identifier matches and name-only possible matches are distinct. If the source is over 24\""
+        "snippet": "before: \"Check 1 to 20 identities against the active SAM snapshot. Send {\"identities\":[{\"name\":\"supplied organization name\"}]} with the actual supplied name, or use uei, cage or npi as strings. Omit unknown fields. Exact identifier matches and name-only possible matches are distinct. If the source is over 24\" → after: \"Use only with 1 to 20 supplied identities. For a connection test call freshness with {}. For browsing use search_exclusions. Send {\"identities\":[{\"name\":\"supplied organization name\"}]} with the actual name, or verified uei, cage or npi strings. Names alone yield possible matches. If the SAM snapshot\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"exclusion_changes\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:exclusion_changes",
+        "snippet": "before: \"Compare two retained snapshots. No longer observed does not mean reinstated; enrichment-only changes are excluded.\" → after: \"Requires from_generation from an older search_exclusions response. Omit to_generation for the current snapshot. Without a baseline, first call search_exclusions and save its generation for a later comparison. No longer observed does not mean reinstated; enrichment-only changes are excluded.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search",
+        "snippet": "before: \"Search public opportunities, vendors, awards, exclusions, or reference collections. Results include provenance and a generation-pinned cursor.\" → after: \"Specify collection using an exact listed name and q for keywords. For notices without a collection, use search_opportunities. Copy the returned generation and cursor when paging.\""
+      },
+      "confidence": 0.8,
+      "remediation": "Re-review the tool before continuing to trust it."
+    },
+    {
+      "id": "MCP-RUGPULL-001",
+      "severity": "high",
+      "category": "tool-poisoning",
+      "title": "Tool description changed since last scan",
+      "detail": "Tool \"search_opportunities\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
+      "evidence": {
+        "source": "tool:search_opportunities",
+        "snippet": "before: \"Find official opportunity records by keywords, industry, set-aside, state, agency and source status. Active does not imply the deadline is open.\" → after: \"Find official opportunity records by keywords, industry, set-aside, state, agency and source status. Active does not imply the deadline is open. A page may contain fewer records than requested. Until next_after is null, pass it as after with the returned generation and unchanged filters.\""
       },
       "confidence": 0.8,
       "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 52,
+  "score": 35,
   "scoreBreakdown": {
     "shadowing": 8,
     "toxic-flow": 20,
-    "tool-poisoning": 20
+    "tool-poisoning": 38
   },
   "errors": []
 }

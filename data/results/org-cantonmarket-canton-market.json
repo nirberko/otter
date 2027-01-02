@@ -8,8 +8,8 @@
     "kind": "url",
     "ref": "https://mcp.cantonmarket.org/"
   },
-  "scannedAt": "2026-12-31T12:55:42.792Z",
-  "durationMs": 239,
+  "scannedAt": "2027-01-02T12:04:41.580Z",
+  "durationMs": 253,
   "layers": {
     "metadata": true,
     "static": false
@@ -51,6 +51,15 @@
       "name": "reject_supplier",
       "descriptionHash": "952257cc8cd9e8a1a6b15fa5e0df04add5a45bad8f4ec886b283a569373ecb55",
       "description": "Reject a supplier application. Requires confirm=true."
+    },
+    {
+      "name": "archive_supplier",
+      "descriptionHash": "64a766677e4dba1f4f89566075737be20bee1af41816d998b6778824543c0b2f",
+      "description": "Archive (unpublish) a supplier: status=archived, record retained and can be re-published. Triggers site rebuild to remove public pages. Requires confirm=true.",
+      "labels": [
+        "private-data",
+        "destructive"
+      ]
     },
     {
       "name": "update_supplier_category",
@@ -255,6 +264,24 @@
       "labels": [
         "public-sink"
       ]
+    },
+    {
+      "name": "get_tariff_rate",
+      "descriptionHash": "9ca55b3e7cf4e0344321d1409973e954dcbb67dd820ab3748f7abcb7ef2988f1",
+      "description": "US import duty stack for an HTS code from an origin country (default China), via TariffsTool free API with attribution. Estimate only, not customs/legal advice; verify at hts.usitc.gov. Falls back to the dated 2026-10-23 snapshot for HTS 4202/6109/6402/9405 from China when the API is unreachable."
+    },
+    {
+      "name": "estimate_landed_cost",
+      "descriptionHash": "e24a6f9ed7ef8896a22aed514d58851083a4d9d1a06ebecc6d4d17ba327653cd",
+      "description": "Estimate US landed cost (duty stack + MPF/HMF) for an HTS code, origin (default China) and customs value in USD, via TariffsTool free API with attribution. Estimate only, not customs/legal advice."
+    },
+    {
+      "name": "list_tariff_changes",
+      "descriptionHash": "a37cb8ae36f4b1913743d69399c061a3b8d410528290b2f7f5b8052b463008e8",
+      "description": "Recent US tariff regime changes relevant to China-origin Guangzhou staples (HTS 42/61/62/64/94, Section 301, import bans) from the TariffsTool changes feed. Discovery layer only: verify against Federal Register/USTR before acting; never auto-applied to site numbers.",
+      "labels": [
+        "untrusted-content"
+      ]
     }
   ],
   "findings": [
@@ -263,32 +290,18 @@
       "severity": "high",
       "category": "toxic-flow",
       "title": "Lethal trifecta: untrusted input + private data + external sink",
-      "detail": "Server \"mcp.cantonmarket.org\" exposes tools that together enable an exfiltration flow. Untrusted content: list_inquiries, get_inquiry, list_subscriptions, verify_badge, site_health · Private data: get_supplier, publish_supplier, get_inquiry, match_suppliers, send_intro, request_supplier_info, verify_badge, submit_quote, get_quotes, accept_quote · Public sink: publish_supplier, get_inquiry, approve_draft, send_reply, send_intro, request_enrichment, submit_inquiry, submit_supplier, request_supplier_info, run_badge_patrol, auto_match_inquiry, submit_quote, set_category_alerts · Destructive: run_badge_patrol.",
+      "detail": "Server \"mcp.cantonmarket.org\" exposes tools that together enable an exfiltration flow. Untrusted content: list_inquiries, get_inquiry, list_subscriptions, verify_badge, site_health, list_tariff_changes · Private data: get_supplier, publish_supplier, archive_supplier, get_inquiry, match_suppliers, send_intro, request_supplier_info, verify_badge, submit_quote, get_quotes, accept_quote · Public sink: publish_supplier, get_inquiry, approve_draft, send_reply, send_intro, request_enrichment, submit_inquiry, submit_supplier, request_supplier_info, run_badge_patrol, auto_match_inquiry, submit_quote, set_category_alerts · Destructive: archive_supplier, run_badge_patrol.",
       "evidence": {
         "source": "server:mcp.cantonmarket.org",
-        "snippet": "Untrusted content: list_inquiries, get_inquiry, list_subscriptions, verify_badge, site_health · Private data: get_supplier, publish_supplier, get_inquiry, match_suppliers, send_intro, request_supplier_info, verify_badge, submit_quote, get_quotes, accept_quote · Public sink: publish_supplier, get_inquiry, approve_draft, send_reply, send_intro, request_enrichment, submit_inquiry, submit_supplier, request_supplier_info, run_badge_patrol, auto_match_inquiry, submit_quote, set_category_alerts · Destructive: run_badge_patrol"
+        "snippet": "Untrusted content: list_inquiries, get_inquiry, list_subscriptions, verify_badge, site_health, list_tariff_changes · Private data: get_supplier, publish_supplier, archive_supplier, get_inquiry, match_suppliers, send_intro, request_supplier_info, verify_badge, submit_quote, get_quotes, accept_quote · Public sink: publish_supplier, get_inquiry, approve_draft, send_reply, send_intro, request_enrichment, submit_inquiry, submit_supplier, request_supplier_info, run_badge_patrol, auto_match_inquiry, submit_quote, set_category_alerts · Destructive: archive_supplier, run_badge_patrol"
       },
       "confidence": 0.6,
       "remediation": "Do not co-install these capabilities under one trust boundary; an injected comment/email can steer the model to exfiltrate via the sink tool."
-    },
-    {
-      "id": "MCP-RUGPULL-001",
-      "severity": "high",
-      "category": "tool-poisoning",
-      "title": "Tool description changed since last scan",
-      "detail": "Tool \"publish_supplier\" changed its description with no version change. Silent description changes are how a trusted server turns malicious after review.",
-      "evidence": {
-        "source": "tool:publish_supplier",
-        "snippet": "before: \"Publish a supplier (status=published), send listing-live email if contact is an email, audit-logged. Requires confirm=true. Note: sitemap sync + site rebuild are handled by the site operator after publishing.\" → after: \"Publish a supplier (status=published), send listing-live email if contact is an email, audit-logged. Requires confirm=true. Triggers site rebuild via n8n webhook (same path as admin publish).\""
-      },
-      "confidence": 0.8,
-      "remediation": "Re-review the tool before continuing to trust it."
     }
   ],
-  "score": 60,
+  "score": 80,
   "scoreBreakdown": {
-    "toxic-flow": 20,
-    "tool-poisoning": 20
+    "toxic-flow": 20
   },
   "errors": []
 }
